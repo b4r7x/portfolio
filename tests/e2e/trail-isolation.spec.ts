@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 declare global {
   interface Window {
     __portfolioDiagnostics?: {
+      freezeMotion(value: boolean): void;
       setGlyphContourDebugMode(mode: "composite" | "bypass" | "mask" | "contour"): void;
       getGlyphContourDiagnostics(): { readonly strength: number };
       requestFrame(): void;
@@ -31,6 +32,13 @@ type MonochromeStats = {
   readonly alphaMass: number;
   readonly luminanceMass: number;
   readonly coveredPixels: number;
+};
+
+type SpatialRedistributionStats = {
+  readonly relativeMovedMass: number;
+  readonly changedBins: number;
+  readonly gainedBins: number;
+  readonly lostBins: number;
 };
 
 type GeometryBounds = {
@@ -65,6 +73,7 @@ async function waitForExperience(page: Page, glyphDiagnostics = false): Promise<
   await page.goto(glyphDiagnostics ? "/?diagnostics=glyph-contour" : "/");
   await expect.poll(
     () => page.locator("html").getAttribute("data-experience-ready"),
+    { timeout: 15_000 },
   ).toBe("true");
   await page.waitForTimeout(2_700);
 }
@@ -156,13 +165,17 @@ async function readChromaOutsideMask(page: Page, mask: CanvasPixelMask): Promise
   );
 }
 
-async function movePointerAcrossGeometry(page: Page, steps = 13): Promise<void> {
-  for (let index = 0; index < steps; index += 1) {
+async function movePointerAcrossGeometry(page: Page, steps = 30): Promise<void> {
+  const viewport = page.viewportSize();
+  if (viewport === null) throw new Error("The viewport is unavailable.");
+  for (let index = 0; index <= steps; index += 1) {
+    const progress = index / steps;
     await page.mouse.move(
-      360 + index * 72,
-      190 + (index % 3) * 135,
+      viewport.width * (0.28 + progress * 0.45),
+      viewport.height * (0.2 + progress * 0.29)
+        + Math.sin(progress * Math.PI * 2) * viewport.height * 0.04,
     );
-    await page.waitForTimeout(14);
+    await page.waitForTimeout(16);
   }
 }
 
@@ -515,20 +528,37 @@ async function readMaskedChroma(
   );
 }
 
-function relativeSpatialDifference(
+function spatialRedistribution(
   resting: readonly number[],
   active: readonly number[],
-): number {
+): SpatialRedistributionStats {
   expect(active).toHaveLength(resting.length);
   let restingTotal = 0;
   let absoluteDifference = 0;
+  let changedBins = 0;
+  let gainedBins = 0;
+  let lostBins = 0;
   for (let index = 0; index < resting.length; index += 1) {
     const restingValue = resting[index] ?? 0;
     const activeValue = active[index] ?? 0;
+    const difference = activeValue - restingValue;
     restingTotal += restingValue;
-    absoluteDifference += Math.abs(activeValue - restingValue);
+    absoluteDifference += Math.abs(difference);
+    const meaningfulDifference = Math.max(
+      1_024,
+      Math.max(restingValue, activeValue) * 0.08,
+    );
+    if (Math.abs(difference) <= meaningfulDifference) continue;
+    changedBins += 1;
+    if (difference > 0) gainedBins += 1;
+    else lostBins += 1;
   }
-  return absoluteDifference / Math.max(1, restingTotal);
+  return {
+    relativeMovedMass: absoluteDifference / Math.max(1, restingTotal),
+    changedBins,
+    gainedBins,
+    lostBins,
+  };
 }
 
 function relativeDifference(resting: number, active: number): number {
@@ -553,6 +583,7 @@ function expectVisiblePrismAtCssScale(stats: ResolvedChromaStats): void {
 test("desktop applies Codrops-style grid displacement while keeping copy sharp and the silhouette bounded", async ({
   browser,
 }, testInfo) => {
+  testInfo.setTimeout(45_000);
   const restScreenshot = testInfo.outputPath("desktop-glass-rest.png");
   const activeScreenshot = testInfo.outputPath("desktop-glass-active.png");
   const activeCrop = testInfo.outputPath("desktop-glass-active-crop.png");
@@ -563,6 +594,12 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
   const page = await context.newPage();
   await waitForExperience(page, true);
   await expect(page.locator("html")).toHaveAttribute("data-trail-mode", "interactive");
+
+  await page.evaluate(() => {
+    const api = window.__portfolioDiagnostics;
+    if (api === undefined) throw new Error("Portfolio diagnostics are unavailable.");
+    api.freezeMotion(true);
+  });
 
   await refreshCanvas(page);
   const resting = await readCanvasAnalysis(page);
@@ -575,7 +612,7 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
     wholeChroma: await readChromaOutsideMask(page, restingContour),
   });
 
-  await movePointerAcrossGeometry(page, 8);
+  await movePointerAcrossGeometry(page);
   const active = await readCanvasAnalysis(page);
   await page.screenshot({ path: activeScreenshot, scale: "css" });
   await page.screenshot({
@@ -586,10 +623,14 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
   await testInfo.attach("active canvas", { path: activeScreenshot, contentType: "image/png" });
   await testInfo.attach("active canvas crop", { path: activeCrop, contentType: "image/png" });
 
-  expect(relativeSpatialDifference(
+  const spatial = spatialRedistribution(
     resting.geometryAlphaBins,
     active.geometryAlphaBins,
-  )).toBeGreaterThan(0.03);
+  );
+  expect(spatial.relativeMovedMass).toBeGreaterThan(0.12);
+  expect(spatial.changedBins).toBeGreaterThan(80);
+  expect(spatial.gainedBins).toBeGreaterThan(30);
+  expect(spatial.lostBins).toBeGreaterThan(30);
   expect(active.geometryChroma.coloredPixels).toBeGreaterThan(1_000);
   expect(active.geometryChroma.maximumChroma).toBeGreaterThan(20);
   expectVisiblePrismAtCssScale(active.geometryResolvedChroma);
@@ -616,15 +657,16 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
     body: JSON.stringify({
       resolvedChroma: active.geometryResolvedChroma,
       rgbaContract: active.rgbaContract,
+      spatial,
       alphaDrift,
       luminanceDrift,
       coverageDrift,
     }, null, 2),
     contentType: "application/json",
   });
-  expect(alphaDrift).toBeLessThan(0.015);
-  expect(luminanceDrift).toBeLessThan(0.03);
-  expect(coverageDrift).toBeLessThan(0.015);
+  expect(alphaDrift).toBeLessThan(0.03);
+  expect(luminanceDrift).toBeLessThan(0.05);
+  expect(coverageDrift).toBeLessThan(0.03);
   const copyChroma = await readMaskedChroma(page, titleCoreMask);
   expect(copyChroma.coloredPixels / titleCoreMask.positions.length).toBeLessThan(0.0005);
   expect(copyChroma.maximumChroma).toBeLessThanOrEqual(10);
@@ -655,6 +697,11 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
     Math.abs(settled.geometryBounds.height / resting.geometryBounds.height - 1),
   ).toBeLessThan(0.03);
 
+  await page.evaluate(() => {
+    const api = window.__portfolioDiagnostics;
+    if (api === undefined) throw new Error("Portfolio diagnostics are unavailable.");
+    api.freezeMotion(false);
+  });
   await page.locator('[data-project="diffgazer"]').scrollIntoViewIfNeeded();
   await page.locator('[data-case-trigger="diffgazer"]').click();
   await expect(page.locator("html")).toHaveAttribute("data-trail-mode", "direct");

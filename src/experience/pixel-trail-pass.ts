@@ -109,8 +109,8 @@ const simulationShader = /* glsl */ `
       distanceFromMouse
     );
 
-    color.rg += uDeltaMouse * influence;
-    color.rg *= min(uRelaxation, uMouseMove);
+    color.rg += uDeltaMouse * influence * uMouseMove;
+    color.rg *= mix(0.88, uRelaxation, uMouseMove);
     gl_FragColor = color;
   }
 `;
@@ -142,10 +142,6 @@ const displacementShader = /* glsl */ `
     return uv * ratio + (1.0 - ratio) * 0.5;
   }
 
-  float sampleAlpha(vec2 uv) {
-    return texture2D(tDiffuse, safeUv(uv)).a;
-  }
-
   vec4 sampleDisplacement(vec2 uv) {
     if (uGridSmoothing < 0.5) return texture2D(uGrid, uv);
     vec2 size = vec2(uGridResolution);
@@ -161,124 +157,100 @@ const displacementShader = /* glsl */ `
     return mix(low, high, blend.y);
   }
 
-  float hashCell(vec2 cell) {
-    return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
-  }
-
   void main() {
     vec4 displacement = sampleDisplacement(squareUvs(vUv));
     vec2 combinedDisplacement = displacement.rg;
-    vec4 source = texture2D(tDiffuse, vUv);
-    vec2 finalUvs = safeUv(
-      vUv - combinedDisplacement * uDisplacementScale
-    );
-    vec4 base = texture2D(tDiffuse, finalUvs);
-
-    vec2 flowShift = combinedDisplacement * uShiftScale;
     float displacementStrength = clamp(
       length(combinedDisplacement),
       0.0,
       2.0
     );
-    float cyanStrength = 1.0 + displacementStrength * 0.25;
-    float magentaStrength = 1.0 + displacementStrength * 1.5;
-    float yellowStrength = 1.0 + displacementStrength * 2.0;
+    vec2 finalUvs = safeUv(
+      vUv - combinedDisplacement * uDisplacementScale * 1.65
+    );
+    vec2 flowShift = combinedDisplacement * uShiftScale * 2.4;
+    vec4 spatial = texture2D(tDiffuse, finalUvs);
+    vec4 cyanSample = texture2D(
+      tDiffuse,
+      safeUv(finalUvs + flowShift * 0.25)
+    );
+    vec4 magentaSample = texture2D(
+      tDiffuse,
+      safeUv(finalUvs + flowShift * 1.5)
+    );
+    vec4 yellowSample = texture2D(
+      tDiffuse,
+      safeUv(finalUvs + flowShift * 2.0)
+    );
 
-    float cyanAlpha = sampleAlpha(
-      finalUvs + flowShift * cyanStrength
+    float channelHigh = max(
+      cyanSample.a,
+      max(magentaSample.a, yellowSample.a)
     );
-    float magentaAlpha = sampleAlpha(
-      finalUvs
-        + vec2(-flowShift.y, flowShift.x) * magentaStrength
+    float channelLow = min(
+      cyanSample.a,
+      min(magentaSample.a, yellowSample.a)
     );
-    float yellowAlpha = sampleAlpha(
-      finalUvs - flowShift * yellowStrength
+    float fringe = smoothstep(0.015, 0.18, channelHigh - channelLow)
+      * smoothstep(0.08, 0.6, displacementStrength);
+    vec3 exclusiveCoverage = max(
+      vec3(cyanSample.a, magentaSample.a, yellowSample.a) - channelLow,
+      vec3(0.0)
     );
-    float outputAlpha = source.a;
-
-    vec3 cyanLayer = vec3(0.0, 0.78, 0.86) * cyanAlpha;
-    vec3 magentaLayer = vec3(0.94, 0.0, 0.58) * magentaAlpha;
-    vec3 yellowLayer = vec3(1.0, 0.78, 0.0) * yellowAlpha;
-    vec3 spectralColor = 1.0
-      - (1.0 - cyanLayer)
-      * (1.0 - magentaLayer)
-      * (1.0 - yellowLayer);
-    spectralColor = mix(base.rgb, spectralColor, uChromaStrength);
-    float sharedCoverage = min(cyanAlpha, min(magentaAlpha, yellowAlpha));
-    float monochromeCore = max(
-      smoothstep(0.01, 0.28, sharedCoverage),
-      smoothstep(0.02, 0.22, base.a)
+    float coverageTotal = max(
+      exclusiveCoverage.r + exclusiveCoverage.g + exclusiveCoverage.b,
+      0.0001
     );
-    float channelHigh = max(cyanAlpha, max(magentaAlpha, yellowAlpha));
-    float channelLow = min(cyanAlpha, min(magentaAlpha, yellowAlpha));
-    vec3 displacedColor = mix(spectralColor, base.rgb, monochromeCore);
-    float displacedLuminance = dot(
-      displacedColor,
+    vec3 spectralStraight = (
+      vec3(0.0, 0.78, 0.86) * exclusiveCoverage.r
+      + vec3(0.94, 0.0, 0.58) * exclusiveCoverage.g
+      + vec3(1.0, 0.78, 0.0) * exclusiveCoverage.b
+    ) / coverageTotal;
+    float strongFringe = fringe * smoothstep(
+      1.05,
+      1.55,
+      displacementStrength
+    );
+    float chromaMix = pow(strongFringe, 2.8) * 0.95 * uChromaStrength;
+    float outputAlpha = spatial.a;
+    vec3 neutralStraight = clamp(
+      spatial.rgb / max(outputAlpha, 0.0001),
+      vec3(0.0),
+      vec3(1.0)
+    );
+    float neutralLuminance = dot(
+      neutralStraight,
       vec3(0.2126, 0.7152, 0.0722)
     );
-    vec3 chromaOnly = displacedColor - vec3(displacedLuminance);
-    vec3 positiveRoom = (1.0 - source.rgb) / max(chromaOnly, vec3(0.0001));
-    vec3 negativeRoom = source.rgb / max(-chromaOnly, vec3(0.0001));
-    vec3 channelLimits = mix(
+    float spectralLuminance = dot(
+      spectralStraight,
+      vec3(0.2126, 0.7152, 0.0722)
+    );
+    vec3 spectralChroma = spectralStraight - vec3(spectralLuminance);
+    float chromaMagnitude = max(
+      abs(spectralChroma.r),
+      max(abs(spectralChroma.g), abs(spectralChroma.b))
+    );
+    vec3 chromaDirection = spectralChroma / max(chromaMagnitude, 0.0001);
+    vec3 prismCenter = vec3(min(neutralLuminance, 0.9));
+    vec3 positiveRoom = (1.0 - prismCenter) / max(chromaDirection, vec3(0.0001));
+    vec3 negativeRoom = prismCenter / max(-chromaDirection, vec3(0.0001));
+    vec3 channelRoom = mix(
       negativeRoom,
       positiveRoom,
-      step(vec3(0.0), chromaOnly)
+      step(vec3(0.0), chromaDirection)
     );
-    float chromaScale = max(
+    float prismScale = max(
       0.0,
-      min(0.45, min(channelLimits.r, min(channelLimits.g, channelLimits.b)))
-    );
-    vec3 outputColor = source.rgb + chromaOnly * chromaScale;
-
-    {
-      vec2 pointerCell = floor(vUv * uViewportSize / 30.0);
-      float cellGate = smoothstep(0.46, 0.78, hashCell(pointerCell));
-      float pointerPrism = smoothstep(
-        0.025,
-        0.14,
-        channelHigh - channelLow
-      ) * smoothstep(0.1, 0.65, length(displacement.rg)) * cellGate;
-      float spectralLuminance = dot(
-        spectralColor,
-        vec3(0.2126, 0.7152, 0.0722)
-      );
-      vec3 pointerChroma = spectralColor - vec3(spectralLuminance);
-      float pointerChromaMagnitude = max(
-        abs(pointerChroma.r),
-        max(abs(pointerChroma.g), abs(pointerChroma.b))
-      );
-      vec3 pointerDirection = pointerChroma / max(pointerChromaMagnitude, 0.0001);
-      float safeAlpha = max(outputAlpha, 0.0001);
-      vec3 sourceStraight = clamp(source.rgb / safeAlpha, 0.0, 1.0);
-      float prismLuminance = min(
-        dot(sourceStraight, vec3(0.2126, 0.7152, 0.0722)),
-        0.86
-      );
-      vec3 prismCenter = vec3(prismLuminance);
-      vec3 pointerPositiveRoom = (1.0 - prismCenter)
-        / max(pointerDirection, vec3(0.0001));
-      vec3 pointerNegativeRoom = prismCenter
-        / max(-pointerDirection, vec3(0.0001));
-      vec3 pointerLimits = mix(
-        pointerNegativeRoom,
-        pointerPositiveRoom,
-        step(vec3(0.0), pointerDirection)
-      );
-      float pointerScale = max(
-        0.0,
-        min(
-          0.2 * uChromaStrength,
-          min(pointerLimits.r, min(pointerLimits.g, pointerLimits.b))
-        )
-      );
-      vec3 pointerStraight = prismCenter + pointerDirection * pointerScale;
-      vec3 pointerColor = pointerStraight * outputAlpha;
-      outputColor = clamp(
-        mix(source.rgb, pointerColor, pointerPrism),
-        vec3(0.0),
-        vec3(outputAlpha)
-      );
-    }
+      min(0.28, min(channelRoom.r, min(channelRoom.g, channelRoom.b)))
+    ) * uChromaStrength;
+    vec3 prismStraight = prismCenter + chromaDirection * prismScale;
+    vec3 outputColor = mix(
+      neutralStraight,
+      prismStraight,
+      chromaMix
+    ) * outputAlpha;
+    outputColor = clamp(outputColor, vec3(0.0), vec3(outputAlpha));
 
     gl_FragColor = vec4(outputColor, outputAlpha);
   }
