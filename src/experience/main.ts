@@ -1,0 +1,560 @@
+import {
+  PerspectiveCamera,
+  Scene,
+  SRGBColorSpace,
+  Vector2,
+  Vector4,
+  WebGLRenderer,
+  type Group,
+} from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { gsap } from "gsap";
+import { PROJECTS } from "./data";
+import { MaterialInstrument } from "./material-instrument";
+import { PixelTrailPass } from "./pixel-trail-pass";
+import {
+  resolveTrailMode,
+  type TrailMode,
+} from "./trail-mode";
+import { WebGLCopy } from "./webgl-copy";
+import {
+  ThreadOrganism,
+  type MaterialPreviewMode,
+  type ThreadCaseView,
+} from "./thread-organism";
+import { clamp, damp, smooth } from "./math";
+import { resolveJourneyCopyMotion } from "./journey-copy-motion";
+import { createVisualStateLayout } from "./visual-state-layout";
+
+const VISUAL_LAYOUT = createVisualStateLayout(PROJECTS.map((project) => project.visual.kind));
+const JOURNEY_COUNT = VISUAL_LAYOUT.journeyStateCount;
+const WEBGL_COPY_SELECTOR = [
+  "[data-journey-copy] > .meta",
+  "[data-journey-copy] > h1",
+  "[data-journey-copy] > h2:not([data-dom-glyphs])",
+  "[data-journey-copy] > p:not(.meta)",
+  ".project__meta > span",
+  ".project__open > h3",
+  ".project__open > .project__description",
+  ".project__open-label",
+  ".project__actions > .project__link",
+  ".contact-links > .text-link",
+].join(",");
+
+function getElement<T extends HTMLElement>(id: string, type: abstract new (...args: never[]) => T): T {
+  const element = document.getElementById(id);
+  if (!(element instanceof type)) throw new Error(`Missing element: #${id}`);
+  return element;
+}
+
+function getJourneyProgress(scrollPosition: number, anchors: readonly number[]): number {
+  if (anchors.length < 2) return 0;
+  for (let index = 1; index < anchors.length; index += 1) {
+    const next = anchors[index];
+    if (scrollPosition > next) continue;
+    const previous = anchors[index - 1];
+    const mix = clamp((scrollPosition - previous) / Math.max(1, next - previous));
+    return (index - 1 + mix) / (anchors.length - 1);
+  }
+  return 1;
+}
+
+function getJourneyNodes(): readonly HTMLElement[] {
+  const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-journey]"));
+  if (nodes.length !== JOURNEY_COUNT) {
+    throw new Error(`Expected ${JOURNEY_COUNT} journey moments, received ${nodes.length}.`);
+  }
+  return nodes;
+}
+
+class Experience {
+  private readonly canvas = getElement("experience-canvas", HTMLCanvasElement);
+  private readonly loader = getElement("loader", HTMLElement);
+  private readonly renderer = new WebGLRenderer({
+    canvas: this.canvas,
+    alpha: true,
+    antialias: false,
+    premultipliedAlpha: false,
+    powerPreference: "high-performance",
+  });
+  private readonly geometryScene = new Scene();
+  private readonly copyScene = new Scene();
+  private readonly camera = new PerspectiveCamera(28, 1, 0.1, 100);
+  private readonly pointer = new Vector2();
+  private readonly pointerTarget = new Vector2();
+  private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  private readonly finePointer = window.matchMedia("(pointer: fine)");
+  private readonly hoverPointer = window.matchMedia("(hover: hover)");
+  private readonly intro = { value: 0 };
+  private readonly organism: ThreadOrganism;
+  private readonly pixelTrail: PixelTrailPass;
+  private webglCopy: WebGLCopy | null = null;
+  private readonly copyRect = new Vector4();
+  private readonly copyRectFrom = new Vector4();
+  private readonly copyRectTo = new Vector4();
+  private readonly journeyCopies: readonly HTMLElement[];
+  private journeyAnchors: readonly number[] = [];
+  private scrollPosition = 0;
+  private scrollTarget = 0;
+  private previousScrollPosition = 0;
+  private scrollPrismEnergy = 0;
+  private scrollPrismDirection = 1;
+  private lastTimestamp = performance.now();
+  private frameRequest: number | null = null;
+  private ambientTimer: number | null = null;
+  private active = false;
+  private disposed = false;
+  private mobile = false;
+  private caseView: ThreadCaseView = { kind: "index" };
+  private trailMode: TrailMode = { kind: "direct" };
+
+  private constructor(
+    private readonly journeyNodes: readonly HTMLElement[],
+    deerSource: Group,
+  ) {
+    this.journeyCopies = journeyNodes.map((node) => {
+      const copy = node.matches("[data-journey-copy]")
+        ? node
+        : node.querySelector<HTMLElement>("[data-journey-copy]");
+      if (copy === null) throw new Error("Every journey moment needs one copy element.");
+      return copy;
+    });
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    this.renderer.setClearColor(0x000000, 0);
+    this.organism = new ThreadOrganism(
+      this.camera,
+      deerSource,
+    );
+    this.geometryScene.add(this.organism.root);
+    this.pixelTrail = new PixelTrailPass(this.renderer, this.geometryScene, this.camera);
+    this.bindEvents();
+    this.resize();
+    this.handleScroll();
+  }
+
+  static async start(): Promise<Experience> {
+    const journeyNodes = getJourneyNodes();
+    let experience: Experience | undefined;
+    try {
+      const deer = await new GLTFLoader().loadAsync(
+        `${import.meta.env.BASE_URL}3d/deer-particles.glb`,
+      );
+      experience = new Experience(journeyNodes, deer.scene);
+      await experience.prepareWebGLCopy();
+      experience.webglCopy?.warmup(experience.renderer);
+      const startedExperience = experience;
+      startedExperience.organism.warmup(() => {
+        startedExperience.renderer.render(
+          startedExperience.geometryScene,
+          startedExperience.camera,
+        );
+        startedExperience.pixelTrail.warmup();
+      });
+      experience.runIntro();
+      experience.activate();
+      document.documentElement.dataset.experienceReady = "true";
+      gsap.to(experience.loader, {
+        autoAlpha: 0,
+        duration: experience.reducedMotion.matches ? 0.01 : 0.8,
+        ease: "power2.out",
+      });
+      return experience;
+    } catch (error: unknown) {
+      experience?.dispose();
+      throw error;
+    }
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.active = false;
+    if (this.frameRequest !== null) cancelAnimationFrame(this.frameRequest);
+    this.frameRequest = null;
+    if (this.ambientTimer !== null) window.clearTimeout(this.ambientTimer);
+    this.ambientTimer = null;
+    window.removeEventListener("resize", this.resize);
+    window.removeEventListener("scroll", this.handleScroll);
+    window.removeEventListener("pointermove", this.handlePointerMove);
+    document.documentElement.removeEventListener("pointerleave", this.handlePointerLeave);
+    this.reducedMotion.removeEventListener("change", this.handleMotionPreferenceChange);
+    this.finePointer.removeEventListener("change", this.handleTrailCapabilityChange);
+    this.hoverPointer.removeEventListener("change", this.handleTrailCapabilityChange);
+    this.canvas.removeEventListener("webglcontextlost", this.handleContextLost);
+    document.removeEventListener("visibilitychange", this.handleVisibilityChange);
+    gsap.killTweensOf(this.intro);
+    this.resetCopy();
+    this.webglCopy?.dispose();
+    this.webglCopy = null;
+    delete document.documentElement.dataset.webglCopyReady;
+    this.organism.dispose();
+    this.pixelTrail.dispose();
+    this.renderer.dispose();
+  }
+
+  setCaseMotion(projectIndex: number, progress: number): void {
+    const checkedIndex = this.caseProjectIndex(projectIndex);
+    this.caseView = progress <= 0
+      ? { kind: "index" }
+      : { kind: "case", projectIndex: checkedIndex, progress: clamp(progress) };
+    this.syncTrailMode();
+    this.requestRender();
+  }
+
+  setMaterialPreview(mode: MaterialPreviewMode | null): void {
+    this.organism.setMaterialPreview(mode);
+    this.requestRender();
+  }
+
+  private bindEvents(): void {
+    window.addEventListener("resize", this.resize, { passive: true });
+    window.addEventListener("scroll", this.handleScroll, { passive: true });
+    window.addEventListener("pointermove", this.handlePointerMove, { passive: true });
+    document.documentElement.addEventListener("pointerleave", this.handlePointerLeave);
+    this.reducedMotion.addEventListener("change", this.handleMotionPreferenceChange);
+    this.finePointer.addEventListener("change", this.handleTrailCapabilityChange);
+    this.hoverPointer.addEventListener("change", this.handleTrailCapabilityChange);
+    this.canvas.addEventListener("webglcontextlost", this.handleContextLost);
+    document.addEventListener("visibilitychange", this.handleVisibilityChange);
+  }
+
+  private activate(): void {
+    this.active = true;
+    this.lastTimestamp = performance.now();
+    this.requestRender();
+  }
+
+  private runIntro(): void {
+    this.intro.value = this.reducedMotion.matches ? 1 : 0;
+    this.organism.setIntro(this.intro.value);
+    this.webglCopy?.setGlobalOpacity(this.intro.value);
+    if (this.reducedMotion.matches) return;
+    gsap.to(this.intro, {
+      value: 1,
+      duration: 2.4,
+      ease: "expo.inOut",
+      onUpdate: () => {
+        this.organism.setIntro(this.intro.value);
+        this.webglCopy?.setGlobalOpacity(this.intro.value);
+        this.requestRender();
+      },
+    });
+  }
+
+  private readonly handleScroll = (): void => {
+    const maximum = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    this.scrollTarget = clamp(window.scrollY, 0, maximum);
+    this.requestRender();
+  };
+
+  private readonly handlePointerMove = (event: PointerEvent): void => {
+    if (this.trailMode.kind !== "interactive") return;
+    this.pointerTarget.set(
+      (event.clientX / window.innerWidth) * 2 - 1,
+      -((event.clientY / window.innerHeight) * 2 - 1),
+    );
+    this.pixelTrail.pointer(
+      event.clientX / window.innerWidth,
+      1 - event.clientY / window.innerHeight,
+    );
+    this.requestRender();
+  };
+
+  private readonly handlePointerLeave = (): void => {
+    this.pointerTarget.set(0, 0);
+    this.requestRender();
+  };
+
+  private readonly handleMotionPreferenceChange = (): void => {
+    if (this.reducedMotion.matches) {
+      gsap.killTweensOf(this.intro);
+      this.intro.value = 1;
+      this.organism.setIntro(1);
+      this.pointer.set(0, 0);
+      this.pointerTarget.set(0, 0);
+      this.webglCopy?.setGlobalOpacity(1);
+    }
+    this.syncTrailMode();
+    this.requestRender();
+  };
+
+  private readonly handleTrailCapabilityChange = (): void => {
+    this.syncTrailMode();
+    this.requestRender();
+  };
+
+  private readonly handleContextLost = (): void => {
+    this.active = false;
+    if (this.frameRequest !== null) cancelAnimationFrame(this.frameRequest);
+    this.frameRequest = null;
+    document.documentElement.dataset.experienceReady = "fallback";
+    document.documentElement.style.setProperty("--page-bg", "#000");
+    document.documentElement.style.setProperty("--page-fg", "#fff");
+    this.resetCopy();
+    this.webglCopy?.dispose();
+    this.webglCopy = null;
+    delete document.documentElement.dataset.webglCopyReady;
+    this.canvas.hidden = true;
+    window.dispatchEvent(new Event("b4r7x:webgl-fallback"));
+  };
+
+  private readonly handleVisibilityChange = (): void => {
+    if (!document.hidden) this.requestRender();
+  };
+
+  private readonly resize = (): void => {
+    const width = Math.max(1, window.innerWidth);
+    const height = Math.max(1, window.innerHeight);
+    this.mobile = width < 700;
+    this.syncTrailMode();
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, this.mobile ? 1 : 1.35);
+    this.renderer.setPixelRatio(pixelRatio);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.fov = this.mobile ? 33 : 28;
+    this.camera.updateProjectionMatrix();
+    this.organism.resize(pixelRatio, this.mobile);
+    this.pixelTrail.resize(width, height, pixelRatio);
+    this.webglCopy?.resize();
+    this.measureJourney();
+    this.requestRender();
+  };
+
+  private measureJourney(): void {
+    const maximum = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    this.journeyAnchors = this.journeyNodes.map((node, index) => {
+      if (index === 0) return 0;
+      if (index === this.journeyNodes.length - 1) return maximum;
+      const bounds = node.getBoundingClientRect();
+      const center = window.scrollY + bounds.top + bounds.height / 2 - window.innerHeight / 2;
+      return clamp(center, 0, maximum);
+    });
+  }
+
+  private updateCopy(position: number): void {
+    if (this.reducedMotion.matches) {
+      this.resetCopy();
+      return;
+    }
+    this.journeyCopies.forEach((copy, index) => {
+      const { opacity, offsetY } = resolveJourneyCopyMotion(position, index);
+      const hidden = opacity < 0.08;
+      copy.style.opacity = opacity.toFixed(3);
+      copy.style.transform = `translate3d(0, ${offsetY.toFixed(2)}px, 0)`;
+      copy.style.willChange = opacity > 0.002 && opacity < 0.998
+        ? "transform, opacity"
+        : "auto";
+      copy.style.pointerEvents = hidden ? "none" : "";
+    });
+  }
+
+  private resetCopy(): void {
+    this.journeyCopies.forEach((copy) => {
+      copy.style.removeProperty("opacity");
+      copy.style.removeProperty("transform");
+      copy.style.removeProperty("will-change");
+      copy.style.removeProperty("pointer-events");
+    });
+  }
+
+  private readCopyRect(copy: HTMLElement, target: Vector4): void {
+    const bounds = copy.getBoundingClientRect();
+    target.set(
+      clamp((bounds.left / window.innerWidth) * 2 - 1, -1.4, 1.4),
+      clamp(1 - (bounds.bottom / window.innerHeight) * 2, -1.4, 1.4),
+      clamp((bounds.right / window.innerWidth) * 2 - 1, -1.4, 1.4),
+      clamp(1 - (bounds.top / window.innerHeight) * 2, -1.4, 1.4),
+    );
+  }
+
+  private resolveCopyRect(position: number): Vector4 {
+    const fromIndex = Math.min(this.journeyCopies.length - 1, Math.floor(position));
+    const toIndex = Math.min(this.journeyCopies.length - 1, fromIndex + 1);
+    const mix = smooth(position - fromIndex);
+    this.readCopyRect(this.journeyCopies[fromIndex], this.copyRectFrom);
+    this.readCopyRect(this.journeyCopies[toIndex], this.copyRectTo);
+    return this.copyRect.lerpVectors(this.copyRectFrom, this.copyRectTo, mix);
+  }
+
+  private requestRender(): void {
+    if (!this.active || this.disposed || this.frameRequest !== null) return;
+    if (this.ambientTimer !== null) {
+      window.clearTimeout(this.ambientTimer);
+      this.ambientTimer = null;
+    }
+    this.frameRequest = requestAnimationFrame(this.render);
+  }
+
+  private scheduleAmbientRender(): void {
+    if (this.disposed || !this.active || this.ambientTimer !== null || document.hidden) return;
+    this.ambientTimer = window.setTimeout(() => {
+      this.ambientTimer = null;
+      this.requestRender();
+    }, 16);
+  }
+
+  private readonly render = (timestamp: number): void => {
+    this.frameRequest = null;
+    const delta = Math.min(0.05, Math.max(0.001, (timestamp - this.lastTimestamp) / 1_000));
+    this.lastTimestamp = timestamp;
+    this.scrollPosition = this.scrollTarget;
+    const scrollDelta = this.scrollPosition - this.previousScrollPosition;
+    this.previousScrollPosition = this.scrollPosition;
+    if (Math.abs(scrollDelta) > 0.1) {
+      this.scrollPrismDirection = Math.sign(scrollDelta);
+      this.scrollPrismEnergy = Math.max(
+        this.scrollPrismEnergy,
+        clamp(Math.abs(scrollDelta) / Math.max(1, window.innerHeight) * 7),
+      );
+    } else {
+      this.scrollPrismEnergy *= Math.exp(-delta * 7.5);
+    }
+    this.pointer.x = damp(this.pointer.x, this.pointerTarget.x, 7, delta);
+    this.pointer.y = damp(this.pointer.y, this.pointerTarget.y, 7, delta);
+    const journey = getJourneyProgress(this.scrollPosition, this.journeyAnchors);
+    const rawStatePosition = journey * (this.journeyNodes.length - 1);
+    const statePosition = this.reducedMotion.matches
+      ? Math.round(rawStatePosition)
+      : rawStatePosition;
+    this.updateCopy(statePosition);
+    const copyRect = this.resolveCopyRect(statePosition);
+
+    const caseIsSettled = this.caseView.kind === "case" && this.caseView.progress >= 0.98;
+    const threadUpdate = this.organism.update({
+      statePosition,
+      pointer: this.pointer,
+      copyRect,
+      mobile: this.mobile,
+      time: timestamp / 1_000,
+      motionEnabled: !this.mobile
+        && !this.reducedMotion.matches
+        && !document.hidden
+        && document.documentElement.dataset.indexOpen !== "true"
+        && !caseIsSettled,
+      caseView: this.caseView,
+    });
+    const { inversion } = threadUpdate;
+
+    const paper = [241, 240, 235] as const;
+    const background = paper.map((channel) => Math.round(inversion * channel));
+    const onDark = inversion < 0.5;
+    const foreground = onDark ? [255, 255, 255] as const : [35, 35, 35] as const;
+    document.documentElement.style.setProperty(
+      "--page-bg",
+      `rgb(${background[0]} ${background[1]} ${background[2]})`,
+    );
+    document.documentElement.style.setProperty(
+      "--page-fg",
+      `rgb(${foreground[0]} ${foreground[1]} ${foreground[2]})`,
+    );
+    this.webglCopy?.setPalette(onDark ? 1 : 0);
+    this.webglCopy?.setJourneyOpacity(statePosition);
+    this.webglCopy?.setGlobalOpacity(
+      this.intro.value * (
+        this.caseView.kind === "case"
+          ? 1 - smooth(clamp(this.caseView.progress * 3))
+          : 1
+      ),
+    );
+    this.webglCopy?.update();
+    this.pixelTrail.setTone(inversion);
+    const copyFieldStrength = this.caseView.kind === "case"
+      ? 0
+      : this.scrollPrismEnergy * 0.62;
+    this.pixelTrail.setCopyField(
+      copyRect,
+      copyFieldStrength,
+      this.scrollPrismDirection,
+    );
+    this.pixelTrail.render(delta);
+    this.renderCopyScene();
+
+    const pointerMoving = this.pointer.distanceToSquared(this.pointerTarget) > 0.000_001;
+    const needsImmediateFrame = pointerMoving
+      || this.intro.value < 0.999
+      || this.pixelTrail.hasEnergy();
+    if (!this.reducedMotion.matches && needsImmediateFrame) {
+      this.requestRender();
+    } else if (threadUpdate.animate) {
+      this.scheduleAmbientRender();
+    }
+  };
+
+  private caseProjectIndex(value: number): number {
+    if (Number.isInteger(value) && value >= 0 && value < PROJECTS.length) return value;
+    throw new RangeError(`Unsupported project index: ${value}`);
+  }
+
+  private async prepareWebGLCopy(): Promise<void> {
+    const elements = Array.from(document.querySelectorAll<HTMLElement>(WEBGL_COPY_SELECTOR));
+    for (const element of elements) element.dataset.webglCopy = "";
+    this.webglCopy = await WebGLCopy.create({
+      scene: this.copyScene,
+      camera: this.camera,
+      elements,
+    });
+    document.documentElement.dataset.webglCopyReady = "true";
+  }
+
+  private syncTrailMode(): void {
+    const mode = resolveTrailMode({
+      viewportWidth: window.innerWidth,
+      canHover: this.hoverPointer.matches,
+      hasFinePointer: this.finePointer.matches,
+      reducedMotion: this.reducedMotion.matches,
+      caseOpen: this.caseView.kind === "case",
+    });
+    this.trailMode = mode;
+    this.pixelTrail.setMode(mode);
+    document.documentElement.dataset.trailMode = mode.kind;
+    if (mode.kind === "direct") {
+      this.pointer.set(0, 0);
+      this.pointerTarget.set(0, 0);
+    }
+  }
+
+  private renderCopyScene(): void {
+    if (this.webglCopy === null) return;
+    const autoClear = this.renderer.autoClear;
+    this.renderer.autoClear = false;
+    try {
+      this.renderer.clearDepth();
+      this.renderer.render(this.copyScene, this.camera);
+    } finally {
+      this.renderer.autoClear = autoClear;
+    }
+  }
+}
+
+export type WebGLExperience = {
+  setCaseMotion(projectIndex: number, progress: number): void;
+  dispose(): void;
+};
+
+export async function startWebGLExperience(): Promise<WebGLExperience> {
+  let experience: Experience | null = null;
+  let instrument: MaterialInstrument | null = null;
+  try {
+    await document.fonts.ready;
+    experience = await Experience.start();
+    instrument = new MaterialInstrument({
+      onChange: (mode) => experience?.setMaterialPreview(mode),
+    });
+    instrument.start();
+    return {
+      setCaseMotion(projectIndex, progress) {
+        experience?.setCaseMotion(projectIndex, progress);
+      },
+      dispose() {
+        instrument?.dispose();
+        experience?.dispose();
+        instrument = null;
+        experience = null;
+      },
+    };
+  } catch (error: unknown) {
+    instrument?.dispose();
+    experience?.dispose();
+    throw error;
+  }
+}

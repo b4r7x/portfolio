@@ -1,0 +1,15 @@
+# b4r7x portfolio
+
+Personal site of Bartek Wojtczak, a software engineer working across frontend,
+Node.js systems, and open-source developer tools.
+
+## Selected work
+
+- [Diffgazer](https://github.com/b4r7x/diffgazer): local AI code review with five independent review lenses.
+- [tiny-spec](https://github.com/b4r7x/tiny-spec): a cost-aware planner, implementer, and validation loop for coding tasks.
+- [nuke-skills](https://github.com/b4r7x/nuke-skills): evidence-driven workflows for coding agents.
+
+## Contact
+
+- [GitHub](https://github.com/b4r7x)
+- [Email](mailto:bartoszwojtczak99@gmail.com)

@@ -1,0 +1,91 @@
+import "@fontsource-variable/archivo/wght.css";
+import "@fontsource/fragment-mono/400.css";
+import { renderProjectIndex } from "./experience/project-index";
+import { startSiteChrome } from "./experience/site-chrome";
+
+type WebGLExperience = {
+  setCaseMotion(projectIndex: number, progress: number): void;
+  dispose(): void;
+};
+
+type Disposable = {
+  dispose(): void;
+};
+
+let webgl: WebGLExperience | null = null;
+let cases: Disposable | null = null;
+let disposed = false;
+let latestCaseMotion = { projectIndex: 0, progress: 0 };
+
+function disableMaterialControls(): void {
+  document.querySelectorAll<HTMLButtonElement>("[data-material-mode]").forEach((button) => {
+    button.disabled = true;
+    button.setAttribute("aria-pressed", "false");
+  });
+  const status = document.querySelector<HTMLElement>("[data-material-status]");
+  if (status !== null) status.textContent = "WebGL unavailable / projects remain available";
+}
+
+function showFallback(error: unknown): void {
+  console.error("The WebGL thread could not start.", error);
+  document.documentElement.dataset.experienceReady = "fallback";
+  disableMaterialControls();
+  const loader = document.getElementById("loader");
+  if (loader instanceof HTMLElement) loader.hidden = true;
+}
+
+window.addEventListener("b4r7x:webgl-fallback", disableMaterialControls);
+
+async function startCaseRouting(): Promise<void> {
+  const { CaseController } = await import("./experience/case-controller");
+  if (disposed) return;
+  const controller = new CaseController({
+    reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)"),
+    onMotion: (motion) => {
+      latestCaseMotion = motion;
+      webgl?.setCaseMotion(motion.projectIndex, motion.progress);
+    },
+  });
+  cases = controller;
+  controller.start();
+}
+
+window.addEventListener("pagehide", (event) => {
+  if (event.persisted) return;
+  disposed = true;
+  cases?.dispose();
+  webgl?.dispose();
+  cases = null;
+  webgl = null;
+});
+
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted) return;
+  window.dispatchEvent(new Event("resize"));
+  window.dispatchEvent(new Event("scroll"));
+});
+
+try {
+  renderProjectIndex();
+  startSiteChrome();
+  void startCaseRouting().catch((error: unknown) => {
+    console.error("Project routing could not start.", error);
+  });
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      void import("./experience/main")
+        .then(({ startWebGLExperience }) => startWebGLExperience())
+        .then((started) => {
+          if (disposed) {
+            started.dispose();
+            return;
+          }
+          webgl = started;
+          webgl.setCaseMotion(latestCaseMotion.projectIndex, latestCaseMotion.progress);
+        })
+        .catch(showFallback);
+    });
+  });
+} catch (error: unknown) {
+  showFallback(error);
+}

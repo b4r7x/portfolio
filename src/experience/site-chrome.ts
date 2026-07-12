@@ -1,0 +1,376 @@
+import { PROJECTS } from "./data";
+
+type IndexTarget = "top" | "about" | "work" | "contact";
+
+type ChromeState = {
+  readonly section: string;
+  readonly mode: string;
+  readonly indexTarget: IndexTarget;
+};
+
+const JOURNEY_STATES = [
+  { section: "index", mode: "glyphs", indexTarget: "top" },
+  { section: "about", mode: "solid", indexTarget: "about" },
+  { section: "form", mode: "wire", indexTarget: "about" },
+  { section: "work", mode: "points", indexTarget: "work" },
+  ...PROJECTS.map((project) => ({
+    section: project.name,
+    mode: project.visual.chromeMode,
+    indexTarget: "work" as const,
+  })),
+  { section: "contact", mode: "glyphs", indexTarget: "contact" },
+] satisfies readonly ChromeState[];
+
+type GlyphPath = {
+  readonly x: number;
+  readonly y: number;
+  readonly rotation: number;
+  readonly delay: number;
+};
+
+const TITLE_GLYPH_PATHS = [
+  { x: -46, y: -250, rotation: -11, delay: 0.04 },
+  { x: 18, y: -174, rotation: 8, delay: 0 },
+  { x: -12, y: -292, rotation: -5, delay: 0.1 },
+  { x: 34, y: -214, rotation: 12, delay: 0.06 },
+  { x: -28, y: -190, rotation: -8, delay: 0.14 },
+  { x: 0, y: -160, rotation: 0, delay: 0.08 },
+  { x: 42, y: -278, rotation: 10, delay: 0.02 },
+  { x: -20, y: -228, rotation: -7, delay: 0.13 },
+  { x: 25, y: -184, rotation: 6, delay: 0.09 },
+  { x: -38, y: -266, rotation: -10, delay: 0.16 },
+  { x: 54, y: -320, rotation: 16, delay: 0.22 },
+] satisfies readonly GlyphPath[];
+
+const ROLL_GLYPHS = "B4R7X{}[]<>/\\01_+*";
+
+type FieldGlyph = {
+  readonly element: HTMLElement;
+  readonly opacity: number;
+  readonly distance: number;
+  readonly drift: number;
+  readonly rotation: number;
+  readonly delay: number;
+};
+
+function clamp(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+function easeOutCubic(value: number): number {
+  return 1 - (1 - value) ** 3;
+}
+
+function titleGlyphPath(index: number): GlyphPath {
+  return TITLE_GLYPH_PATHS[index] ?? { x: 0, y: -220, rotation: 0, delay: 0 };
+}
+
+function createContactGlyphTitle(element: HTMLHeadingElement) {
+  const text = element.textContent ?? "";
+  const semantic = document.createElement("span");
+  semantic.className = "visually-hidden";
+  semantic.textContent = text;
+
+  const layout = document.createElement("span");
+  layout.className = "glyph-title__layout";
+  layout.setAttribute("aria-hidden", "true");
+
+  const probe = document.createElement("span");
+  probe.className = "glyph-title__probe";
+  const textNode = document.createTextNode(text);
+  probe.append(textNode);
+
+  const layer = document.createElement("span");
+  layer.className = "glyph-title__layer";
+  const glyphs = Array.from(text, (character) => {
+    const glyph = document.createElement("span");
+    glyph.className = "glyph-title__glyph";
+    glyph.textContent = character;
+    layer.append(glyph);
+    return glyph;
+  });
+
+  layout.append(probe, layer);
+  element.replaceChildren(semantic, layout);
+
+  const resize = (): void => {
+    const origin = probe.getBoundingClientRect();
+    glyphs.forEach((glyph, index) => {
+      const range = document.createRange();
+      range.setStart(textNode, index);
+      range.setEnd(textNode, index + 1);
+      const bounds = range.getBoundingClientRect();
+      glyph.style.left = `${bounds.left - origin.left}px`;
+      glyph.style.top = `${bounds.top - origin.top}px`;
+      glyph.style.width = `${bounds.width}px`;
+      glyph.style.height = `${bounds.height}px`;
+    });
+  };
+
+  const setProgress = (progress: number, staticMotion: boolean): void => {
+    const resolved = staticMotion ? 1 : clamp(progress);
+    glyphs.forEach((glyph, index) => {
+      const path = titleGlyphPath(index);
+      const local = clamp((resolved - path.delay) / (1 - path.delay));
+      const eased = easeOutCubic(local);
+      if (local >= 0.999) {
+        glyph.style.opacity = "1";
+        glyph.style.transform = "none";
+        glyph.style.willChange = "auto";
+        return;
+      }
+      glyph.style.opacity = clamp(local / 0.18).toFixed(3);
+      glyph.style.transform = `translate3d(${(path.x * (1 - eased)).toFixed(2)}px, ${(path.y * (1 - eased)).toFixed(2)}px, 0) rotate(${(path.rotation * (1 - eased)).toFixed(2)}deg)`;
+      glyph.style.willChange = "transform, opacity";
+    });
+  };
+
+  resize();
+  return { resize, setProgress };
+}
+
+function createFieldGlyphs(field: HTMLElement): readonly FieldGlyph[] {
+  return Array.from(field.querySelectorAll<HTMLElement>("[data-contact-glyph]"), (element, index) => {
+    const parsedOpacity = Number.parseFloat(element.style.getPropertyValue("--glyph-opacity"));
+    return {
+      element,
+      opacity: Number.isFinite(parsedOpacity) ? parsedOpacity : 0.4,
+      distance: 230 + (index % 7) * 38,
+      drift: Math.sin((index + 1) * 2.17) * (22 + (index % 5) * 9),
+      rotation: (index % 2 === 0 ? -1 : 1) * (24 + (index % 6) * 7),
+      delay: (index % 6) * 0.035,
+    };
+  });
+}
+
+function setContactFieldProgress(
+  glyphs: readonly FieldGlyph[],
+  basin: HTMLElement,
+  progress: number,
+  staticMotion: boolean,
+): void {
+  const resolved = staticMotion ? 1 : clamp(progress);
+  glyphs.forEach((glyph) => {
+    const local = clamp((resolved - glyph.delay) / (1 - glyph.delay));
+    const eased = easeOutCubic(local);
+    if (local >= 0.999) {
+      glyph.element.style.opacity = glyph.opacity.toFixed(3);
+      glyph.element.style.transform = "none";
+      glyph.element.style.willChange = "auto";
+      return;
+    }
+    glyph.element.style.opacity = (glyph.opacity * clamp(local / 0.24)).toFixed(3);
+    glyph.element.style.transform = `translate3d(${(glyph.drift * (1 - eased)).toFixed(2)}px, ${(-glyph.distance * (1 - eased)).toFixed(2)}px, 0) rotate(${(glyph.rotation * (1 - eased)).toFixed(2)}deg)`;
+    glyph.element.style.willChange = "transform, opacity";
+  });
+
+  const basinProgress = clamp((resolved - 0.18) / 0.82);
+  if (basinProgress >= 0.999) {
+    basin.style.opacity = "0.78";
+    basin.style.transform = "none";
+    basin.style.willChange = "auto";
+    return;
+  }
+  const easedBasin = easeOutCubic(basinProgress);
+  basin.style.opacity = (basinProgress * 0.78).toFixed(3);
+  basin.style.transform = `translate3d(0, ${(-150 * (1 - easedBasin)).toFixed(2)}px, 0)`;
+  basin.style.willChange = "transform, opacity";
+}
+
+function requiredElement<T extends Element>(
+  selector: string,
+  type: abstract new (...args: never[]) => T,
+): T {
+  const element = document.querySelector(selector);
+  if (!(element instanceof type)) throw new Error(`Missing site chrome element: ${selector}`);
+  return element;
+}
+
+function measureJourney(nodes: readonly HTMLElement[]): readonly number[] {
+  const maximum = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  return nodes.map((node, index) => {
+    if (index === 0) return 0;
+    if (index === nodes.length - 1) return maximum;
+    const bounds = node.getBoundingClientRect();
+    const center = window.scrollY + bounds.top + bounds.height / 2 - window.innerHeight / 2;
+    return Math.min(maximum, Math.max(0, center));
+  });
+}
+
+function closestJourneyIndex(scrollY: number, anchors: readonly number[]): number {
+  let closestIndex = 0;
+  let closestDistance = Number.POSITIVE_INFINITY;
+  anchors.forEach((anchor, index) => {
+    const distance = Math.abs(anchor - scrollY);
+    if (distance >= closestDistance) return;
+    closestIndex = index;
+    closestDistance = distance;
+  });
+  return closestIndex;
+}
+
+function bindGlyphRoll(element: HTMLElement, reducedMotion: MediaQueryList): void {
+  const original = element.textContent ?? "";
+  const control = element.closest<HTMLElement>("a, button, summary");
+  if (control !== null && !control.hasAttribute("aria-label")) {
+    control.setAttribute("aria-label", original);
+  }
+  let frame: number | null = null;
+
+  const stop = (): void => {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    element.textContent = original;
+  };
+
+  const play = (): void => {
+    stop();
+    if (reducedMotion.matches) return;
+    const started = performance.now();
+    const draw = (timestamp: number): void => {
+      const elapsed = timestamp - started;
+      element.textContent = Array.from(original, (character, index) => {
+        if (character === " ") return character;
+        const local = elapsed - index * 28;
+        if (local >= 380) return character;
+        const glyphIndex = Math.max(0, Math.floor(local / 46) + index * 3);
+        return ROLL_GLYPHS[glyphIndex % ROLL_GLYPHS.length] ?? character;
+      }).join("");
+      if (elapsed < 520) frame = requestAnimationFrame(draw);
+      else stop();
+    };
+    frame = requestAnimationFrame(draw);
+  };
+
+  element.parentElement?.addEventListener("pointerenter", play);
+  element.parentElement?.addEventListener("focus", play);
+}
+
+export function startSiteChrome(): void {
+  const root = document.documentElement;
+  const section = requiredElement("[data-chrome-section]", HTMLElement);
+  const mode = requiredElement("[data-chrome-mode]", HTMLElement);
+  const index = requiredElement("#site-index", HTMLDetailsElement);
+  const indexToggle = requiredElement("#site-index > summary", HTMLElement);
+  const contact = requiredElement("#contact", HTMLElement);
+  const contactTitle = requiredElement("#contact-title", HTMLHeadingElement);
+  const contactField = requiredElement("[data-contact-glyph-field]", HTMLElement);
+  const contactBasin = requiredElement(".contact-glyph-basin", HTMLElement);
+  const footer = requiredElement(".site-footer", HTMLElement);
+  const skipLink = requiredElement(".skip-link", HTMLAnchorElement);
+  const main = requiredElement("#content", HTMLElement);
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const glyphTitle = createContactGlyphTitle(contactTitle);
+  const fieldGlyphs = createFieldGlyphs(contactField);
+  const indexLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>("[data-index-target]"));
+  const journeyNodes = Array.from(document.querySelectorAll<HTMLElement>("[data-journey]"));
+  if (journeyNodes.length !== JOURNEY_STATES.length) return;
+
+  let anchors = measureJourney(journeyNodes);
+  let activeIndex = -1;
+  let materialModeOverride: string | null = null;
+  let frameRequest: number | null = null;
+
+  document.querySelectorAll<HTMLElement>(".site-index__nav a > span:last-child")
+    .forEach((label) => bindGlyphRoll(label, reducedMotion));
+
+  const closeIndex = (restoreFocus: boolean): void => {
+    if (!index.open) return;
+    index.open = false;
+    if (restoreFocus) indexToggle.focus({ preventScroll: true });
+  };
+
+  const update = (): void => {
+    frameRequest = null;
+    const nextIndex = closestJourneyIndex(window.scrollY, anchors);
+    if (nextIndex !== activeIndex) {
+      activeIndex = nextIndex;
+      const state = JOURNEY_STATES[nextIndex];
+      section.textContent = state.section;
+      indexLinks.forEach((link) => {
+        if (link.dataset.indexTarget === state.indexTarget) {
+          link.setAttribute("aria-current", "location");
+        } else {
+          link.removeAttribute("aria-current");
+        }
+      });
+    }
+    const journeyMode = JOURNEY_STATES[nextIndex].mode;
+    mode.textContent = materialModeOverride ?? journeyMode;
+
+    if (window.scrollY > window.innerHeight * 0.32) {
+      root.dataset.chromeName = "human";
+    } else {
+      delete root.dataset.chromeName;
+    }
+
+    const contactBounds = contact.getBoundingClientRect();
+    const contactProgress = clamp(
+      (window.innerHeight - contactBounds.top) / Math.max(1, window.innerHeight * 0.95),
+    );
+    glyphTitle.setProgress(contactProgress * 1.08, reducedMotion.matches);
+    setContactFieldProgress(fieldGlyphs, contactBasin, contactProgress, reducedMotion.matches);
+
+    const maximum = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const footerVisible = window.scrollY >= maximum - footer.offsetHeight * 0.78;
+    footer.inert = root.dataset.caseOpen === "true" || !footerVisible;
+    footer.dataset.revealed = String(footerVisible);
+  };
+
+  const requestUpdate = (): void => {
+    if (frameRequest !== null) return;
+    frameRequest = requestAnimationFrame(update);
+  };
+
+  window.addEventListener("scroll", requestUpdate, { passive: true });
+  window.addEventListener("resize", () => {
+    anchors = measureJourney(journeyNodes);
+    glyphTitle.resize();
+    requestUpdate();
+  });
+  reducedMotion.addEventListener("change", requestUpdate);
+  window.addEventListener("b4r7x:material-preview", (event) => {
+    if (!(event instanceof CustomEvent)) return;
+    materialModeOverride = typeof event.detail === "string" ? event.detail : null;
+    requestUpdate();
+  });
+
+  skipLink.addEventListener("click", () => {
+    requestAnimationFrame(() => main.focus({ preventScroll: true }));
+  });
+
+  index.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !index.open) return;
+    event.preventDefault();
+    closeIndex(true);
+  });
+  index.addEventListener("toggle", () => {
+    if (index.open) root.dataset.indexOpen = "true";
+    else delete root.dataset.indexOpen;
+    dispatchEvent(new Event("scroll"));
+  });
+
+  indexLinks.forEach((link) => {
+    link.addEventListener("click", () => closeIndex(false));
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    const target = event.target;
+    if (!(target instanceof Node) || index.contains(target)) return;
+    closeIndex(false);
+  });
+
+  new MutationObserver(() => {
+    if (root.dataset.caseOpen === "true") closeIndex(false);
+  }).observe(root, { attributes: true, attributeFilter: ["data-case-open"] });
+
+  const canvas = document.querySelector("#experience-canvas");
+  if (canvas instanceof HTMLCanvasElement) {
+    canvas.addEventListener("webglcontextlost", () => {
+      glyphTitle.setProgress(1, true);
+      setContactFieldProgress(fieldGlyphs, contactBasin, 1, true);
+    });
+  }
+
+  update();
+}
