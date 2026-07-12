@@ -19,7 +19,7 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import type { TrailMode } from "./trail-mode";
 
 const CONTOUR_RADIUS_CSS_PX = 4;
-const CHANNEL_SHIFT_CSS_PX = 1.5;
+const CHANNEL_SHIFT_CSS_PX = 1.75;
 const DARK_BASE_STRENGTH = 0.18;
 const DARK_SCROLL_BOOST = 0.28;
 const PAPER_STRENGTH_FACTOR = 0.5;
@@ -63,6 +63,7 @@ type GlyphContourUniforms = {
   readonly uContourRadiusPx: Uniform<number>;
   readonly uChannelShiftPx: Uniform<number>;
   readonly uStrength: Uniform<number>;
+  readonly uEnergy: Uniform<number>;
   readonly uDirection: Uniform<number>;
   readonly uDebugMode: Uniform<number>;
 };
@@ -89,13 +90,13 @@ const fragmentShader = /* glsl */ `
   uniform float uContourRadiusPx;
   uniform float uChannelShiftPx;
   uniform float uStrength;
+  uniform float uEnergy;
   uniform float uDirection;
   uniform float uDebugMode;
 
   varying vec2 vUv;
 
   const float MASK_EPSILON = 0.00392156862745;
-  const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
   vec2 safeUv(vec2 uv) {
     return clamp(uv, vec2(0.001), vec2(0.999));
@@ -105,8 +106,16 @@ const fragmentShader = /* glsl */ `
     return texture2D(uGlyphMask, safeUv(uv)).a;
   }
 
-  float geometryAlpha(vec2 uv) {
-    return texture2D(tDiffuse, safeUv(uv)).a;
+  vec4 geometrySample(vec2 uv) {
+    return texture2D(tDiffuse, safeUv(uv));
+  }
+
+  vec3 straightColor(vec4 sampleColor) {
+    return clamp(
+      sampleColor.rgb / max(sampleColor.a, MASK_EPSILON),
+      vec3(0.0),
+      vec3(1.0)
+    );
   }
 
   void trackMask(
@@ -176,42 +185,55 @@ const fragmentShader = /* glsl */ `
     vec2 normal = normalize(winningOffset + vec2(0.0001));
     float direction = uDirection == 0.0 ? 1.0 : uDirection;
     vec2 tangent = vec2(-normal.y, normal.x) * direction;
-    vec2 shift = uTexelSize * uChannelShiftPx;
-    float cyanAlpha = geometryAlpha(vUv + normal * shift);
-    float magentaAlpha = geometryAlpha(vUv + tangent * shift);
-    float yellowAlpha = geometryAlpha(vUv - normal * shift);
-
-    vec3 cyanLayer = vec3(0.0, 0.78, 0.86) * cyanAlpha;
-    vec3 magentaLayer = vec3(0.94, 0.0, 0.58) * magentaAlpha;
-    vec3 yellowLayer = vec3(1.0, 0.78, 0.0) * yellowAlpha;
-    vec3 spectral = 1.0
-      - (1.0 - cyanLayer)
-      * (1.0 - magentaLayer)
-      * (1.0 - yellowLayer);
-    vec3 chroma = spectral - vec3(dot(spectral, LUMA));
-    float magnitude = max(abs(chroma.r), max(abs(chroma.g), abs(chroma.b)));
-    vec3 chromaDirection = chroma / max(magnitude, 0.0001);
-
+    float energy = clamp(uEnergy, 0.0, 1.0);
+    float energyFocus = smoothstep(0.012, 0.1, energy);
+    vec2 shift = uTexelSize
+      * uChannelShiftPx
+      * mix(0.8, 2.35, energyFocus);
+    vec2 cyanDirection = normal;
+    vec2 magentaDirection = -normal * 0.5 + tangent * 0.8660254;
+    vec2 yellowDirection = -normal * 0.5 - tangent * 0.8660254;
+    vec4 cyanSample = geometrySample(vUv + cyanDirection * shift);
+    vec4 magentaSample = geometrySample(vUv + magentaDirection * shift);
+    vec4 yellowSample = geometrySample(vUv + yellowDirection * shift);
+    float cyanAlpha = cyanSample.a;
+    float magentaAlpha = magentaSample.a;
+    float yellowAlpha = yellowSample.a;
+    float channelLow = min(cyanAlpha, min(magentaAlpha, yellowAlpha));
+    float channelHigh = max(cyanAlpha, max(magentaAlpha, yellowAlpha));
+    vec3 exclusiveCoverage = max(
+      vec3(cyanAlpha, magentaAlpha, yellowAlpha) - channelLow,
+      vec3(0.0)
+    );
+    float coverageTotal = max(
+      exclusiveCoverage.r + exclusiveCoverage.g + exclusiveCoverage.b,
+      0.0001
+    );
+    vec3 refractedStraight = (
+      mix(straightColor(cyanSample), vec3(0.0, 0.78, 0.86), 0.96)
+        * exclusiveCoverage.r
+      + mix(straightColor(magentaSample), vec3(0.94, 0.0, 0.58), 0.96)
+        * exclusiveCoverage.g
+      + mix(straightColor(yellowSample), vec3(1.0, 0.78, 0.0), 0.96)
+        * exclusiveCoverage.b
+    ) / coverageTotal;
     vec3 sourceStraight = clamp(source.rgb / source.a, 0.0, 1.0);
-    vec3 positiveRoom = (1.0 - sourceStraight) / max(chromaDirection, vec3(0.0001));
-    vec3 negativeRoom = sourceStraight / max(-chromaDirection, vec3(0.0001));
-    vec3 channelLimits = mix(
-      negativeRoom,
-      positiveRoom,
-      step(vec3(0.0), chromaDirection)
+    float geometryFringe = smoothstep(0.008, 0.18, channelHigh - channelLow);
+    float contourPeak = smoothstep(0.06, 0.6, contour);
+    float concentratedPeak = pow(geometryFringe * contourPeak, 0.9);
+    float energyCompensation = mix(
+      4.3,
+      2.17,
+      smoothstep(0.08, 1.0, energy)
     );
-    float chromaScale = max(
-      0.0,
-      min(
-        uStrength * contour,
-        min(channelLimits.r, min(channelLimits.g, channelLimits.b))
-      )
-    );
-    vec3 outputStraight = clamp(
-      sourceStraight + chromaDirection * chromaScale,
+    float chromaMix = clamp(
+      concentratedPeak
+        * uStrength
+        * mix(0.36, energyCompensation, energyFocus),
       0.0,
       1.0
     );
+    vec3 outputStraight = mix(sourceStraight, refractedStraight, chromaMix);
     gl_FragColor = vec4(outputStraight * source.a, source.a);
   }
 `;
@@ -238,6 +260,7 @@ export class GlyphContourPass extends ShaderPass {
       uContourRadiusPx: new Uniform(CONTOUR_RADIUS_CSS_PX),
       uChannelShiftPx: new Uniform(CHANNEL_SHIFT_CSS_PX),
       uStrength: new Uniform(DARK_BASE_STRENGTH),
+      uEnergy: new Uniform(0),
       uDirection: new Uniform(1),
       uDebugMode: new Uniform(DEBUG_MODE_VALUES.composite),
     } satisfies GlyphContourUniforms;
@@ -282,6 +305,7 @@ export class GlyphContourPass extends ShaderPass {
     const darkStrength = DARK_BASE_STRENGTH + clamp(energy) * DARK_SCROLL_BOOST;
     const toneStrength = 1 + (PAPER_STRENGTH_FACTOR - 1) * clamp(tone);
     this.glyphUniforms.uStrength.value = darkStrength * toneStrength;
+    this.glyphUniforms.uEnergy.value = clamp(energy);
     this.glyphUniforms.uDirection.value = Math.sign(direction);
   }
 
