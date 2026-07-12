@@ -253,6 +253,56 @@ const displacementShader = /* glsl */ `
     );
     vec3 outputColor = source.rgb + chromaOnly * chromaScale;
 
+    if (uCopyFieldStrength <= 0.001) {
+      vec2 pointerCell = floor(vUv * uViewportSize / 30.0);
+      float cellGate = smoothstep(0.46, 0.78, hashCell(pointerCell));
+      float pointerPrism = smoothstep(
+        0.025,
+        0.14,
+        channelHigh - channelLow
+      ) * smoothstep(0.1, 0.65, length(displacement.rg)) * cellGate;
+      float spectralLuminance = dot(
+        spectralColor,
+        vec3(0.2126, 0.7152, 0.0722)
+      );
+      vec3 pointerChroma = spectralColor - vec3(spectralLuminance);
+      float pointerChromaMagnitude = max(
+        abs(pointerChroma.r),
+        max(abs(pointerChroma.g), abs(pointerChroma.b))
+      );
+      vec3 pointerDirection = pointerChroma / max(pointerChromaMagnitude, 0.0001);
+      float safeAlpha = max(outputAlpha, 0.0001);
+      vec3 sourceStraight = clamp(source.rgb / safeAlpha, 0.0, 1.0);
+      float prismLuminance = min(
+        dot(sourceStraight, vec3(0.2126, 0.7152, 0.0722)),
+        0.86
+      );
+      vec3 prismCenter = vec3(prismLuminance);
+      vec3 pointerPositiveRoom = (1.0 - prismCenter)
+        / max(pointerDirection, vec3(0.0001));
+      vec3 pointerNegativeRoom = prismCenter
+        / max(-pointerDirection, vec3(0.0001));
+      vec3 pointerLimits = mix(
+        pointerNegativeRoom,
+        pointerPositiveRoom,
+        step(vec3(0.0), pointerDirection)
+      );
+      float pointerScale = max(
+        0.0,
+        min(
+          0.2 * uChromaStrength,
+          min(pointerLimits.r, min(pointerLimits.g, pointerLimits.b))
+        )
+      );
+      vec3 pointerStraight = prismCenter + pointerDirection * pointerScale;
+      vec3 pointerColor = pointerStraight * outputAlpha;
+      outputColor = clamp(
+        mix(source.rgb, pointerColor, pointerPrism),
+        vec3(0.0),
+        vec3(outputAlpha)
+      );
+    }
+
     gl_FragColor = vec4(outputColor, outputAlpha);
   }
 `;

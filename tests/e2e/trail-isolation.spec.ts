@@ -5,6 +5,18 @@ type ChromaStats = {
   readonly maximumChroma: number;
 };
 
+type ResolvedChromaStats = {
+  readonly perceptiblePixels: number;
+  readonly strongPixels: number;
+  readonly maximumChroma: number;
+  readonly occupiedTiles: number;
+};
+
+type RgbaContractStats = {
+  readonly overflowPixels: number;
+  readonly maximumOverflow: number;
+};
+
 type MonochromeStats = {
   readonly alphaMass: number;
   readonly luminanceMass: number;
@@ -29,7 +41,9 @@ type CanvasPixelMask = {
 type CanvasAnalysis = {
   readonly wholeChroma: ChromaStats;
   readonly geometryChroma: ChromaStats;
+  readonly geometryResolvedChroma: ResolvedChromaStats;
   readonly geometryMonochrome: MonochromeStats;
+  readonly rgbaContract: RgbaContractStats;
   readonly geometryOpaquePixels: number;
   readonly textCoreChroma: ChromaStats;
   readonly textCorePixels: number;
@@ -45,8 +59,8 @@ async function waitForExperience(page: Page): Promise<void> {
   await page.waitForTimeout(2_700);
 }
 
-async function movePointerAcrossGeometry(page: Page): Promise<void> {
-  for (let index = 0; index < 13; index += 1) {
+async function movePointerAcrossGeometry(page: Page, steps = 13): Promise<void> {
+  for (let index = 0; index < steps; index += 1) {
     await page.mouse.move(
       360 + index * 72,
       190 + (index % 3) * 135,
@@ -82,6 +96,10 @@ async function readCanvasAnalysis(page: Page): Promise<CanvasAnalysis> {
       const scaleY = height / innerHeight;
       const geometryColumnStart = Math.min(520, innerWidth * 0.52) * scaleX;
       const geometryTopSlice = Math.min(620, innerHeight * 0.69) * scaleY;
+      const deerLeft = Math.min(300, innerWidth);
+      const deerRight = Math.min(1_200, innerWidth);
+      const deerTop = Math.min(70, innerHeight);
+      const deerBottom = innerHeight;
       const titleBounds = title.getBoundingClientRect();
       const analysisColumns = 72;
       const analysisRows = 45;
@@ -107,6 +125,8 @@ async function readCanvasAnalysis(page: Page): Promise<CanvasAnalysis> {
       let textCoreColoredPixels = 0;
       let textCoreMaximumChroma = 0;
       let textCorePixels = 0;
+      let rgbaOverflowPixels = 0;
+      let maximumRgbaOverflow = 0;
       let left = width;
       let right = -1;
       let top = height;
@@ -122,6 +142,15 @@ async function readCanvasAnalysis(page: Page): Promise<CanvasAnalysis> {
           const green = pixels[offset + 1];
           const blue = pixels[offset + 2];
           const alpha = pixels[offset + 3];
+          const inDeerRegion = x >= deerLeft * scaleX
+            && x < deerRight * scaleX
+            && screenY >= deerTop * scaleY
+            && screenY < deerBottom * scaleY;
+          if (inDeerRegion) {
+            const rgbaOverflow = Math.max(red, green, blue) - alpha;
+            if (rgbaOverflow > 0) rgbaOverflowPixels += 1;
+            maximumRgbaOverflow = Math.max(maximumRgbaOverflow, rgbaOverflow);
+          }
           const inGeometrySample = x > geometryColumnStart || screenY < geometryTopSlice;
           if (inGeometrySample) {
             const column = Math.min(
@@ -133,10 +162,6 @@ async function readCanvasAnalysis(page: Page): Promise<CanvasAnalysis> {
               Math.floor((screenY / height) * analysisRows),
             );
             geometryAlphaBins[row * analysisColumns + column] += alpha;
-            geometryAlphaMass += alpha;
-            const luminance = red * 0.2126 + green * 0.7152 + blue * 0.0722;
-            geometryLuminanceMass += luminance * alpha / 255;
-            if (alpha > 8) geometryCoveredPixels += 1;
           }
           if (alpha <= 8) continue;
 
@@ -175,6 +200,81 @@ async function readCanvasAnalysis(page: Page): Promise<CanvasAnalysis> {
         reject(new Error("Could not measure the geometry bounds."));
         return;
       }
+
+      const tileSize = 90;
+      const tileColumns = Math.ceil((deerRight - deerLeft) / tileSize);
+      const tileRows = Math.ceil((deerBottom - deerTop) / tileSize);
+      const tileHits = new Uint16Array(tileColumns * tileRows);
+      let resolvedPerceptiblePixels = 0;
+      let resolvedStrongPixels = 0;
+      let resolvedMaximumChroma = 0;
+
+      for (let cssY = deerTop; cssY < deerBottom; cssY += 1) {
+        const sampleTop = Math.floor(cssY * scaleY);
+        const sampleBottom = Math.min(
+          height,
+          Math.max(sampleTop + 1, Math.floor((cssY + 1) * scaleY)),
+        );
+        for (let cssX = deerLeft; cssX < deerRight; cssX += 1) {
+          const sampleLeft = Math.floor(cssX * scaleX);
+          const sampleRight = Math.min(
+            width,
+            Math.max(sampleLeft + 1, Math.floor((cssX + 1) * scaleX)),
+          );
+          let red = 0;
+          let green = 0;
+          let blue = 0;
+          let alpha = 0;
+          let sampleCount = 0;
+
+          for (let screenY = sampleTop; screenY < sampleBottom; screenY += 1) {
+            for (let x = sampleLeft; x < sampleRight; x += 1) {
+              const offset = ((height - 1 - screenY) * width + x) * 4;
+              const sampleAlpha = pixels[offset + 3];
+              red += pixels[offset] * sampleAlpha / 255;
+              green += pixels[offset + 1] * sampleAlpha / 255;
+              blue += pixels[offset + 2] * sampleAlpha / 255;
+              alpha += sampleAlpha;
+              sampleCount += 1;
+            }
+          }
+
+          const averageAlpha = alpha / sampleCount;
+          const compositeRed = red / sampleCount;
+          const compositeGreen = green / sampleCount;
+          const compositeBlue = blue / sampleCount;
+          geometryAlphaMass += averageAlpha;
+          geometryLuminanceMass += compositeRed * 0.2126
+            + compositeGreen * 0.7152
+            + compositeBlue * 0.0722;
+          if (averageAlpha <= 8) continue;
+
+          geometryCoveredPixels += 1;
+          const chroma = Math.max(
+            compositeRed,
+            compositeGreen,
+            compositeBlue,
+          ) - Math.min(
+            compositeRed,
+            compositeGreen,
+            compositeBlue,
+          );
+          resolvedMaximumChroma = Math.max(resolvedMaximumChroma, chroma);
+          if (chroma <= 4) continue;
+
+          resolvedPerceptiblePixels += 1;
+          if (chroma > 12) resolvedStrongPixels += 1;
+          const tileColumn = Math.floor((cssX - deerLeft) / tileSize);
+          const tileRow = Math.floor((cssY - deerTop) / tileSize);
+          tileHits[tileRow * tileColumns + tileColumn] += 1;
+        }
+      }
+
+      let occupiedTiles = 0;
+      for (const hits of tileHits) {
+        if (hits >= 6) occupiedTiles += 1;
+      }
+
       resolveAnalysis({
         wholeChroma: {
           coloredPixels: wholeColoredPixels,
@@ -184,10 +284,20 @@ async function readCanvasAnalysis(page: Page): Promise<CanvasAnalysis> {
           coloredPixels: geometryColoredPixels,
           maximumChroma: geometryMaximumChroma,
         },
+        geometryResolvedChroma: {
+          perceptiblePixels: resolvedPerceptiblePixels,
+          strongPixels: resolvedStrongPixels,
+          maximumChroma: resolvedMaximumChroma,
+          occupiedTiles,
+        },
         geometryMonochrome: {
           alphaMass: geometryAlphaMass,
           luminanceMass: geometryLuminanceMass,
           coveredPixels: geometryCoveredPixels,
+        },
+        rgbaContract: {
+          overflowPixels: rgbaOverflowPixels,
+          maximumOverflow: maximumRgbaOverflow,
         },
         geometryOpaquePixels,
         textCoreChroma: {
@@ -335,6 +445,14 @@ function expectNoChroma(analysis: CanvasAnalysis): void {
   });
 }
 
+function expectVisiblePrismAtCssScale(stats: ResolvedChromaStats): void {
+  const diagnostics = `CSS-resolved prism stats: ${JSON.stringify(stats)}`;
+  expect(stats.perceptiblePixels, diagnostics).toBeGreaterThan(250);
+  expect(stats.strongPixels, diagnostics).toBeGreaterThan(60);
+  expect(stats.maximumChroma, diagnostics).toBeGreaterThan(24);
+  expect(stats.occupiedTiles, diagnostics).toBeGreaterThan(5);
+}
+
 test("desktop applies Codrops-style grid displacement while keeping copy sharp and the silhouette bounded", async ({
   browser,
 }, testInfo) => {
@@ -350,16 +468,15 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
   await expect(page.locator("html")).toHaveAttribute("data-trail-mode", "interactive");
 
   await refreshCanvas(page);
-  await page.screenshot({ path: restScreenshot });
   const resting = await readCanvasAnalysis(page);
+  await page.screenshot({ path: restScreenshot, scale: "css" });
   const titleCoreMask = await readTitleCoreMask(page);
   expect(titleCoreMask.positions.length).toBeGreaterThan(1_000);
   expectNoChroma(resting);
 
-  await movePointerAcrossGeometry(page);
+  await movePointerAcrossGeometry(page, 8);
   const active = await readCanvasAnalysis(page);
-  await refreshCanvas(page);
-  await page.screenshot({ path: activeScreenshot });
+  await page.screenshot({ path: activeScreenshot, scale: "css" });
   await page.screenshot({
     path: activeCrop,
     clip: { x: 280, y: 90, width: 900, height: 520 },
@@ -374,21 +491,39 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
   )).toBeGreaterThan(0.03);
   expect(active.geometryChroma.coloredPixels).toBeGreaterThan(1_000);
   expect(active.geometryChroma.maximumChroma).toBeGreaterThan(20);
+  expectVisiblePrismAtCssScale(active.geometryResolvedChroma);
+  expect(active.rgbaContract).toEqual({
+    overflowPixels: 0,
+    maximumOverflow: 0,
+  });
   expect(
     active.geometryChroma.coloredPixels / active.geometryOpaquePixels,
   ).toBeLessThan(0.5);
-  expect(relativeDifference(
+  const alphaDrift = relativeDifference(
     resting.geometryMonochrome.alphaMass,
     active.geometryMonochrome.alphaMass,
-  )).toBeLessThan(0.015);
-  expect(relativeDifference(
+  );
+  const luminanceDrift = relativeDifference(
     resting.geometryMonochrome.luminanceMass,
     active.geometryMonochrome.luminanceMass,
-  )).toBeLessThan(0.03);
-  expect(relativeDifference(
+  );
+  const coverageDrift = relativeDifference(
     resting.geometryMonochrome.coveredPixels,
     active.geometryMonochrome.coveredPixels,
-  )).toBeLessThan(0.015);
+  );
+  await testInfo.attach("pointer prism metrics", {
+    body: JSON.stringify({
+      resolvedChroma: active.geometryResolvedChroma,
+      rgbaContract: active.rgbaContract,
+      alphaDrift,
+      luminanceDrift,
+      coverageDrift,
+    }, null, 2),
+    contentType: "application/json",
+  });
+  expect(alphaDrift).toBeLessThan(0.015);
+  expect(luminanceDrift).toBeLessThan(0.03);
+  expect(coverageDrift).toBeLessThan(0.015);
   const copyChroma = await readMaskedChroma(page, titleCoreMask);
   expect(copyChroma.coloredPixels / titleCoreMask.positions.length).toBeLessThan(0.0005);
   expect(copyChroma.maximumChroma).toBeLessThanOrEqual(10);
