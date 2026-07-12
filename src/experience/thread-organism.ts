@@ -26,7 +26,6 @@ import {
   UnsignedByteType,
   Vector2,
   Vector3,
-  Vector4,
   type PerspectiveCamera,
 } from "three";
 import { PROJECTS, type ProjectVisualKind } from "./data";
@@ -82,7 +81,6 @@ type ThreadState = {
   readonly rotationZ: number;
   readonly cameraZ: number;
   readonly cameraFov: number;
-  readonly wrap: number;
   readonly inverted: boolean;
   readonly material: MaterialProfile;
 };
@@ -97,7 +95,6 @@ const REFERENCE_STATES = [
     rotationZ: -0.08,
     cameraZ: 10.6,
     cameraFov: 33,
-    wrap: 0.38,
     inverted: false,
     material: { surface: 0.22, wire: 0.62, points: 0.94, glyphs: 1, dissolve: 0 },
   },
@@ -110,7 +107,6 @@ const REFERENCE_STATES = [
     rotationZ: 0.03,
     cameraZ: 10.8,
     cameraFov: 34,
-    wrap: 0.28,
     inverted: true,
     material: { surface: 0.34, wire: 0.42, points: 0.12, glyphs: 0.08, dissolve: 0 },
   },
@@ -123,7 +119,6 @@ const REFERENCE_STATES = [
     rotationZ: -0.12,
     cameraZ: 10.4,
     cameraFov: 32,
-    wrap: 0.62,
     inverted: false,
     material: { surface: 0.04, wire: 1, points: 0.18, glyphs: 0.12, dissolve: 0 },
   },
@@ -136,7 +131,6 @@ const REFERENCE_STATES = [
     rotationZ: 0.06,
     cameraZ: 10.7,
     cameraFov: 34,
-    wrap: 0.46,
     inverted: true,
     material: { surface: 0.06, wire: 0.2, points: 0.72, glyphs: 0.58, dissolve: 0.03 },
   },
@@ -149,7 +143,6 @@ const REFERENCE_STATES = [
     rotationZ: -0.03,
     cameraZ: 10.5,
     cameraFov: 33,
-    wrap: 0.72,
     inverted: false,
     material: { surface: 0.08, wire: 0.5, points: 0.72, glyphs: 0.94, dissolve: 0.02 },
   },
@@ -162,7 +155,6 @@ const REFERENCE_STATES = [
     rotationZ: 0.02,
     cameraZ: 10.5,
     cameraFov: 33,
-    wrap: 0.82,
     inverted: true,
     material: { surface: 0.16, wire: 0.56, points: 0.52, glyphs: 0.66, dissolve: 0 },
   },
@@ -175,7 +167,6 @@ const REFERENCE_STATES = [
     rotationZ: -0.08,
     cameraZ: 10.3,
     cameraFov: 32,
-    wrap: 0.62,
     inverted: false,
     material: { surface: 0, wire: 0.42, points: 0.5, glyphs: 1, dissolve: 0.03 },
   },
@@ -188,7 +179,6 @@ const REFERENCE_STATES = [
     rotationZ: 0,
     cameraZ: 10.7,
     cameraFov: 34,
-    wrap: 0.92,
     inverted: false,
     material: { surface: 0, wire: 0.12, points: 1, glyphs: 1, dissolve: 0.46 },
   },
@@ -201,7 +191,6 @@ const REFERENCE_STATES = [
     rotationZ: 0.03,
     cameraZ: 9.4,
     cameraFov: 36,
-    wrap: 0,
     inverted: false,
     material: { surface: 0.03, wire: 0.58, points: 0.78, glyphs: 1, dissolve: 0.02 },
   },
@@ -214,7 +203,6 @@ const REFERENCE_STATES = [
     rotationZ: 0,
     cameraZ: 9.6,
     cameraFov: 35,
-    wrap: 0,
     inverted: false,
     material: { surface: 0.16, wire: 0.62, points: 0.5, glyphs: 0.68, dissolve: 0 },
   },
@@ -227,7 +215,6 @@ const REFERENCE_STATES = [
     rotationZ: -0.04,
     cameraZ: 9.2,
     cameraFov: 37,
-    wrap: 0,
     inverted: false,
     material: { surface: 0, wire: 0.36, points: 0.58, glyphs: 1, dissolve: 0.02 },
   },
@@ -262,7 +249,6 @@ export type ThreadCaseView =
 export type ThreadFrame = {
   readonly statePosition: number;
   readonly pointer: Vector2;
-  readonly copyRect: Vector4;
   readonly mobile: boolean;
   readonly time: number;
   readonly motionEnabled: boolean;
@@ -641,19 +627,16 @@ function setRibbonAttributes(geometry: BufferGeometry, strands: number, samples:
   const row = new Float32Array(count);
   const delay = new Float32Array(count);
   const rank = new Float32Array(count);
-  const wrap = new Float32Array(count);
 
   let vertex = 0;
   for (let strand = 0; strand < strands; strand += 1) {
     const strandDelay = hashUnit(strand, 19);
-    const wrapWeight = 0.76 + hashUnit(strand, 31) * 0.24;
     for (let sampleIndex = 0; sampleIndex < samples; sampleIndex += 1) {
       for (let edge = 0; edge < 2; edge += 1) {
         sample[vertex] = sampleIndex;
         row[vertex] = strand * 2 + edge;
         delay[vertex] = strandDelay * 0.7 + (sampleIndex / (samples - 1)) * 0.3;
         rank[vertex] = hashUnit(vertex, 47);
-        wrap[vertex] = wrapWeight;
         vertex += 1;
       }
     }
@@ -664,7 +647,6 @@ function setRibbonAttributes(geometry: BufferGeometry, strands: number, samples:
   geometry.setAttribute("aRow", new BufferAttribute(row, 1));
   geometry.setAttribute("aDelay", new BufferAttribute(delay, 1));
   geometry.setAttribute("aRank", new BufferAttribute(rank, 1));
-  geometry.setAttribute("aWrapWeight", new BufferAttribute(wrap, 1));
 }
 
 function createSurfaceGeometry(strands: number, samples: number): BufferGeometry {
@@ -711,19 +693,16 @@ function createPointGeometry(strands: number, samples: number): BufferGeometry {
   const delay = new Float32Array(count);
   const rank = new Float32Array(count);
   const scale = new Float32Array(count);
-  const wrap = new Float32Array(count);
 
   let vertex = 0;
   for (let strandIndex = 0; strandIndex < strands; strandIndex += 1) {
     const strandDelay = hashUnit(strandIndex, 19);
-    const wrapWeight = 0.76 + hashUnit(strandIndex, 31) * 0.24;
     for (let sampleIndex = 0; sampleIndex < samples; sampleIndex += 1) {
       sample[vertex] = sampleIndex;
       strand[vertex] = strandIndex;
       delay[vertex] = strandDelay * 0.7 + (sampleIndex / (samples - 1)) * 0.3;
       rank[vertex] = hashUnit(vertex, 47);
       scale[vertex] = 0.76 + hashUnit(vertex, 71) * 0.48;
-      wrap[vertex] = wrapWeight;
       vertex += 1;
     }
   }
@@ -734,7 +713,6 @@ function createPointGeometry(strands: number, samples: number): BufferGeometry {
   geometry.setAttribute("aDelay", new BufferAttribute(delay, 1));
   geometry.setAttribute("aRank", new BufferAttribute(rank, 1));
   geometry.setAttribute("aScale", new BufferAttribute(scale, 1));
-  geometry.setAttribute("aWrapWeight", new BufferAttribute(wrap, 1));
   return geometry;
 }
 
@@ -769,8 +747,6 @@ const shaderHelpers = /* glsl */ `
   uniform int uFromLayer;
   uniform int uToLayer;
   uniform float uMorph;
-  uniform vec4 uCopyRect;
-  uniform float uWrapStrength;
 
   vec3 readTarget(int layer, int sampleIndex, int rowIndex) {
     return texelFetch(uTargets, ivec3(sampleIndex, rowIndex, layer), 0).xyz;
@@ -804,21 +780,6 @@ const shaderHelpers = /* glsl */ `
     return position;
   }
 
-  vec4 wrapCopy(vec4 clipPosition, float wrapWeight) {
-    vec2 ndc = clipPosition.xy / max(clipPosition.w, 0.0001);
-    vec2 center = (uCopyRect.xy + uCopyRect.zw) * 0.5;
-    vec2 halfSize = max((uCopyRect.zw - uCopyRect.xy) * 0.5, vec2(0.04)) + vec2(0.055, 0.07);
-    vec2 delta = ndc - center;
-    float edgeDistance = max(abs(delta.x) / halfSize.x, abs(delta.y) / halfSize.y);
-    float influence = (1.0 - smoothstep(0.2, 1.75, edgeDistance))
-      * wrapWeight
-      * uWrapStrength;
-    vec2 direction = normalize(delta + vec2(0.0001, 0.0002));
-    ndc += direction * influence * 0.085;
-    clipPosition.xy = ndc * clipPosition.w;
-    return clipPosition;
-  }
-
 `;
 
 const fragmentMaterialHelpers = /* glsl */ `
@@ -833,7 +794,6 @@ const ribbonVertexShader = /* glsl */ `
   in float aRow;
   in float aDelay;
   in float aRank;
-  in float aWrapWeight;
   out vec3 vViewPosition;
   out float vRank;
   out vec2 vThreadUv;
@@ -845,7 +805,7 @@ const ribbonVertexShader = /* glsl */ `
     vec3 objectPosition = morphPosition(sampleIndex, rowIndex, aDelay);
     vec4 viewPosition = modelViewMatrix * vec4(objectPosition, 1.0);
     vec4 clipPosition = projectionMatrix * viewPosition;
-    gl_Position = wrapCopy(clipPosition, aWrapWeight);
+    gl_Position = clipPosition;
     vViewPosition = viewPosition.xyz;
     vRank = aRank;
     vThreadUv = vec2(aSample * 0.03125, aRow * 0.071);
@@ -900,7 +860,6 @@ const pointVertexShader = /* glsl */ `
   in float aDelay;
   in float aRank;
   in float aScale;
-  in float aWrapWeight;
   out float vRank;
   out float vGlyphFrom;
   out float vGlyphTo;
@@ -918,7 +877,7 @@ const pointVertexShader = /* glsl */ `
       * (0.72 + sin(float(sampleIndex) * 0.19) * 0.28);
     vec4 viewPosition = modelViewMatrix * vec4(objectPosition, 1.0);
     vec4 clipPosition = projectionMatrix * viewPosition;
-    gl_Position = wrapCopy(clipPosition, aWrapWeight);
+    gl_Position = clipPosition;
     gl_PointSize = uPointSize * aScale * clamp(8.2 / max(-viewPosition.z, 0.1), 0.6, 1.7);
     vRank = aRank;
     vGlyphFrom = texelFetch(
@@ -1262,9 +1221,7 @@ export class ThreadOrganism {
       uToLayer: { value: 0 },
       uMorph: { value: 0 },
       uPointScatter: { value: 0 },
-      uCopyRect: { value: new Vector4(-0.2, -0.2, 0.2, 0.2) },
       uMaterialOpacity: { value: 1 },
-      uWrapStrength: { value: 0 },
       uSurface: { value: 0 },
       uWire: { value: 0 },
       uPoints: { value: 0 },
@@ -1360,6 +1317,14 @@ export class ThreadOrganism {
     for (const orbit of this.atomicField.orbits) {
       orbit.electronMaterial.size = mobile ? 0.095 : 0.12;
     }
+  }
+
+  setForegroundTone(tone: number): void {
+    const foreground = lerp(1, 35 / 255, clamp(tone));
+    this.uniforms.uForeground.value = foreground;
+    this.deerField.surfaceMaterial.uniforms.uForeground.value = foreground;
+    this.deerField.wireMaterial.color.setScalar(foreground);
+    this.deerField.pointMaterial.color.setScalar(foreground);
   }
 
   update(frame: ThreadFrame): ThreadUpdate {
@@ -1498,17 +1463,13 @@ export class ThreadOrganism {
     this.uniforms.uToLayer.value = toIndex;
     this.uniforms.uMorph.value = geometryMorph;
     this.uniforms.uPointScatter.value = pointScatter;
-    this.uniforms.uCopyRect.value.copy(frame.copyRect);
-    this.uniforms.uWrapStrength.value = lerp(from.wrap, to.wrap, mix)
-      * (caseActive ? 1 - mix : 1);
     this.uniforms.uSurface.value = resolvedSurface * this.intro * threadPresence;
     this.uniforms.uWire.value = resolvedWire * this.intro * threadPresence;
     this.uniforms.uPoints.value = resolvedPoints * this.intro * threadPresence;
     this.uniforms.uMaterialOpacity.value = caseMaterialPresence;
     this.uniforms.uGlyphs.value = resolvedGlyphs;
     this.uniforms.uDissolve.value = resolvedDissolve;
-    const foreground = lerp(1, 35 / 255, inversion);
-    this.uniforms.uForeground.value = foreground;
+    this.setForegroundTone(inversion);
 
     this.surface.visible = resolvedSurface * this.intro * threadPresence > 0.002;
     this.wire.visible = resolvedWire * this.intro * threadPresence > 0.002;
@@ -1517,9 +1478,6 @@ export class ThreadOrganism {
     const introScatter = 1 - this.intro;
     this.deerField.root.visible = deerVisibility > 0.002;
     this.deerField.surfaceMaterial.uniforms.uOpacity.value = deerVisibility * 0.42;
-    this.deerField.surfaceMaterial.uniforms.uForeground.value = foreground;
-    this.deerField.wireMaterial.color.setScalar(foreground);
-    this.deerField.pointMaterial.color.setScalar(foreground);
     this.deerField.wireMaterial.opacity = deerVisibility
       * lerp(0.34, 0.56, deerExplode);
     this.deerField.pointMaterial.opacity = deerVisibility

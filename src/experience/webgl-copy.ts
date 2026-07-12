@@ -71,6 +71,7 @@ function parseNumber(value: string, fallback: number): number {
 
 function resolveRole(element: HTMLElement): CopyRole {
   if (element.matches("h1, h2, h3, h4, h5, h6")) return "heading";
+  if (element.matches("dt")) return "meta";
   if (element.closest(".meta, .project__meta, .case-view__meta") !== null) return "meta";
   if (
     element.matches("a, button")

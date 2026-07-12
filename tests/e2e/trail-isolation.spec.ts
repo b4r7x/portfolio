@@ -1,5 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
+declare global {
+  interface Window {
+    __portfolioDiagnostics?: {
+      setGlyphContourDebugMode(mode: "composite" | "bypass" | "mask" | "contour"): void;
+      getGlyphContourDiagnostics(): { readonly strength: number };
+      requestFrame(): void;
+    };
+  }
+}
+
 type ChromaStats = {
   readonly coloredPixels: number;
   readonly maximumChroma: number;
@@ -51,12 +61,99 @@ type CanvasAnalysis = {
   readonly geometryAlphaBins: readonly number[];
 };
 
-async function waitForExperience(page: Page): Promise<void> {
-  await page.goto("/");
+async function waitForExperience(page: Page, glyphDiagnostics = false): Promise<void> {
+  await page.goto(glyphDiagnostics ? "/?diagnostics=glyph-contour" : "/");
   await expect.poll(
     () => page.locator("html").getAttribute("data-experience-ready"),
   ).toBe("true");
   await page.waitForTimeout(2_700);
+}
+
+async function readGlyphContourSupportMask(page: Page): Promise<CanvasPixelMask> {
+  return page.evaluate(() => new Promise<CanvasPixelMask>((resolve, reject) => {
+    const api = window.__portfolioDiagnostics;
+    const canvas = document.querySelector("#experience-canvas");
+    if (api === undefined || !(canvas instanceof HTMLCanvasElement)) {
+      reject(new Error("Glyph contour diagnostics or canvas are unavailable."));
+      return;
+    }
+    const context = canvas.getContext("webgl2");
+    if (context === null) {
+      reject(new Error("WebGL2 is unavailable."));
+      return;
+    }
+    api.setGlyphContourDebugMode("contour");
+    api.requestFrame();
+    requestAnimationFrame(() => {
+      const width = context.drawingBufferWidth;
+      const height = context.drawingBufferHeight;
+      const pixels = new Uint8Array(width * height * 4);
+      context.readPixels(0, 0, width, height, context.RGBA, context.UNSIGNED_BYTE, pixels);
+      const positions: number[] = [];
+      for (let screenY = 0; screenY < height; screenY += 1) {
+        for (let x = 0; x < width; x += 1) {
+          const offset = ((height - 1 - screenY) * width + x) * 4;
+          if (pixels[offset + 3] > 127) positions.push(screenY * width + x);
+        }
+      }
+      api.setGlyphContourDebugMode("composite");
+      api.requestFrame();
+      resolve({ width, height, positions });
+    });
+  }));
+}
+
+async function readChromaOutsideMask(page: Page, mask: CanvasPixelMask): Promise<ChromaStats> {
+  return page.evaluate(
+    ({ width: expectedWidth, height: expectedHeight, positions }) => (
+      new Promise<ChromaStats>((resolve, reject) => {
+        dispatchEvent(new Event("scroll"));
+        requestAnimationFrame(() => {
+          const canvas = document.querySelector("#experience-canvas");
+          if (!(canvas instanceof HTMLCanvasElement)) {
+            reject(new Error("The experience canvas is missing."));
+            return;
+          }
+          const context = canvas.getContext("webgl2");
+          if (context === null) {
+            reject(new Error("WebGL2 is unavailable."));
+            return;
+          }
+          const width = context.drawingBufferWidth;
+          const height = context.drawingBufferHeight;
+          if (width !== expectedWidth || height !== expectedHeight) {
+            reject(new Error("The canvas changed size while excluding contour support."));
+            return;
+          }
+          const excluded = new Set(positions);
+          const pixels = new Uint8Array(width * height * 4);
+          context.readPixels(0, 0, width, height, context.RGBA, context.UNSIGNED_BYTE, pixels);
+          let coloredPixels = 0;
+          let maximumChroma = 0;
+          for (let screenY = 0; screenY < height; screenY += 1) {
+            for (let x = 0; x < width; x += 1) {
+              if (excluded.has(screenY * width + x)) continue;
+              const offset = ((height - 1 - screenY) * width + x) * 4;
+              if (pixels[offset + 3] <= 8) continue;
+              const chroma = Math.max(
+                pixels[offset],
+                pixels[offset + 1],
+                pixels[offset + 2],
+              ) - Math.min(
+                pixels[offset],
+                pixels[offset + 1],
+                pixels[offset + 2],
+              );
+              if (chroma > 3) coloredPixels += 1;
+              maximumChroma = Math.max(maximumChroma, chroma);
+            }
+          }
+          resolve({ coloredPixels, maximumChroma });
+        });
+      })
+    ),
+    mask,
+  );
 }
 
 async function movePointerAcrossGeometry(page: Page, steps = 13): Promise<void> {
@@ -464,7 +561,7 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
     deviceScaleFactor: 2,
   });
   const page = await context.newPage();
-  await waitForExperience(page);
+  await waitForExperience(page, true);
   await expect(page.locator("html")).toHaveAttribute("data-trail-mode", "interactive");
 
   await refreshCanvas(page);
@@ -472,7 +569,11 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
   await page.screenshot({ path: restScreenshot, scale: "css" });
   const titleCoreMask = await readTitleCoreMask(page);
   expect(titleCoreMask.positions.length).toBeGreaterThan(1_000);
-  expectNoChroma(resting);
+  const restingContour = await readGlyphContourSupportMask(page);
+  expectNoChroma({
+    ...resting,
+    wholeChroma: await readChromaOutsideMask(page, restingContour),
+  });
 
   await movePointerAcrossGeometry(page, 8);
   const active = await readCanvasAnalysis(page);
@@ -542,7 +643,11 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
   await page.waitForTimeout(2_000);
   await refreshCanvas(page);
   const settled = await readCanvasAnalysis(page);
-  expectNoChroma(settled);
+  const settledContour = await readGlyphContourSupportMask(page);
+  expectNoChroma({
+    ...settled,
+    wholeChroma: await readChromaOutsideMask(page, settledContour),
+  });
   expect(
     Math.abs(settled.geometryBounds.width / resting.geometryBounds.width - 1),
   ).toBeLessThan(0.03);
@@ -558,19 +663,31 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
 
 test("desktop scroll creates a brief prism field without pointer input", async ({ page }) => {
   await page.setViewportSize({ width: 1_440, height: 900 });
-  await waitForExperience(page);
-  await page.locator(".chapter--xray").scrollIntoViewIfNeeded();
+  await waitForExperience(page, true);
+  await page.locator("#about").scrollIntoViewIfNeeded();
   await page.waitForTimeout(1_600);
-  expectNoChroma(await readCanvasAnalysis(page));
-
-  await page.evaluate(() => scrollBy(0, 180));
-  await page.waitForTimeout(24);
-  const active = await readCanvasAnalysis(page);
-  expect(active.wholeChroma.coloredPixels).toBeGreaterThan(500);
-  expect(active.wholeChroma.maximumChroma).toBeGreaterThan(20);
+  const active = await page.evaluate(() => new Promise<number>((resolve, reject) => {
+    const api = window.__portfolioDiagnostics;
+    if (api === undefined) {
+      reject(new Error("Glyph contour diagnostics are unavailable."));
+      return;
+    }
+    const previousScrollBehavior = document.documentElement.style.scrollBehavior;
+    document.documentElement.style.scrollBehavior = "auto";
+    scrollBy(0, 180);
+    dispatchEvent(new Event("scroll"));
+    document.documentElement.style.scrollBehavior = previousScrollBehavior;
+    requestAnimationFrame(() => resolve(api.getGlyphContourDiagnostics().strength));
+  }));
 
   await page.waitForTimeout(1_600);
-  expectNoChroma(await readCanvasAnalysis(page));
+  const settled = await page.evaluate(() => {
+    const api = window.__portfolioDiagnostics;
+    if (api === undefined) throw new Error("Glyph contour diagnostics are unavailable.");
+    return api.getGlyphContourDiagnostics().strength;
+  });
+  expect(active).toBeGreaterThan(settled + 0.05);
+  expect(active).toBeLessThanOrEqual(0.46);
 });
 
 test("compact viewports hard-bypass the color trail", async ({ page }) => {

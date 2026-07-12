@@ -1,4 +1,5 @@
 import {
+  Color,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
@@ -10,8 +11,14 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { gsap } from "gsap";
 import { PROJECTS } from "./data";
+import {
+  GlyphContourPass,
+  type GlyphContourDebugMode,
+  type GlyphContourDiagnostics,
+  type GlyphMaskDiagnostics,
+} from "./glyph-contour-pass";
 import { MaterialInstrument } from "./material-instrument";
-import { PixelTrailPass } from "./pixel-trail-pass";
+import { PixelTrailPass, type PixelTrailDiagnostics } from "./pixel-trail-pass";
 import {
   resolveTrailMode,
   type TrailMode,
@@ -36,10 +43,36 @@ const WEBGL_COPY_SELECTOR = [
   ".project__meta > span",
   ".project__open > h3",
   ".project__open > .project__description",
+  ".profile-facts dt",
+  ".profile-facts dd",
+  ".project__preview-facts dt",
+  ".project__preview-facts dd",
   ".project__open-label",
   ".project__actions > .project__link",
   ".contact-links > .text-link",
 ].join(",");
+
+type PortfolioDiagnostics = {
+  freezeMotion(value: boolean): void;
+  setThemePreview(tone: "dark" | "paper" | null): void;
+  setGlyphContourDebugMode(mode: GlyphContourDebugMode): void;
+  getGlyphContourDiagnostics(): GlyphContourDiagnostics;
+  readGlyphMaskDiagnostics(): GlyphMaskDiagnostics;
+  getPixelTrailDiagnostics(): PixelTrailDiagnostics;
+  getRendererTextureCount(): number;
+  probeGlyphRendererStateRestoration(): boolean;
+  requestFrame(): void;
+};
+
+declare global {
+  interface Window {
+    __portfolioDiagnostics?: PortfolioDiagnostics;
+  }
+}
+
+function glyphContourDiagnosticsRequested(): boolean {
+  return new URLSearchParams(window.location.search).get("diagnostics") === "glyph-contour";
+}
 
 function getElement<T extends HTMLElement>(id: string, type: abstract new (...args: never[]) => T): T {
   const element = document.getElementById(id);
@@ -87,11 +120,9 @@ class Experience {
   private readonly hoverPointer = window.matchMedia("(hover: hover)");
   private readonly intro = { value: 0 };
   private readonly organism: ThreadOrganism;
+  private readonly glyphContour: GlyphContourPass;
   private readonly pixelTrail: PixelTrailPass;
   private webglCopy: WebGLCopy | null = null;
-  private readonly copyRect = new Vector4();
-  private readonly copyRectFrom = new Vector4();
-  private readonly copyRectTo = new Vector4();
   private readonly journeyCopies: readonly HTMLElement[];
   private journeyAnchors: readonly number[] = [];
   private scrollPosition = 0;
@@ -105,6 +136,9 @@ class Experience {
   private active = false;
   private disposed = false;
   private mobile = false;
+  private diagnosticsFrozen = false;
+  private diagnosticDebugMode: GlyphContourDebugMode = "composite";
+  private diagnosticToneOverride: 0 | 1 | null = null;
   private caseView: ThreadCaseView = { kind: "index" };
   private trailMode: TrailMode = { kind: "direct" };
 
@@ -126,7 +160,13 @@ class Experience {
       deerSource,
     );
     this.geometryScene.add(this.organism.root);
-    this.pixelTrail = new PixelTrailPass(this.renderer, this.geometryScene, this.camera);
+    this.glyphContour = new GlyphContourPass(this.renderer);
+    this.pixelTrail = new PixelTrailPass(
+      this.renderer,
+      this.geometryScene,
+      this.camera,
+      this.glyphContour,
+    );
     this.bindEvents();
     this.resize();
     this.handleScroll();
@@ -142,6 +182,7 @@ class Experience {
       experience = new Experience(journeyNodes, deer.scene);
       await experience.prepareWebGLCopy();
       experience.webglCopy?.warmup(experience.renderer);
+      experience.glyphContour.warmup(experience.copyScene, experience.camera);
       const startedExperience = experience;
       startedExperience.organism.warmup(() => {
         startedExperience.renderer.render(
@@ -152,6 +193,7 @@ class Experience {
       });
       experience.runIntro();
       experience.activate();
+      experience.installDiagnostics();
       document.documentElement.dataset.experienceReady = "true";
       gsap.to(experience.loader, {
         autoAlpha: 0,
@@ -182,6 +224,7 @@ class Experience {
     this.hoverPointer.removeEventListener("change", this.handleTrailCapabilityChange);
     this.canvas.removeEventListener("webglcontextlost", this.handleContextLost);
     document.removeEventListener("visibilitychange", this.handleVisibilityChange);
+    this.uninstallDiagnostics();
     gsap.killTweensOf(this.intro);
     this.resetCopy();
     this.webglCopy?.dispose();
@@ -189,6 +232,7 @@ class Experience {
     delete document.documentElement.dataset.webglCopyReady;
     this.organism.dispose();
     this.pixelTrail.dispose();
+    this.glyphContour.dispose();
     this.renderer.dispose();
   }
 
@@ -291,6 +335,8 @@ class Experience {
     document.documentElement.style.setProperty("--page-bg", "#000");
     document.documentElement.style.setProperty("--page-fg", "#fff");
     this.resetCopy();
+    this.uninstallDiagnostics();
+    this.glyphContour.setMode({ kind: "direct" });
     this.webglCopy?.dispose();
     this.webglCopy = null;
     delete document.documentElement.dataset.webglCopyReady;
@@ -314,6 +360,7 @@ class Experience {
     this.camera.fov = this.mobile ? 33 : 28;
     this.camera.updateProjectionMatrix();
     this.organism.resize(pixelRatio, this.mobile);
+    this.glyphContour.resize(width, height, pixelRatio);
     this.pixelTrail.resize(width, height, pixelRatio);
     this.webglCopy?.resize();
     this.measureJourney();
@@ -357,25 +404,6 @@ class Experience {
     });
   }
 
-  private readCopyRect(copy: HTMLElement, target: Vector4): void {
-    const bounds = copy.getBoundingClientRect();
-    target.set(
-      clamp((bounds.left / window.innerWidth) * 2 - 1, -1.4, 1.4),
-      clamp(1 - (bounds.bottom / window.innerHeight) * 2, -1.4, 1.4),
-      clamp((bounds.right / window.innerWidth) * 2 - 1, -1.4, 1.4),
-      clamp(1 - (bounds.top / window.innerHeight) * 2, -1.4, 1.4),
-    );
-  }
-
-  private resolveCopyRect(position: number): Vector4 {
-    const fromIndex = Math.min(this.journeyCopies.length - 1, Math.floor(position));
-    const toIndex = Math.min(this.journeyCopies.length - 1, fromIndex + 1);
-    const mix = smooth(position - fromIndex);
-    this.readCopyRect(this.journeyCopies[fromIndex], this.copyRectFrom);
-    this.readCopyRect(this.journeyCopies[toIndex], this.copyRectTo);
-    return this.copyRect.lerpVectors(this.copyRectFrom, this.copyRectTo, mix);
-  }
-
   private requestRender(): void {
     if (!this.active || this.disposed || this.frameRequest !== null) return;
     if (this.ambientTimer !== null) {
@@ -417,23 +445,23 @@ class Experience {
       ? Math.round(rawStatePosition)
       : rawStatePosition;
     this.updateCopy(statePosition);
-    const copyRect = this.resolveCopyRect(statePosition);
 
     const caseIsSettled = this.caseView.kind === "case" && this.caseView.progress >= 0.98;
     const threadUpdate = this.organism.update({
       statePosition,
       pointer: this.pointer,
-      copyRect,
       mobile: this.mobile,
       time: timestamp / 1_000,
       motionEnabled: !this.mobile
         && !this.reducedMotion.matches
+        && !this.diagnosticsFrozen
         && !document.hidden
         && document.documentElement.dataset.indexOpen !== "true"
         && !caseIsSettled,
       caseView: this.caseView,
     });
-    const { inversion } = threadUpdate;
+    const inversion = this.diagnosticToneOverride ?? threadUpdate.inversion;
+    if (this.diagnosticToneOverride !== null) this.organism.setForegroundTone(inversion);
 
     const paper = [241, 240, 235] as const;
     const background = paper.map((channel) => Math.round(inversion * channel));
@@ -457,22 +485,23 @@ class Experience {
       ),
     );
     this.webglCopy?.update();
+    this.glyphContour.setState({
+      tone: inversion,
+      energy: this.scrollPrismEnergy,
+      direction: this.scrollPrismDirection,
+    });
+    this.glyphContour.renderMask(this.copyScene, this.camera);
     this.pixelTrail.setTone(inversion);
-    const copyFieldStrength = this.caseView.kind === "case"
-      ? 0
-      : this.scrollPrismEnergy * 0.62;
-    this.pixelTrail.setCopyField(
-      copyRect,
-      copyFieldStrength,
-      this.scrollPrismDirection,
-    );
     this.pixelTrail.render(delta);
-    this.renderCopyScene();
+    if (this.diagnosticDebugMode === "composite" || this.diagnosticDebugMode === "bypass") {
+      this.renderCopyScene();
+    }
 
     const pointerMoving = this.pointer.distanceToSquared(this.pointerTarget) > 0.000_001;
     const needsImmediateFrame = pointerMoving
       || this.intro.value < 0.999
-      || this.pixelTrail.hasEnergy();
+      || this.pixelTrail.hasEnergy()
+      || this.scrollPrismEnergy > 0.004;
     if (!this.reducedMotion.matches && needsImmediateFrame) {
       this.requestRender();
     } else if (threadUpdate.animate) {
@@ -505,11 +534,95 @@ class Experience {
       caseOpen: this.caseView.kind === "case",
     });
     this.trailMode = mode;
+    this.glyphContour.setMode(mode);
     this.pixelTrail.setMode(mode);
     document.documentElement.dataset.trailMode = mode.kind;
     if (mode.kind === "direct") {
       this.pointer.set(0, 0);
       this.pointerTarget.set(0, 0);
+    }
+  }
+
+  private installDiagnostics(): void {
+    if (!glyphContourDiagnosticsRequested()) return;
+    window.__portfolioDiagnostics = {
+      freezeMotion: (value) => {
+        this.diagnosticsFrozen = value;
+        if (value) {
+          gsap.killTweensOf(this.intro);
+          this.intro.value = 1;
+          this.organism.setIntro(1);
+          this.pointer.set(0, 0);
+          this.pointerTarget.set(0, 0);
+          const maximum = Math.max(
+            1,
+            document.documentElement.scrollHeight - window.innerHeight,
+          );
+          this.scrollTarget = clamp(window.scrollY, 0, maximum);
+          this.scrollPosition = this.scrollTarget;
+          this.previousScrollPosition = this.scrollTarget;
+          this.scrollPrismEnergy = 0;
+        }
+        this.requestRender();
+      },
+      setThemePreview: (tone) => {
+        this.diagnosticToneOverride = tone === null ? null : tone === "dark" ? 0 : 1;
+        this.requestRender();
+      },
+      setGlyphContourDebugMode: (mode) => {
+        this.diagnosticDebugMode = mode;
+        this.glyphContour.setDebugMode(mode);
+        this.requestRender();
+      },
+      getGlyphContourDiagnostics: () => this.glyphContour.getDiagnostics(),
+      readGlyphMaskDiagnostics: () => this.glyphContour.readMaskDiagnostics(),
+      getPixelTrailDiagnostics: () => this.pixelTrail.getDiagnostics(),
+      getRendererTextureCount: () => this.renderer.info.memory.textures,
+      probeGlyphRendererStateRestoration: () => this.probeGlyphRendererStateRestoration(),
+      requestFrame: () => this.requestRender(),
+    };
+  }
+
+  private uninstallDiagnostics(): void {
+    if (!glyphContourDiagnosticsRequested()) return;
+    delete window.__portfolioDiagnostics;
+  }
+
+  private probeGlyphRendererStateRestoration(): boolean {
+    const originalTarget = this.renderer.getRenderTarget();
+    const originalAutoClear = this.renderer.autoClear;
+    const originalClearColor = this.renderer.getClearColor(new Color());
+    const originalClearAlpha = this.renderer.getClearAlpha();
+    const originalViewport = this.renderer.getViewport(new Vector4());
+    const originalScissor = this.renderer.getScissor(new Vector4());
+    const originalScissorTest = this.renderer.getScissorTest();
+    const expectedClearColor = new Color(0x123456);
+    const expectedViewport = new Vector4(3, 5, 101, 103);
+    const expectedScissor = new Vector4(7, 11, 83, 89);
+
+    try {
+      this.renderer.setRenderTarget(null);
+      this.renderer.autoClear = false;
+      this.renderer.setClearColor(expectedClearColor, 0.37);
+      this.renderer.setViewport(expectedViewport);
+      this.renderer.setScissor(expectedScissor);
+      this.renderer.setScissorTest(true);
+      this.glyphContour.renderMask(this.copyScene, this.camera);
+
+      return this.renderer.getRenderTarget() === null
+        && this.renderer.autoClear === false
+        && this.renderer.getClearColor(new Color()).equals(expectedClearColor)
+        && this.renderer.getClearAlpha() === 0.37
+        && this.renderer.getViewport(new Vector4()).equals(expectedViewport)
+        && this.renderer.getScissor(new Vector4()).equals(expectedScissor)
+        && this.renderer.getScissorTest();
+    } finally {
+      this.renderer.setRenderTarget(originalTarget);
+      this.renderer.setClearColor(originalClearColor, originalClearAlpha);
+      this.renderer.setViewport(originalViewport);
+      this.renderer.setScissor(originalScissor);
+      this.renderer.setScissorTest(originalScissorTest);
+      this.renderer.autoClear = originalAutoClear;
     }
   }
 

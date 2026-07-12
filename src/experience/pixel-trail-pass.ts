@@ -7,7 +7,6 @@ import {
   Uniform,
   UnsignedByteType,
   Vector2,
-  Vector4,
   WebGLRenderTarget,
   type Camera,
   type Scene,
@@ -18,6 +17,7 @@ import { GPUComputationRenderer, type Variable } from "three/addons/misc/GPUComp
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import type { GlyphContourPass } from "./glyph-contour-pass";
 import type { TrailMode } from "./trail-mode";
 
 // Grid simulation adapted from Codrops' MIT-licensed Grid Deformation Effect.
@@ -51,9 +51,6 @@ type DisplacementUniforms = {
   readonly uChromaStrength: Uniform<number>;
   readonly uGridResolution: Uniform<number>;
   readonly uGridSmoothing: Uniform<number>;
-  readonly uCopyRect: Uniform<Vector4>;
-  readonly uCopyFieldStrength: Uniform<number>;
-  readonly uCopyDirection: Uniform<number>;
 };
 
 type SimulationUniforms = {
@@ -72,6 +69,13 @@ type FlowSimulation = {
   readonly initialTexture: Texture;
   readonly initialData: Float32Array;
   readonly gridSize: GridSize;
+};
+
+export type PixelTrailDiagnostics = {
+  readonly energy: number;
+  readonly pointerEnabled: boolean;
+  readonly simulationReady: boolean;
+  readonly displacementPassEnabled: boolean;
 };
 
 function clamp(value: number, minimum = 0, maximum = 1): number {
@@ -122,9 +126,6 @@ const displacementShader = /* glsl */ `
   uniform float uChromaStrength;
   uniform float uGridResolution;
   uniform float uGridSmoothing;
-  uniform vec4 uCopyRect;
-  uniform float uCopyFieldStrength;
-  uniform float uCopyDirection;
 
   varying vec2 vUv;
 
@@ -164,29 +165,9 @@ const displacementShader = /* glsl */ `
     return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
   }
 
-  vec2 copyField(vec2 uv) {
-    if (uCopyFieldStrength <= 0.001) return vec2(0.0);
-    vec2 ndc = uv * 2.0 - 1.0;
-    vec2 center = (uCopyRect.xy + uCopyRect.zw) * 0.5;
-    vec2 halfSize = max((uCopyRect.zw - uCopyRect.xy) * 0.5, vec2(0.04));
-    vec2 normalized = (ndc - center) / (halfSize + vec2(0.08, 0.1));
-    vec2 delta = abs(normalized) - vec2(1.0);
-    float signedDistance = length(max(delta, 0.0))
-      + min(max(delta.x, delta.y), 0.0);
-    float influence = 1.0 - smoothstep(-0.16, 0.42, signedDistance);
-    float cellSize = mix(22.0, 12.0, uGridSmoothing);
-    vec2 cell = floor(uv * uViewportSize / cellSize);
-    float noise = hashCell(cell);
-    float flow = uCopyDirection == 0.0 ? 1.0 : uCopyDirection;
-    vec2 direction = normalize(vec2((noise - 0.5) * 0.86, flow));
-    float stagger = 0.72 + noise * 0.34;
-    return direction * stagger * influence * uCopyFieldStrength;
-  }
-
   void main() {
     vec4 displacement = sampleDisplacement(squareUvs(vUv));
-    vec2 copyDisplacement = copyField(vUv);
-    vec2 combinedDisplacement = displacement.rg + copyDisplacement;
+    vec2 combinedDisplacement = displacement.rg;
     vec4 source = texture2D(tDiffuse, vUv);
     vec2 finalUvs = safeUv(
       vUv - combinedDisplacement * uDisplacementScale
@@ -230,10 +211,6 @@ const displacementShader = /* glsl */ `
     );
     float channelHigh = max(cyanAlpha, max(magentaAlpha, yellowAlpha));
     float channelLow = min(cyanAlpha, min(magentaAlpha, yellowAlpha));
-    float copyPrism = smoothstep(0.015, 0.24, channelHigh - channelLow)
-      * smoothstep(0.025, 0.32, length(copyDisplacement))
-      * uCopyFieldStrength;
-    monochromeCore *= 1.0 - copyPrism * 0.9;
     vec3 displacedColor = mix(spectralColor, base.rgb, monochromeCore);
     float displacedLuminance = dot(
       displacedColor,
@@ -253,7 +230,7 @@ const displacementShader = /* glsl */ `
     );
     vec3 outputColor = source.rgb + chromaOnly * chromaScale;
 
-    if (uCopyFieldStrength <= 0.001) {
+    {
       vec2 pointerCell = floor(vUv * uViewportSize / 30.0);
       float cellGate = smoothstep(0.46, 0.78, hashCell(pointerCell));
       float pointerPrism = smoothstep(
@@ -327,6 +304,7 @@ export class PixelTrailPass {
     private readonly renderer: WebGLRenderer,
     private readonly scene: Scene,
     private readonly camera: Camera,
+    private readonly glyphContour: GlyphContourPass,
   ) {
     this.uniforms = {
       tDiffuse: new Uniform<Texture | null>(null),
@@ -337,9 +315,6 @@ export class PixelTrailPass {
       uChromaStrength: new Uniform(1),
       uGridResolution: new Uniform(GRID_SIZE),
       uGridSmoothing: new Uniform(0),
-      uCopyRect: new Uniform(new Vector4(-0.2, -0.2, 0.2, 0.2)),
-      uCopyFieldStrength: new Uniform(0),
-      uCopyDirection: new Uniform(1),
     };
 
     const material = new ShaderMaterial({
@@ -370,6 +345,7 @@ export class PixelTrailPass {
     renderPass.clearAlpha = 0;
     this.composer.addPass(renderPass);
     this.composer.addPass(this.displacementPass);
+    this.composer.addPass(this.glyphContour);
 
     const size = this.renderer.getSize(new Vector2());
     this.resize(size.x, size.y, this.renderer.getPixelRatio());
@@ -380,12 +356,12 @@ export class PixelTrailPass {
     this.height = Math.max(1, height);
     this.pixelRatio = Math.max(0.25, pixelRatio);
     this.uniforms.uViewportSize.value.set(this.width, this.height);
-    if (!this.isEnabled()) this.reset();
+    if (!this.isPointerEnabled()) this.reset();
     this.resizeComposer();
   }
 
   pointer(xUV: number, yUV: number): void {
-    if (!this.isEnabled()) return;
+    if (!this.isPointerEnabled()) return;
     const simulation = this.ensureSimulation();
     if (simulation === null) return;
 
@@ -408,17 +384,16 @@ export class PixelTrailPass {
 
   render(delta: number): void {
     const simulation = this.simulation;
-    const copyFieldActive = this.uniforms.uCopyFieldStrength.value > ENERGY_EPSILON;
-    if (
-      !this.isEnabled()
-      || simulation === null
-      || (this.energy <= ENERGY_EPSILON && !copyFieldActive)
-    ) {
+    const pointerActive = this.isPointerEnabled()
+      && simulation !== null
+      && this.energy > ENERGY_EPSILON;
+    this.displacementPass.enabled = pointerActive;
+    if (!pointerActive && !this.glyphContour.enabled) {
       this.renderer.render(this.scene, this.camera);
       return;
     }
 
-    if (this.energy > ENERGY_EPSILON) {
+    if (pointerActive && simulation !== null) {
       const frames = clamp(delta, 0, 0.05) * 60;
       const mouseFade = this.profileValue(MOUSE_FADE, LIGHT_PROFILE.mouseFade);
       const relaxation = this.profileValue(RELAXATION, LIGHT_PROFILE.relaxation);
@@ -433,37 +408,46 @@ export class PixelTrailPass {
     }
     this.composer.render(delta);
 
-    if (this.energy <= ENERGY_EPSILON) this.reset();
+    if (pointerActive && this.energy <= ENERGY_EPSILON) this.reset();
   }
 
   hasEnergy(): boolean {
-    return this.isEnabled() && (
-      this.energy > ENERGY_EPSILON
-      || this.uniforms.uCopyFieldStrength.value > ENERGY_EPSILON
-    );
+    return this.isPointerEnabled() && this.energy > ENERGY_EPSILON;
+  }
+
+  getDiagnostics(): PixelTrailDiagnostics {
+    return {
+      energy: this.energy,
+      pointerEnabled: this.isPointerEnabled(),
+      simulationReady: this.simulation !== null,
+      displacementPassEnabled: this.displacementPass.enabled,
+    };
   }
 
   warmup(): void {
-    if (!this.isEnabled()) return;
+    if (this.mode.kind !== "interactive") return;
     const tone = this.tone;
     for (const sampleTone of [0, 1] as const) {
       this.setTone(sampleTone);
       const simulation = this.ensureSimulation();
-      if (simulation === null) return;
+      if (simulation === null) break;
       simulation.renderer.compute();
       this.uniforms.uGrid.value = simulation.renderer
         .getCurrentRenderTarget(simulation.variable)
         .texture;
+      this.displacementPass.enabled = true;
       this.composer.render(0);
       this.reset();
     }
     this.setTone(tone);
+    this.displacementPass.enabled = false;
+    this.composer.render(0);
   }
 
   setMode(mode: TrailMode): void {
     if (this.mode.kind === mode.kind) return;
     this.mode = mode;
-    if (this.isEnabled()) this.ensureSimulation();
+    if (this.isPointerEnabled()) this.ensureSimulation();
     else this.reset();
     this.resizeComposer();
   }
@@ -495,13 +479,6 @@ export class PixelTrailPass {
     }
   }
 
-  setCopyField(rect: Vector4, strength: number, direction: number): void {
-    this.uniforms.uCopyRect.value.copy(rect);
-    this.uniforms.uCopyFieldStrength.value = clamp(strength);
-    this.uniforms.uCopyDirection.value = Math.sign(direction);
-    if (strength > ENERGY_EPSILON && this.isEnabled()) this.ensureSimulation();
-  }
-
   dispose(): void {
     for (const simulation of this.simulations.values()) simulation.renderer.dispose();
     this.simulations.clear();
@@ -510,7 +487,7 @@ export class PixelTrailPass {
     this.composer.dispose();
   }
 
-  private isEnabled(): boolean {
+  private isPointerEnabled(): boolean {
     return this.mode.kind === "interactive" && !this.simulationUnavailable;
   }
 
@@ -561,7 +538,7 @@ export class PixelTrailPass {
   }
 
   private resizeComposer(): void {
-    const active = this.isEnabled();
+    const active = this.mode.kind === "interactive";
     this.composer.setPixelRatio(active ? this.pixelRatio : 1);
     this.composer.setSize(active ? this.width : 1, active ? this.height : 1);
   }
