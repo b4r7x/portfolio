@@ -429,105 +429,6 @@ async function readCanvasAnalysis(page: Page): Promise<CanvasAnalysis> {
   }));
 }
 
-async function readTitleCoreMask(page: Page): Promise<CanvasPixelMask> {
-  return page.evaluate(() => new Promise<CanvasPixelMask>((resolveMask, rejectMask) => {
-    dispatchEvent(new Event("scroll"));
-    requestAnimationFrame(() => {
-      try {
-        const canvas = document.querySelector("#experience-canvas");
-        const title = document.querySelector("[data-journey-copy] h1");
-        if (!(canvas instanceof HTMLCanvasElement) || !(title instanceof HTMLElement)) {
-          throw new Error("The experience canvas or title is missing.");
-        }
-        const context = canvas.getContext("webgl2");
-        if (context === null) throw new Error("WebGL2 is unavailable.");
-
-        const width = context.drawingBufferWidth;
-        const height = context.drawingBufferHeight;
-        const scaleX = width / innerWidth;
-        const scaleY = height / innerHeight;
-        const bounds = title.getBoundingClientRect();
-        const pixels = new Uint8Array(width * height * 4);
-        context.readPixels(0, 0, width, height, context.RGBA, context.UNSIGNED_BYTE, pixels);
-        const positions: number[] = [];
-        const left = Math.max(0, Math.floor(bounds.left * scaleX));
-        const right = Math.min(width - 1, Math.ceil(bounds.right * scaleX));
-        const top = Math.max(0, Math.floor(bounds.top * scaleY));
-        const bottom = Math.min(height - 1, Math.ceil(bounds.bottom * scaleY));
-
-        for (let screenY = top; screenY <= bottom; screenY += 1) {
-          for (let x = left; x <= right; x += 1) {
-            const offset = ((height - 1 - screenY) * width + x) * 4;
-            const red = pixels[offset];
-            const green = pixels[offset + 1];
-            const blue = pixels[offset + 2];
-            const alpha = pixels[offset + 3];
-            if (alpha > 8 && Math.min(red, green, blue) > 220) {
-              positions.push(screenY * width + x);
-            }
-          }
-        }
-        resolveMask({ width, height, positions });
-      } catch (error: unknown) {
-        rejectMask(error);
-      }
-    });
-  }));
-}
-
-async function readMaskedChroma(
-  page: Page,
-  mask: CanvasPixelMask,
-): Promise<ChromaStats> {
-  return page.evaluate(
-    ({ width: expectedWidth, height: expectedHeight, positions }) => (
-      new Promise<ChromaStats>((resolveChroma, rejectChroma) => {
-        dispatchEvent(new Event("scroll"));
-        requestAnimationFrame(() => {
-          try {
-            const canvas = document.querySelector("#experience-canvas");
-            if (!(canvas instanceof HTMLCanvasElement)) {
-              throw new Error("The experience canvas is missing.");
-            }
-            const context = canvas.getContext("webgl2");
-            if (context === null) throw new Error("WebGL2 is unavailable.");
-            const width = context.drawingBufferWidth;
-            const height = context.drawingBufferHeight;
-            if (width !== expectedWidth || height !== expectedHeight) {
-              throw new Error("The canvas changed size while measuring copy chroma.");
-            }
-
-            const pixels = new Uint8Array(width * height * 4);
-            context.readPixels(0, 0, width, height, context.RGBA, context.UNSIGNED_BYTE, pixels);
-            let coloredPixels = 0;
-            let maximumChroma = 0;
-            for (const position of positions) {
-              const x = position % width;
-              const screenY = Math.floor(position / width);
-              const offset = ((height - 1 - screenY) * width + x) * 4;
-              const chroma = Math.max(
-                pixels[offset],
-                pixels[offset + 1],
-                pixels[offset + 2],
-              ) - Math.min(
-                pixels[offset],
-                pixels[offset + 1],
-                pixels[offset + 2],
-              );
-              if (chroma > 3) coloredPixels += 1;
-              maximumChroma = Math.max(maximumChroma, chroma);
-            }
-            resolveChroma({ coloredPixels, maximumChroma });
-          } catch (error: unknown) {
-            rejectChroma(error);
-          }
-        });
-      })
-    ),
-    mask,
-  );
-}
-
 function spatialRedistribution(
   resting: readonly number[],
   active: readonly number[],
@@ -604,8 +505,12 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
   await refreshCanvas(page);
   const resting = await readCanvasAnalysis(page);
   await page.screenshot({ path: restScreenshot, scale: "css" });
-  const titleCoreMask = await readTitleCoreMask(page);
-  expect(titleCoreMask.positions.length).toBeGreaterThan(1_000);
+  const semanticTitle = page.locator("[data-journey-copy] h1");
+  const blendGroup = page.locator("[data-journey-copy]").first();
+  await expect(semanticTitle).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(semanticTitle).toHaveCSS("text-shadow", "none");
+  await expect(semanticTitle).toHaveCSS("filter", "none");
+  await expect(blendGroup).toHaveCSS("mix-blend-mode", "difference");
   const restingContour = await readGlyphContourSupportMask(page);
   expectNoChroma({
     ...resting,
@@ -667,9 +572,8 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
   expect(alphaDrift).toBeLessThan(0.03);
   expect(luminanceDrift).toBeLessThan(0.05);
   expect(coverageDrift).toBeLessThan(0.03);
-  const copyChroma = await readMaskedChroma(page, titleCoreMask);
-  expect(copyChroma.coloredPixels / titleCoreMask.positions.length).toBeLessThan(0.0005);
-  expect(copyChroma.maximumChroma).toBeLessThanOrEqual(10);
+  await expect(semanticTitle).toHaveCSS("text-shadow", "none");
+  await expect(semanticTitle).toHaveCSS("filter", "none");
 
   const widthRatio = active.geometryBounds.width / resting.geometryBounds.width;
   const heightRatio = active.geometryBounds.height / resting.geometryBounds.height;

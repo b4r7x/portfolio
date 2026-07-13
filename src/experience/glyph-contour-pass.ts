@@ -22,7 +22,7 @@ const CONTOUR_RADIUS_CSS_PX = 4;
 const CHANNEL_SHIFT_CSS_PX = 1.75;
 const DARK_BASE_STRENGTH = 0.18;
 const DARK_SCROLL_BOOST = 0.28;
-const PAPER_STRENGTH_FACTOR = 0.5;
+const PAPER_STRENGTH_FACTOR = 0.88;
 
 const DEBUG_MODE_VALUES = {
   composite: 0,
@@ -63,6 +63,7 @@ type GlyphContourUniforms = {
   readonly uContourRadiusPx: Uniform<number>;
   readonly uChannelShiftPx: Uniform<number>;
   readonly uStrength: Uniform<number>;
+  readonly uTone: Uniform<number>;
   readonly uEnergy: Uniform<number>;
   readonly uDirection: Uniform<number>;
   readonly uDebugMode: Uniform<number>;
@@ -90,6 +91,7 @@ const fragmentShader = /* glsl */ `
   uniform float uContourRadiusPx;
   uniform float uChannelShiftPx;
   uniform float uStrength;
+  uniform float uTone;
   uniform float uEnergy;
   uniform float uDirection;
   uniform float uDebugMode;
@@ -209,12 +211,28 @@ const fragmentShader = /* glsl */ `
       exclusiveCoverage.r + exclusiveCoverage.g + exclusiveCoverage.b,
       0.0001
     );
+    float paperMix = smoothstep(0.45, 0.55, uTone);
+    vec3 cyanInk = mix(
+      vec3(0.0, 0.78, 0.86),
+      vec3(0.0, 0.498, 0.549),
+      paperMix
+    );
+    vec3 magentaInk = mix(
+      vec3(0.94, 0.0, 0.58),
+      vec3(0.663, 0.0, 0.345),
+      paperMix
+    );
+    vec3 yellowInk = mix(
+      vec3(1.0, 0.78, 0.0),
+      vec3(0.561, 0.424, 0.0),
+      paperMix
+    );
     vec3 refractedStraight = (
-      mix(straightColor(cyanSample), vec3(0.0, 0.78, 0.86), 0.96)
+      mix(straightColor(cyanSample), cyanInk, 0.96)
         * exclusiveCoverage.r
-      + mix(straightColor(magentaSample), vec3(0.94, 0.0, 0.58), 0.96)
+      + mix(straightColor(magentaSample), magentaInk, 0.96)
         * exclusiveCoverage.g
-      + mix(straightColor(yellowSample), vec3(1.0, 0.78, 0.0), 0.96)
+      + mix(straightColor(yellowSample), yellowInk, 0.96)
         * exclusiveCoverage.b
     ) / coverageTotal;
     vec3 sourceStraight = clamp(source.rgb / source.a, 0.0, 1.0);
@@ -260,6 +278,7 @@ export class GlyphContourPass extends ShaderPass {
       uContourRadiusPx: new Uniform(CONTOUR_RADIUS_CSS_PX),
       uChannelShiftPx: new Uniform(CHANNEL_SHIFT_CSS_PX),
       uStrength: new Uniform(DARK_BASE_STRENGTH),
+      uTone: new Uniform(0),
       uEnergy: new Uniform(0),
       uDirection: new Uniform(1),
       uDebugMode: new Uniform(DEBUG_MODE_VALUES.composite),
@@ -305,6 +324,7 @@ export class GlyphContourPass extends ShaderPass {
     const darkStrength = DARK_BASE_STRENGTH + clamp(energy) * DARK_SCROLL_BOOST;
     const toneStrength = 1 + (PAPER_STRENGTH_FACTOR - 1) * clamp(tone);
     this.glyphUniforms.uStrength.value = darkStrength * toneStrength;
+    this.glyphUniforms.uTone.value = clamp(tone);
     this.glyphUniforms.uEnergy.value = clamp(energy);
     this.glyphUniforms.uDirection.value = Math.sign(direction);
   }

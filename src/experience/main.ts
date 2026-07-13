@@ -29,7 +29,7 @@ import {
   type MaterialPreviewMode,
   type ThreadCaseView,
 } from "./thread-organism";
-import { clamp, damp, smooth } from "./math";
+import { clamp, damp } from "./math";
 import { resolveJourneyCopyMotion } from "./journey-copy-motion";
 import { createVisualStateLayout } from "./visual-state-layout";
 
@@ -137,7 +137,6 @@ class Experience {
   private disposed = false;
   private mobile = false;
   private diagnosticsFrozen = false;
-  private diagnosticDebugMode: GlyphContourDebugMode = "composite";
   private diagnosticToneOverride: 0 | 1 | null = null;
   private caseView: ThreadCaseView = { kind: "index" };
   private trailMode: TrailMode = { kind: "direct" };
@@ -446,7 +445,6 @@ class Experience {
       : rawStatePosition;
     this.updateCopy(statePosition);
 
-    const caseIsSettled = this.caseView.kind === "case" && this.caseView.progress >= 0.98;
     const threadUpdate = this.organism.update({
       statePosition,
       pointer: this.pointer,
@@ -456,8 +454,7 @@ class Experience {
         && !this.reducedMotion.matches
         && !this.diagnosticsFrozen
         && !document.hidden
-        && document.documentElement.dataset.indexOpen !== "true"
-        && !caseIsSettled,
+        && document.documentElement.dataset.indexOpen !== "true",
       caseView: this.caseView,
     });
     const inversion = this.diagnosticToneOverride ?? threadUpdate.inversion;
@@ -475,27 +472,20 @@ class Experience {
       "--page-fg",
       `rgb(${foreground[0]} ${foreground[1]} ${foreground[2]})`,
     );
-    this.webglCopy?.setPalette(onDark ? 1 : 0);
-    this.webglCopy?.setJourneyOpacity(statePosition);
-    this.webglCopy?.setGlobalOpacity(
-      this.intro.value * (
-        this.caseView.kind === "case"
-          ? 1 - smooth(clamp(this.caseView.progress * 3))
-          : 1
-      ),
-    );
-    this.webglCopy?.update();
     this.glyphContour.setState({
       tone: inversion,
       energy: this.scrollPrismEnergy,
       direction: this.scrollPrismDirection,
     });
-    this.glyphContour.renderMask(this.copyScene, this.camera);
+    if (this.trailMode.kind === "interactive") {
+      this.webglCopy?.setPalette(onDark ? 1 : 0);
+      this.webglCopy?.setJourneyOpacity(statePosition);
+      this.webglCopy?.setGlobalOpacity(this.intro.value);
+      this.webglCopy?.update();
+      this.glyphContour.renderMask(this.copyScene, this.camera);
+    }
     this.pixelTrail.setTone(inversion);
     this.pixelTrail.render(delta);
-    if (this.diagnosticDebugMode === "composite" || this.diagnosticDebugMode === "bypass") {
-      this.renderCopyScene();
-    }
 
     const pointerMoving = this.pointer.distanceToSquared(this.pointerTarget) > 0.000_001;
     const needsImmediateFrame = pointerMoving
@@ -570,7 +560,6 @@ class Experience {
         this.requestRender();
       },
       setGlyphContourDebugMode: (mode) => {
-        this.diagnosticDebugMode = mode;
         this.glyphContour.setDebugMode(mode);
         this.requestRender();
       },
@@ -626,17 +615,6 @@ class Experience {
     }
   }
 
-  private renderCopyScene(): void {
-    if (this.webglCopy === null) return;
-    const autoClear = this.renderer.autoClear;
-    this.renderer.autoClear = false;
-    try {
-      this.renderer.clearDepth();
-      this.renderer.render(this.copyScene, this.camera);
-    } finally {
-      this.renderer.autoClear = autoClear;
-    }
-  }
 }
 
 export type WebGLExperience = {

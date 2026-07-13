@@ -1,360 +1,208 @@
 # Portfolio recovery handoff and next-agent prompt
 
-Status: work stopped by the user on 2026-07-12  
-Workspace: `/Users/voitz/Projects/portfolio-web`  
+Status: focused fix implemented and verified locally
+
+Updated: 2026-07-13
+
+Workspace: `/Users/voitz/Projects/portfolio-web`
+
 Canonical intent: [`portfolio-creative-direction.md`](./portfolio-creative-direction.md)
 
 ## Read this first
 
-The current site is not approved and is not “Phase 5 complete.” Do not trust
-that wording in `README.md` or `docs/phase-5-checkpoint.md`. Those files describe
-an earlier optimistic checkpoint and now overstate the quality and verification
-state.
+The user rejected the broad Source Matter redesign and asked to preserve only
+the focused interaction and readability fixes. Do not restart a redesign, do
+not resurrect the rejected Diffgazer/tiny-spec forms, and do not describe the
+site as approved or finished before a fresh browser review.
 
-There is no `.git` directory in `portfolio-web`. Do not run reset/checkout
-commands and do not assume any file can be restored from version control. Treat
-the current workspace as user-owned state.
+This workspace now has local Git. The focused repair began from `111fa90`; the
+rejected redesign is retained on `backup/rejected-source-matter-20260713`.
+There is no configured remote. Local commits are acceptable; do not push to
+GitHub while the user is still reviewing the work.
 
-## What went wrong in the previous implementation
-
-This is intentionally blunt.
-
-### 1. I implemented before locking the interaction contract
-
-I repeatedly translated “text and geometry should interact” into masks,
-rectangles, outlines, and vertex wrapping before confirming what the user meant.
-The user eventually clarified the actual rule: the geometry stays intact behind
-the copy, the copy is on top, and only pixels near real glyph contours split
-optically.
-
-### 2. I substituted generic Three.js forms for a specific visual idea
-
-Early iterations used a human figure, path-like progression, worms, knots, and
-generic geometric forms. Some were technically functional, but they looked like
-experiments rather than an award-quality authored system. The generated concept
-images set a much higher bar than the browser implementation.
-
-### 3. I carved a rectangular void behind text
-
-The shader in `thread-organism.ts` still contains `wrapCopy()`. It uses one copy
-rectangle and pushes vertices away in NDC. Earlier versions also masked geometry
-out completely. Even after the hard mask was removed, the wrap preserved the
-wrong “indented object” behavior.
-
-This directly contradicts the latest requirement.
-
-### 4. I used a rectangular post-process field instead of glyphs
-
-`pixel-trail-pass.ts` still contains `uCopyRect`, `uCopyFieldStrength`, and
-`copyField()`. The effect is based on the bounding rectangle of a copy block,
-not actual glyph alpha. It is transient and driven by scroll energy. It cannot
-solve readability precisely and can leave a visible rectangular treatment.
-
-### 5. I broke the deer hover while fixing its fill
-
-The user wanted the same light facet fill at rest and hover, with visible prism
-added on hover.
-
-The prior hover path switched from direct rendering to a lower-resolution
-composer and mishandled translucent RGB/alpha, making the deer appear more
-filled. A subagent changed the composer to preserve source alpha/luminance and
-added a zero-luminance chroma delta. Quantitative fill invariance improved, but
-the user immediately reported that the diffraction was no longer visible.
-
-Current result: equal-looking fill may be closer, but the required hover effect
-is effectively gone. A passing numeric test did not protect the actual visual
-requirement.
-
-### 6. I allowed tests to substitute for visual judgment
-
-The latest deer regression constrains alpha mass, luminance, and coverage and
-still asks for colored pixels. It passed while the user could not see the split.
-Pixel counts are necessary diagnostics, not proof that an interaction reads
-correctly at normal viewing size.
-
-### 7. I changed too many things between checkpoints
-
-While the user was reviewing one effect, I also tuned mobile offsets, project
-composition, copy fades, theme behavior, and other sections. This made it harder
-to identify which change caused a regression and eroded trust.
-
-### 8. I treated “good engineering” as “finished design”
-
-The implementation gained routing, fallbacks, accessibility, responsive modes,
-tests, caching, and warm-up. Those are useful. They do not compensate for an
-interaction that looks wrong. The handoff must keep engineering quality without
-using it to argue against what the user sees.
-
-### 9. I overclaimed completion
-
-`docs/phase-5-checkpoint.md` calls the experience final. It is not. Performance
-numbers there were also measured before the latest composer change, which now
-renders at the full renderer pixel ratio during hover. Those numbers must be
-considered stale until reprofiled.
-
-## Current implementation state
-
-### Implemented and worth preserving, but reverify
-
-- Semantic, data-driven project content in `src/experience/data.ts`.
-- Routed project details with reversible open/close, focus restoration, and
-  lazy media.
-- One persistent Three.js scene and project-specific visual families.
-- Deer fragments loaded from the old portfolio asset.
-- Deer surface is now lightly filled at rest.
-- Deer surface/wire/points use a theme foreground and can turn dark on paper.
-- Staged journey copy opacity removes both old and new copy around the theme
-  switch.
-- Critical body/root colors now use `--page-bg` / `--page-fg`, fixing one
-  source of white-on-white DOM copy.
-- Desktop pointer, mobile/direct, reduced-motion, context-loss, and route
-  infrastructure.
-- Nuke/atomic trefoil direction, which the user explicitly liked.
-
-None of these should be called approved without a fresh visual check.
-
-### Broken or not approved
-
-1. Deer hover no longer has a perceptible diffraction effect.
-2. Deer fill must remain equally light between rest and hover while diffraction
-   returns.
-3. `wrapCopy()` physically pushes geometry around a rectangular copy box.
-4. `copyField()` is rectangle-based, not glyph-based.
-5. Profile facts can become hard to read when the organism crosses behind them.
-6. Diffgazer and tiny-spec visual forms are not approved at the same level as
-   nuke-skills.
-7. Header and footer have improved during iteration but have not received final
-   approval.
-8. The latest mobile offset changes in `visual-state-layout.ts` were typechecked
-   but were not re-captured and approved after the final adjustment.
-9. Full test/build/performance verification has not been rerun after the latest
-   deer shader change.
-10. `README.md` and `docs/phase-5-checkpoint.md` contain stale completion claims.
-
-## Exact technical hotspots
-
-### `src/experience/pixel-trail-pass.ts`
-
-- Global Codrops-inspired grid simulation is here.
-- `copyField()` uses `uCopyRect`; this is the wrong primitive for text.
-- The recent deer fix sets output alpha from the source and computes a bounded
-  zero-luminance chroma contribution. This appears to preserve fill but makes
-  hover diffraction too weak/invisible.
-- Composer resolution was changed to match the renderer. That improved rest vs
-  hover consistency but may have increased GPU cost.
-- Do not simply restore the old unpremultiply path; it caused visibly stronger
-  fill.
-
-### `src/experience/thread-organism.ts`
-
-- `wrapCopy()` still offsets ribbon/point clip positions based on a rectangle.
-- `uCopyRect` and `uWrapStrength` still flow through material uniforms.
-- Deer facet material uses a light always-on surface opacity. Preserve the
-  intended baseline.
-- Deer surface, wire, and points receive the theme-aware foreground.
-
-### `src/experience/main.ts`
-
-- Computes one rectangular copy rect from `[data-journey-copy]`.
-- Scroll energy drives `pixelTrail.setCopyField(...)`.
-- Geometry post-process renders first; `renderCopyScene()` renders copy last.
-  The final ordering is correct and should remain.
-- A proper glyph mask would be rendered after `webglCopy.update()` and before
-  the geometry post-process.
-
-### `src/experience/webgl-copy.ts`
-
-- Troika text mirrors selected semantic DOM copy and is already positioned to
-  match it.
-- It is the natural source for an exact glyph-alpha render target.
-- Current selectors do not include all `.profile-facts dt/dd` and
-  `.project__preview-facts dt/dd` entries that need protection when geometry
-  passes behind them.
-
-### `src/experience/styles.css`
-
-- Elements mirrored by WebGL receive `data-webgl-copy` and their DOM fill is
-  made transparent while remaining semantic/selectable.
-- Root/body theme variables are the current source of truth.
-- Avoid adding panels, pseudo-element backgrounds, blur plates, or text-shadow
-  hacks as a substitute for correct compositing.
-
-### Tests and artifacts
-
-- `tests/e2e/trail-isolation.spec.ts`: pointer/grid and new deer invariance
-  diagnostics.
-- `tests/e2e/regressions.spec.ts`: theme transition, copy, contrast, fallback,
-  route, and mobile checks.
-- `artifacts/current-feedback/`: latest manually captured states.
-- `.nuke/2026-07-12-074251-debug-deer-hover-fill/debug.md`: diagnosis of the
-  deer fill mismatch; its claim of a successful final visual result is no
-  longer accepted by the user.
-
-## Mandatory repair order
-
-Do not fix everything in one wave.
-
-### Phase A — deer only
-
-Goal: restore a clearly visible, restrained CMYK/grid split during pointer
-movement without changing the light facet fill.
-
-Rules:
-
-- Change only the deer/pointer post-process scope and its focused tests.
-- Rest screenshot is the fill baseline.
-- Hover screenshot must preserve the same grayscale fill while showing visible
-  colored/refraction edges at normal page scale.
-- Do not touch copy masking, layout, project forms, mobile offsets, header, or
-  footer in this phase.
-- Show a rest/hover pair and, preferably, a short pointer-motion recording.
-- Stop and wait for explicit user approval before Phase B.
-
-Acceptance:
-
-- grayscale rest/hover comparison shows no perceptible fill strengthening;
-- alpha/luminance/coverage drift remains small;
-- a human can clearly see the prism without zooming into a pixel crop;
-- the effect decays cleanly;
-- mobile/reduced modes remain direct and color-free.
-
-### Phase B — glyph-contour text separation
-
-Begin only after Phase A is accepted.
-
-Goal: keep text sharp and on top while geometry remains intact beneath it and
-splits locally around real glyph contours.
-
-Preferred architecture:
-
-```text
-visible Troika copy scene -> transparent glyph-alpha FBO
-geometry scene -> glyph-contour CMYK post-process -> screen
-visible Troika copy scene -> screen last
-```
-
-Rules:
-
-- Remove `wrapCopy()` and rectangular vertex displacement.
-- Remove/replace rectangular `copyField()` for copy readability.
-- Sample the alpha/SDF of actual visible glyphs.
-- Compute a small contour/gradient dilation, roughly 3–5 screen pixels.
-- Preserve the base geometry pixel and alpha; add/mix restrained CMYK fringe.
-- Pixel differences outside the glyph dilation must be zero.
-- Include headings, body copy, metadata, profile facts, and project facts.
-- Paper strength is about half the dark strength.
-- Disable mask FBO and glyph prism cost in mobile/coarse/reduced/case modes.
-- Keep `renderCopyScene()` last and untouched by post-processing.
-- Do not use a DOM rectangle, background plate, blur, or text shadow as the
-  core solution.
-- Show the About screenshot with the facts table crossing the organism.
-- Stop for explicit approval again.
-
-### Phase C — only after both interactions are approved
-
-- Re-evaluate Diffgazer and tiny-spec project forms.
-- Review header and footer against the creative-direction document.
-- Re-capture the last mobile composition changes.
-- Run full functional, accessibility, and performance verification.
-- Correct stale README/checkpoint claims only after the visual direction is
-  genuinely approved.
-
-## Verification commands
-
-Do not run all of these before the first visual checkpoint. Use the smallest
-relevant command during each phase.
+Run the site with:
 
 ```bash
-pnpm dev --host 127.0.0.1
+pnpm install
+pnpm dev
+```
+
+Open the URL printed by Vite. The experience is served from `/`.
+
+## Current focused fix set
+
+The active diff is intentionally narrower than a redesign:
+
+- semantic journey copy is the final visible text and uses controlled
+  difference compositing;
+- Troika is now a glyph-mask source only;
+- paper-theme pointer and glyph prisms use stronger, darker CMY inks;
+- three fact-divider declarations were removed;
+- settled desktop case sculptures continue ambient motion;
+- the Patch Current footer adds a seeded source-control ASCII current;
+- focused Playwright coverage was added or updated for each behavior.
+
+Treat this as implemented but not yet visually approved by the user.
+
+## Non-negotiable text and geometry contract
+
+1. Semantic DOM copy is the sharp, final visible copy.
+2. When WebGL copy preparation succeeds, selected nodes use a white source
+   fill. Difference blending belongs to the parent copy group, not every child.
+3. `copyScene` contains synchronized Troika text for the glyph-alpha mask only.
+   It is not rendered after the composer or presented as visible text.
+4. Geometry remains intact behind copy. Only geometry color inside the outer
+   glyph contour may split into CMY samples.
+5. The treatment may not change geometry alpha, silhouette, or coverage.
+6. No rectangular copy field, vertex wrap, panel, blur plate, text shadow, or
+   opaque billboard may substitute for compositing.
+7. Per-frame `WebGLCopy.update()` and `GlyphContourPass.renderMask()` run only in
+   interactive mode.
+8. Compact, coarse-pointer, reduced-motion, and open-case modes are direct:
+   there is no mask target and no glyph-mask work.
+9. On WebGL context loss or disposal, remove
+   `data-webgl-copy-ready`; semantic copy then inherits `--page-fg`.
+
+Current pipeline:
+
+```text
+copyScene -> transparent glyph-alpha target only
+
+geometryScene -> pointer displacement, when active
+              -> glyph-contour geometry pass
+              -> WebGL canvas
+
+semantic DOM -> group-level mix-blend-mode: difference -> final sharp copy
+```
+
+There must be no helper or render step that draws the mask scene as final copy.
+
+## DOM compositing details
+
+- `html[data-webgl-copy-ready="true"] [data-webgl-copy]` remains visible white
+  text with no text shadow.
+- Journey groups marked `[data-journey-copy]` use
+  `mix-blend-mode: difference`.
+- Case `.case-view__heading` and `.case-view__facts` use the same group-level
+  blend behavior.
+- While a case is open, underlying journey copy inside `main` is hidden so it
+  cannot show through the case viewport.
+- The CSS declarations that drew a top divider on preview rows, a top divider
+  on the case facts group, and bottom dividers on case fact rows are removed.
+  The facts and their three data rows remain.
+
+## Glyph and pointer prism
+
+`GlyphContourPass` still owns one lazy drawing-buffer-sized RGBA8 mask target.
+It renders normal Troika SDF materials into transparent clear, samples a
+4-CSS-pixel outer dilation, and takes three geometry samples on 120-degree
+vectors. Pixels outside contour support are byte-identical to the source.
+
+Dark glyph-contour strength remains `0.18 + energy * 0.28`. Paper multiplies
+that full profile by `0.88`, not `0.5`. Both the glyph contour and pointer prism
+interpolate from the dark CMY palette to darker subtractive paper inks:
+
+- cyan: `(0, 0.498, 0.549)`;
+- magenta: `(0.663, 0, 0.345)`;
+- yellow: `(0.561, 0.424, 0)`.
+
+The paper pointer profile retains `0.82` of dark chroma while keeping its finer
+grid and lower displacement. This is deliberate: the earlier half-strength
+treatment was practically invisible on paper.
+
+Do not tune these values from isolated pixel counts alone. Review full-scale
+dark and paper screenshots after a real scroll or pointer impulse.
+
+## Case-study behavior
+
+Open cases still switch the pointer and glyph contour to direct mode. This does
+not mean the sculpture must freeze. On desktop with normal motion preferences,
+the existing organism ambient motion continues after the case transition
+settles. Mobile and reduced-motion case views remain still.
+
+The route, case content, focus restoration, lazy media lifecycle, and reversible
+open/close transition remain unchanged. The fix removes only the previous
+`caseIsSettled` motion gate.
+
+## Patch Current footer
+
+The footer signature is a semantic footer over a decorative 2D canvas. The
+canvas is `aria-hidden`, ignores pointer events, and never blocks the email or
+GitHub links.
+
+`src/experience/patch-current.ts` draws a seeded ASCII field from source-control
+glyphs and quiet `diff`, `commit`, `patch`, `fix`, and `feat` labels. Seven
+implicit currents merge and drift across the footer. A fine pointer bends the
+field and reveals a restrained CMYK edge.
+
+Lifecycle and motion rules:
+
+- fine-pointer desktop draws at a throttled 24 fps;
+- touch, compact, non-hover, and reduced-motion profiles draw one deterministic
+  static frame;
+- work pauses while the footer is unrevealed, the document is hidden, or a case
+  study owns the viewport;
+- resize updates the capped pixel ratio and redraws safely;
+- missing 2D context returns a no-op controller, leaving WebGL and routing
+  usable;
+- `bootstrap.ts` starts the controller with site chrome and disposes it on a
+  non-persisted `pagehide`.
+
+Do not move footer links into the canvas or turn the field into a continuous
+full-page animation.
+
+## Files in the focused scope
+
+| Path | Current responsibility |
+|---|---|
+| `src/experience/main.ts` | No final copy-scene render; interactive-only mask work; desktop case ambient scheduling. |
+| `src/experience/styles.css` | Visible difference copy groups, hidden underlying case copy, removed fact dividers, Patch Current layout. |
+| `src/experience/glyph-contour-pass.ts` | `0.88` paper factor and tone-aware CMY inks. |
+| `src/experience/pixel-trail-pass.ts` | `0.82` paper chroma and the same tone-aware inks. |
+| `src/experience/webgl-copy.ts` | DOM-to-Troika synchronization for mask generation only. |
+| `src/experience/patch-current.ts` | Footer field, interaction, motion profiles, pause rules, resize, and disposal. |
+| `src/bootstrap.ts` | Starts and disposes Patch Current independently of the WebGL chunk. |
+| `index.html` | Decorative footer canvas and concise Patch Current status copy. |
+
+## Focused verification
+
+Run the baseline gates:
+
+```bash
 pnpm check
 pnpm test:unit
-pnpm exec playwright test tests/e2e/trail-isolation.spec.ts
-pnpm exec playwright test tests/e2e/regressions.spec.ts
-pnpm test
 pnpm build
 ```
 
-A Vite server may already occupy port 5174. Discover the active URL before
-starting another server.
+Then run the affected browser files:
 
-## Copy-paste prompt for the next agent
-
-```text
-You are taking over an unfinished, visually sensitive WebGL portfolio in:
-
-/Users/voitz/Projects/portfolio-web
-
-Do not trust prior “complete” claims. First read, in full:
-
-1. docs/portfolio-creative-direction.md
-2. docs/next-agent-recovery-prompt.md
-3. .nuke/2026-07-12-074251-debug-deer-hover-fill/debug.md
-
-There is no git repository in this directory. Preserve all user-owned files and
-do not run reset/checkout commands.
-
-Your working style must be visual-first and phase-gated. Do not make broad
-improvements. Do not continue to the next phase without explicit user approval.
-
-PHASE A ONLY:
-
-Fix the hero deer hover interaction.
-
-The approved baseline is a lightly filled polygonal deer at rest. During real
-desktop pointer movement, the same deer must gain a clearly visible but
-restrained Codrops-like grid/prism diffraction. The underlying light facet fill
-must remain perceptually identical. Hover must not increase surface opacity,
-luminance, silhouette coverage, wire/point brightness, scale, or base material
-strength. However, preserving fill by making the CMYK split invisible is also a
-failure; that is the current regression.
-
-Inspect these files first:
-
-- src/experience/pixel-trail-pass.ts
-- src/experience/thread-organism.ts
-- src/experience/main.ts
-- tests/e2e/trail-isolation.spec.ts
-
-Known history:
-
-- The old composer path made translucent deer fill visibly stronger because
-  direct and postprocessed paths disagreed on RGBA handling and resolution.
-- The latest patch preserved source alpha/luminance and added a gamut-bounded
-  zero-luminance chroma delta. Numeric tests pass, but the user can no longer
-  see the diffraction.
-- Do not blindly restore the old straightColor/unpremultiply behavior.
-- Diagnose the correct straight/premultiplied color contract and preserve
-  actual spatial/channel separation at normal viewing size.
-
-Before editing:
-
-1. Run the site in a real Chromium viewport at 1440x900.
-2. Capture rest and pointer-active screenshots.
-3. Measure alpha/luminance/coverage, but also inspect the full-size pair.
-4. State the root cause and the smallest intended change.
-
-After editing:
-
-1. Capture the same rest/active pair and a short pointer-motion sequence.
-2. Prove fill invariance in grayscale.
-3. Prove the prism is visible to a human at full-page scale, not merely by a
-   colored-pixel counter.
-4. Verify mobile/reduced modes have no CMYK interaction.
-5. Run pnpm check and the focused trail Playwright test.
-6. Present the artifacts and STOP. Ask for approval before doing anything else.
-
-Do not touch text masking, copy layout, mobile offsets, project forms, header,
-footer, wording, or routing in Phase A.
-
-PHASE B EXISTS BUT IS NOT AUTHORIZED UNTIL THE USER ACCEPTS PHASE A:
-
-Replace rectangular copy wrapping with an exact Troika glyph-alpha FBO. Keep
-the object intact behind text, render text last/on top, and apply only a small
-glyph-contour CMYK split to geometry. No indentation, void, panel, blur, or
-rectangle. See the handoff document for the complete contract.
-
-The user has low trust after repeated visual regressions. Do not argue from
-tests when a screenshot contradicts them. Show one controlled improvement at a
-time.
+```bash
+pnpm exec playwright test \
+  tests/e2e/glyph-contour.spec.ts \
+  tests/e2e/glyph-contour-visual.spec.ts \
+  tests/e2e/trail-isolation.spec.ts \
+  tests/e2e/regressions.spec.ts \
+  tests/e2e/case-studies.spec.ts \
+  tests/e2e/patch-current.spec.ts
 ```
 
+Required visual checks at 1440 × 900 and 390 × 844:
+
+- text stays sharp and visibly flips across dark, paper, and geometry;
+- paper CMY splitting is readable without becoming a permanent rainbow glow;
+- no preview or case fact rules cross the sculpture;
+- a settled desktop case moves subtly, while mobile and reduced motion stay
+  still;
+- Patch Current reads as a final open-source-developer scene, with accessible
+  links above it and a deterministic static mobile state.
+
+Automated tests are regression evidence, not visual approval.
+
+## Next-agent prompt
+
+Continue from the current local state. Preserve the focused scope and the
+contracts above. Inspect the real browser result before changing strength,
+stacking, or motion. Fix root causes only; do not reintroduce the rejected
+redesign, a display draw of the mask scene, hidden semantic copy, the weakened
+paper profile, fact dividers, or a frozen desktop case. Keep all work local
+until the user explicitly asks to publish it.

@@ -412,6 +412,7 @@ test("real scroll impulse produces a visible full-scale glyph prism", async ({ b
     "paper",
     `${ARTIFACT_DIRECTORY}/${CAPTURE_PREFIX}-about-paper-active.png`,
   );
+  const paperScreenshotChroma = await readScreenshotChroma(page, paperFrame.screenshot);
   const projectFrame = await captureActiveFrame(
     page,
     '[data-project="diffgazer"]',
@@ -426,6 +427,7 @@ test("real scroll impulse produces a visible full-scale glyph prism", async ({ b
     darkCaptureDurationMs: darkFrame.captureDurationMs,
     restScreenshotChroma,
     paperStrength: paperFrame.strength,
+    paperScreenshotChroma,
     projectStrength: projectFrame.strength,
     screenshotChroma,
     upwardStrength: upwardFrame.strength,
@@ -461,7 +463,9 @@ test("real scroll impulse produces a visible full-scale glyph prism", async ({ b
   expect(decayFrames.at(-1)?.strongPixels).toBeLessThan(250);
   expect(decayFrames.at(-1)?.vividPixels).toBe(0);
   expect(decayFrames[1].strongPixels).toBeGreaterThan(decayFrames.at(-1)?.strongPixels ?? 0);
-  expect(paperFrame.strength / darkFrame.strength).toBeCloseTo(0.5, 8);
+  expect(paperFrame.strength / darkFrame.strength).toBeCloseTo(0.88, 8);
+  expect(paperScreenshotChroma.maximumChroma, JSON.stringify(report)).toBeGreaterThan(80);
+  expect(paperScreenshotChroma.strongPixels, JSON.stringify(report)).toBeGreaterThan(500);
   expect(projectFrame.strength).toBeGreaterThan(0.35);
 
   await context.close();

@@ -37,9 +37,11 @@ Production assets use a relative base, so the same build works at a domain root 
 | `src/experience/thread-organism.ts` | Deer fragments, procedural morph targets, material states, ASCII glyphs, and project sculptures. |
 | `src/experience/visual-state-layout.ts` | Derives the complete journey/case manifest—indices, phrases, masks, responsive framing, and transitions—from the project list. |
 | `src/experience/pixel-trail-pass.ts` | Codrops-inspired grid displacement with restrained CMYK prism behavior. |
-| `src/experience/webgl-copy.ts` | Crisp WebGL typography synchronized with semantic DOM copy. |
+| `src/experience/webgl-copy.ts` | Synchronizes semantic DOM copy into a mask-only Troika scene for glyph-local compositing. |
+| `src/experience/glyph-contour-pass.ts` | Builds the glyph-alpha mask and applies the geometry-only CMYK contour treatment. |
 | `src/experience/case-controller.ts` | Project routing, cover/reveal transitions, media lifecycle, focus, and interactive case studies. |
 | `src/experience/site-chrome.ts` | Index navigation, glyph roll, current state, contact glyph fall, and footer reveal. |
+| `src/experience/patch-current.ts` | Seeded 2D ASCII footer current, fine-pointer interaction, motion profiles, and lifecycle cleanup. |
 | `src/experience/data.ts` | Additive project content and visual-family model. |
 | `src/experience/styles.css` | Desktop/mobile composition, editorial rhythm, sticky footer, and reduced-motion behavior. |
 
@@ -54,6 +56,7 @@ Production assets use a relative base, so the same build works at a domain root 
 - Project routes remain usable if the deer asset or the Three.js chunk fails to load.
 - Project media loads only when its case study opens and is released on close.
 - Case routes use `?project=diffgazer`, `?project=tiny-spec`, and `?project=nuke-skills`.
+- The Patch Current footer runs at 24 fps on fine-pointer desktop, renders one deterministic frame for touch or reduced motion, and pauses while hidden or behind an open case study.
 
 ## Evidence
 

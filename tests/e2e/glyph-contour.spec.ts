@@ -100,7 +100,7 @@ test.beforeAll(async () => {
   await mkdir("artifacts/phase-b", { recursive: true });
 });
 
-test("mirrors profile and project facts into the WebGL copy", async ({ page }) => {
+test("mirrors profile and project facts into the glyph mask", async ({ page }) => {
   await page.setViewportSize({ width: 1_440, height: 900 });
   await waitForExperience(page);
 
@@ -119,6 +119,34 @@ test("mirrors profile and project facts into the WebGL copy", async ({ page }) =
   await scrollJourneyTo(page, '[data-project="diffgazer"]');
   await freezeMotion(page);
   await page.screenshot({ path: "artifacts/phase-b/project-facts.png", scale: "css" });
+});
+
+test("keeps the semantic copy visible as a white difference layer", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await waitForExperience(page);
+  const copy = page.locator('[data-project="diffgazer"] h3[data-webgl-copy]');
+  const blendGroup = page.locator('[data-project="diffgazer"] [data-journey-copy]');
+
+  await expect(copy).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(copy).toHaveCSS("-webkit-text-fill-color", "rgb(255, 255, 255)");
+  await expect(blendGroup).toHaveCSS("mix-blend-mode", "difference");
+});
+
+test("removes preview and case fact dividers without removing facts", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await waitForExperience(page);
+  const previewRows = page.locator('[data-project="diffgazer"] .project__preview-facts > div');
+  await expect(previewRows).toHaveCount(3);
+  for (const row of await previewRows.all()) await expect(row).toHaveCSS("border-top-width", "0px");
+
+  await page.goto("/?project=diffgazer&diagnostics=glyph-contour");
+  await expect(page.locator("#case-view")).toBeVisible();
+  const caseRows = page.locator("#case-facts .case-view__fact");
+  await expect(caseRows).toHaveCount(3);
+  await expect(page.locator(".case-view__heading")).toHaveCSS("mix-blend-mode", "difference");
+  await expect(page.locator("main [data-journey-copy]").first()).toHaveCSS("visibility", "hidden");
+  await expect(page.locator("#case-facts")).toHaveCSS("border-top-width", "0px");
+  for (const row of await caseRows.all()) await expect(row).toHaveCSS("border-bottom-width", "0px");
 });
 
 test("exposes contour diagnostics only through the explicit query mode", async ({ page }) => {
@@ -310,7 +338,7 @@ test("changes geometry only inside the outer glyph contour", async ({ browser },
   await context.close();
 });
 
-test("uses exactly half the dark contour strength on paper", async ({ page }) => {
+test("keeps nearly full contour strength on paper", async ({ page }) => {
   await page.setViewportSize({ width: 1_440, height: 900 });
   await waitForExperience(page);
   await freezeMotion(page);
@@ -321,8 +349,8 @@ test("uses exactly half the dark contour strength on paper", async ({ page }) =>
   const paper = await getDiagnostics(page);
 
   expect(dark.strength).toBeCloseTo(0.18, 8);
-  expect(paper.strength).toBeCloseTo(0.09, 8);
-  expect(paper.strength / dark.strength).toBeCloseTo(0.5, 8);
+  expect(paper.strength).toBeCloseTo(0.1584, 8);
+  expect(paper.strength / dark.strength).toBeCloseTo(0.88, 8);
 });
 
 test("keeps the pointer simulation active alongside the contour pass", async ({ page }) => {

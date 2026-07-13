@@ -155,7 +155,10 @@ This is the most important unresolved visual rule.
 - The object must not be pushed away, indented, hollowed, wrapped around a
   rectangular text box, or cut out to create a void.
 - No black panel, paper panel, blur panel, or opaque billboard behind copy.
-- Text itself remains sharp and is rendered after geometry post-processing.
+- Final copy is the sharp semantic DOM layer. While WebGL is ready, selected
+  copy is white and its parent copy groups use `mix-blend-mode: difference`, so
+  the browser inverts it against both paper and geometry without a backing
+  panel.
 - Geometry immediately beneath or within a few pixels of the actual glyph
   contours may receive a subtle CMYK/refraction split. This creates optical
   separation without removing the object.
@@ -167,16 +170,19 @@ This is the most important unresolved visual rule.
   its energy briefly. It must not become a permanent colored glow around every
   sentence.
 
-Recommended render order:
+Required compositing split:
 
 ```text
-Troika copy scene -> exact transparent glyph-alpha render target
+semantic DOM copy -> browser difference compositing, final visible layer
+Troika copy scene -> exact transparent glyph-alpha render target only
 3D geometry -> grid / glyph-contour CMYK post-process -> screen
-Troika copy scene -> screen last, sharp and untouched
 ```
 
 The glyph mask affects pixels only near letters. Outside a small dilation of
-the glyph mask, its pixel difference must be zero.
+the glyph mask, its pixel difference must be zero. Troika is never rendered as
+final visible copy. In direct modes its per-frame synchronization and mask work
+are bypassed; if WebGL fails, the readiness attribute is removed and semantic
+copy inherits the page foreground normally.
 
 ## Hero deer contract
 
@@ -213,8 +219,10 @@ than copied visually one-to-one.
 - The effect should feel like light splitting through a prism or fractured
   glass, not colored square sprites drawn over the canvas.
 - Dark scenes may tolerate slightly more energy.
-- Paper scenes require smaller/finer cells, lower displacement, and roughly
-  half the chroma strength.
+- Paper scenes require smaller/finer cells and lower displacement, but enough
+  chroma to remain legible: the current pointer profile retains `0.82` of dark
+  chroma, while the glyph contour retains `0.88` and uses darker subtractive
+  CMY inks.
 - It must decay cleanly after input stops.
 - Scroll can create a brief related impulse near active copy.
 - Mobile, coarse pointer, reduced-motion, and open case-study states bypass the
@@ -318,6 +326,11 @@ organism.
   billboard.
 - Letters/glyphs may fall into an ASCII basin as the contact section resolves.
 - Footer should feel like a final scene/reveal, not a default row of links.
+- The footer signature is **Patch Current**: a seeded ASCII field shaped by
+  merging implicit flows, using source-control glyphs and quiet `diff`,
+  `commit`, `patch`, `fix`, and `feat` vocabulary. At rest it is temporally
+  calm; a fine pointer bends the current and exposes a restrained CMYK fringe.
+  Reduced-motion and touch profiles receive one deterministic static frame.
 - Email and GitHub remain obvious and keyboard accessible.
 - No autoplay sound.
 
@@ -376,7 +389,7 @@ clone wholesale.
 | [Codrops article about an editorial reference](a Codrops case study) | discipline: solve the plumbing so time goes into the parts people see; coherent decisions held across the whole product | the product proposition |
 | [Codrops](https://tympanus.net/codrops/) | primary laboratory for WebGL, compositing, scroll, distortion, and transition techniques | stacking unrelated demos until the page becomes a showcase reel |
 | [Grid Distortion Effect](https://tympanus.net/Development/GridDistortionEffect/) | the interaction model for a fading grid/flow displacement | its default RGB profile or aggressive settings |
-| [Responsive and SEO-friendly WebGL Text](https://tympanus.net/codrops/2025/06/05/how-to-create-responsive-and-seo-friendly-webgl-text/) | DOM-first layout mirrored by Troika text, with post-processing and accessible source copy | processing the final copy so it becomes blurry |
+| [Responsive and SEO-friendly WebGL Text](https://tympanus.net/codrops/2025/06/05/how-to-create-responsive-and-seo-friendly-webgl-text/) | DOM-first layout and accessible source copy, with Troika used only as an auxiliary mask source here | processing or replacing the final semantic copy |
 | [Composite Rendering](https://tympanus.net/codrops/2026/02/23/composite-rendering-the-brilliance-behind-inspiring-webgl-transitions/) | separate render targets and layered scenes for precise compositing | unnecessary scene duplication |
 | [Shader Uniforms / Flowmap Text Distortion](https://tympanus.net/codrops/2026/05/06/from-shader-uniforms-to-clip-path-wipes-how-gsap-drives-my-portfolio/) | velocity-driven directional channel separation and idle guards | full-strength rainbow or constant activity |
 | [Apple Fifth Avenue Cube](https://tympanus.net/codrops/2019/12/20/how-to-create-the-apple-fifth-avenue-cube-in-webgl/) | FBO-driven refraction direction and content sampling | the cube or its exact shader |
@@ -406,7 +419,8 @@ clone wholesale.
 - Black or paper rectangles behind text.
 - Text blur caused by applying the canvas distortion to final copy.
 - A rectangle-based mask that pushes geometry away from a copy block.
-- White text, white wires, or white deer fragments on paper.
+- Same-tone visible text, wires, or deer fragments on paper; white source copy
+  is acceptable only when difference compositing visibly resolves it to dark.
 - Large, hard pixel blocks on the light theme.
 - CMYK/RGB interaction on mobile, coarse pointer, or reduced motion.
 - Section divider lines that slide across the 3D object.
@@ -424,8 +438,8 @@ The portfolio is not done until all of the following are true:
    transform as they scroll.
 2. The organism visibly changes form, material, density, position, and camera
    relationship across sections.
-3. Text remains crisp and readable while geometry stays intact behind it; only
-   a glyph-local prism separates them.
+3. Text remains crisp and readable while geometry stays intact behind it;
+   browser difference inversion and a glyph-local prism provide separation.
 4. Deer rest and hover have the same light fill, and hover still has an obvious
    but restrained diffraction effect.
 5. Dark and paper themes never produce same-color foreground collisions.
@@ -447,4 +461,3 @@ The portfolio is not done until all of the following are true:
 - Music remains a possible opt-in future layer, not part of the current scope.
 - The exact strength and radius of the glyph-contour prism must be tuned with
   Bartek from screenshots/video, not chosen solely by a numeric test.
-

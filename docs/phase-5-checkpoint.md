@@ -1,6 +1,8 @@
-# Phase 5 handoff
+# Phase 5 handoff (historical)
 
-Phase 5 is complete. The final experience is served from `/`; `/concepts.html`
+This checkpoint records the earlier Phase 5 baseline. It is not the current
+release verdict and predates the July 2026 compositing, case-motion, and Patch
+Current footer changes. The experience is served from `/`; `/concepts.html`
 remains only as a compatibility mirror.
 
 ## Proven state

@@ -124,6 +124,43 @@ test("desktop project sculptures keep moving after scroll settles", async ({ pag
   expect(secondFrame.equals(firstFrame)).toBe(false);
 });
 
+test("desktop case sculpture keeps moving after the open transition settles", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/?project=nuke-skills");
+  await waitForExperience(page);
+  await page.waitForTimeout(500);
+
+  const firstFrame = await page.locator("#experience-canvas").screenshot();
+  await page.waitForTimeout(420);
+  const secondFrame = await page.locator("#experience-canvas").screenshot();
+  expect(secondFrame.equals(firstFrame)).toBe(false);
+});
+
+test("reduced-motion case sculpture remains still after opening", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?project=nuke-skills");
+  await waitForExperience(page);
+  await page.waitForTimeout(2_700);
+
+  const firstFrame = await page.locator("#experience-canvas").screenshot();
+  await page.waitForTimeout(420);
+  const secondFrame = await page.locator("#experience-canvas").screenshot();
+  expect(secondFrame.equals(firstFrame)).toBe(true);
+});
+
+test("mobile case sculpture remains still after opening", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?project=nuke-skills");
+  await waitForExperience(page);
+  await page.waitForTimeout(2_700);
+
+  const firstFrame = await page.locator("#experience-canvas").screenshot();
+  await page.waitForTimeout(420);
+  const secondFrame = await page.locator("#experience-canvas").screenshot();
+  expect(secondFrame.equals(firstFrame)).toBe(true);
+});
+
 test("mobile project sculptures settle instead of idling forever", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

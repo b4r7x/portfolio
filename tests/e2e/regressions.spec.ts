@@ -96,10 +96,11 @@ test("the paper transition clears copy and recolors the deer with the theme", as
   );
   await page.waitForTimeout(140);
 
-  const copyOpacity = await page.locator("[data-journey-copy]").evaluateAll(
-    (copies) => copies.slice(0, 2).map((copy) => Number(getComputedStyle(copy).opacity)),
-  );
-  expect(copyOpacity).toEqual([0, 0]);
+  await expect.poll(() =>
+    page.locator("[data-journey-copy]").evaluateAll(
+      (copies) => copies.slice(0, 2).map((copy) => Number(getComputedStyle(copy).opacity)),
+    ),
+  ).toEqual([0, 0]);
 
   const background = await page.locator("html").evaluate((root) =>
     getComputedStyle(root).getPropertyValue("--page-bg"),
@@ -112,7 +113,7 @@ test("the paper transition clears copy and recolors the deer with the theme", as
   expect(luminance.brightRatio).toBeLessThan(0.002);
 });
 
-test("light sections keep semantic project copy dark and legible", async ({ page }) => {
+test("light sections invert semantic project copy through difference compositing", async ({ page }) => {
   await page.setViewportSize({ width: 1_440, height: 900 });
   await page.goto("/");
   await waitForExperience(page);
@@ -120,28 +121,9 @@ test("light sections keep semantic project copy dark and legible", async ({ page
   await page.evaluate((position) => scrollTo(0, position), anchors[3] ?? 0);
   await page.waitForTimeout(180);
 
-  const contrast = await page.locator("[data-directory-project] strong").first().evaluate(
-    (label) => {
-      const channels = (value: string): number[] => (
-        value.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? []
-      );
-      const luminance = (rgb: readonly number[]): number => {
-        const normalized = rgb.map((channel) => {
-          const value = channel / 255;
-          return value <= 0.04045
-            ? value / 12.92
-            : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        return normalized[0] * 0.2126 + normalized[1] * 0.7152 + normalized[2] * 0.0722;
-      };
-      const foreground = luminance(channels(getComputedStyle(label).color));
-      const background = luminance(channels(getComputedStyle(document.documentElement).backgroundColor));
-      return (Math.max(foreground, background) + 0.05)
-        / (Math.min(foreground, background) + 0.05);
-    },
-  );
-
-  expect(contrast).toBeGreaterThan(7);
+  const label = page.locator("[data-directory-project] strong").first();
+  await expect(label).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(page.locator(".work-intro__copy")).toHaveCSS("mix-blend-mode", "difference");
 });
 
 test("project chrome starts after the data-driven index is mounted", async ({ page }) => {
@@ -170,6 +152,7 @@ test("WebGL context loss restores readable DOM copy and the fallback form", asyn
   await expect(page.locator("#experience-canvas")).toBeHidden();
   await expect(page.locator(".fallback-form")).toBeVisible();
   await expect(page.getByRole("heading", { name: "b4r7x" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "b4r7x" })).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
   const materialButton = page.locator('[data-material-mode="solid"]');
   const materialStatus = page.locator("[data-material-status]");
   await expect(materialButton).toBeDisabled();

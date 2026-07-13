@@ -39,7 +39,7 @@ const LIGHT_PROFILE = {
   influenceDistance: 4.6,
   displacementScale: 0.0058,
   shiftScale: 0.001_15,
-  chromaStrength: 0.58,
+  chromaStrength: 0.82,
 } as const;
 
 type DisplacementUniforms = {
@@ -49,6 +49,7 @@ type DisplacementUniforms = {
   readonly uDisplacementScale: Uniform<number>;
   readonly uShiftScale: Uniform<number>;
   readonly uChromaStrength: Uniform<number>;
+  readonly uTone: Uniform<number>;
   readonly uGridResolution: Uniform<number>;
   readonly uGridSmoothing: Uniform<number>;
 };
@@ -124,6 +125,7 @@ const displacementShader = /* glsl */ `
   uniform float uDisplacementScale;
   uniform float uShiftScale;
   uniform float uChromaStrength;
+  uniform float uTone;
   uniform float uGridResolution;
   uniform float uGridSmoothing;
 
@@ -201,10 +203,26 @@ const displacementShader = /* glsl */ `
       exclusiveCoverage.r + exclusiveCoverage.g + exclusiveCoverage.b,
       0.0001
     );
+    float paperMix = smoothstep(0.45, 0.55, uTone);
+    vec3 cyanInk = mix(
+      vec3(0.0, 0.78, 0.86),
+      vec3(0.0, 0.498, 0.549),
+      paperMix
+    );
+    vec3 magentaInk = mix(
+      vec3(0.94, 0.0, 0.58),
+      vec3(0.663, 0.0, 0.345),
+      paperMix
+    );
+    vec3 yellowInk = mix(
+      vec3(1.0, 0.78, 0.0),
+      vec3(0.561, 0.424, 0.0),
+      paperMix
+    );
     vec3 spectralStraight = (
-      vec3(0.0, 0.78, 0.86) * exclusiveCoverage.r
-      + vec3(0.94, 0.0, 0.58) * exclusiveCoverage.g
-      + vec3(1.0, 0.78, 0.0) * exclusiveCoverage.b
+      cyanInk * exclusiveCoverage.r
+      + magentaInk * exclusiveCoverage.g
+      + yellowInk * exclusiveCoverage.b
     ) / coverageTotal;
     float strongFringe = fringe * smoothstep(
       1.05,
@@ -285,6 +303,7 @@ export class PixelTrailPass {
       uDisplacementScale: new Uniform(0.006),
       uShiftScale: new Uniform(0.001),
       uChromaStrength: new Uniform(1),
+      uTone: new Uniform(0),
       uGridResolution: new Uniform(GRID_SIZE),
       uGridSmoothing: new Uniform(0),
     };
@@ -426,6 +445,7 @@ export class PixelTrailPass {
 
   setTone(inversion: number): void {
     this.tone = clamp(inversion);
+    this.uniforms.uTone.value = this.tone;
     const gridSize = this.tone < 0.5 ? GRID_SIZE : LIGHT_GRID_SIZE;
     this.uniforms.uGridResolution.value = gridSize;
     this.uniforms.uGridSmoothing.value = this.tone < 0.5 ? 0 : 1;

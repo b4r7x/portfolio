@@ -2,7 +2,7 @@
   --page-bg: rgb(0 0 0);
   --page-fg: rgb(255 255 255);
   --edge: clamp(1.25rem, 4vw, 4rem);
-  --footer-reveal: clamp(13rem, 30svh, 19rem);
+  --footer-reveal: clamp(22rem, 48svh, 32rem);
   --mono: "Fragment Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--page-fg);
   background: var(--page-bg);
@@ -41,9 +41,18 @@ a:focus-visible {
 }
 
 html[data-webgl-copy-ready="true"] [data-webgl-copy] {
-  color: transparent !important;
-  -webkit-text-fill-color: transparent;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff;
   text-shadow: none !important;
+}
+
+html[data-webgl-copy-ready="true"] [data-journey-copy] {
+  color: #fff;
+  mix-blend-mode: difference;
+}
+
+html[data-case-open="true"] main [data-journey-copy] {
+  visibility: hidden;
 }
 
 .skip-link {
@@ -684,7 +693,6 @@ h2 {
   grid-template-columns: 6rem 1fr;
   gap: 1rem;
   padding: 0.72rem 0;
-  border-top: 1px solid currentColor;
   opacity: 0.54;
 }
 
@@ -903,6 +911,7 @@ h2 {
 .case-view__heading {
   grid-column: 1 / span 6;
   max-width: 47rem;
+  mix-blend-mode: difference;
 }
 
 .case-view__meta {
@@ -930,7 +939,7 @@ h2 {
 .case-view__facts {
   grid-column: 8 / -1;
   margin: 0;
-  border-top: 1px solid rgb(255 255 255 / 30%);
+  mix-blend-mode: difference;
 }
 
 .case-view__fact {
@@ -938,7 +947,6 @@ h2 {
   grid-template-columns: 7rem 1fr;
   gap: 1rem;
   padding: 1rem 0;
-  border-bottom: 1px solid rgb(255 255 255 / 20%);
 }
 
 .case-view__fact dt,
@@ -1427,32 +1435,48 @@ html[data-case-open="true"] body {
   z-index: 1;
   display: grid;
   grid-template-columns: 1fr minmax(16rem, 0.8fr) auto;
+  grid-template-rows: auto 1fr auto;
   gap: clamp(2rem, 6vw, 6rem);
   align-items: end;
   min-height: var(--footer-reveal);
-  padding: clamp(2.2rem, 6vw, 5rem) var(--edge) 1.5rem;
+  padding: 1.5rem var(--edge);
+  overflow: hidden;
   color: #fff;
-  background:
-    radial-gradient(circle at 50% 120%, rgb(255 255 255 / 7%), transparent 42%),
-    #000;
+  background: #000;
   font-family: var(--mono);
   font-size: 0.62rem;
   letter-spacing: 0.055em;
   text-transform: uppercase;
 }
 
-.site-footer::before {
+.site-footer__current-canvas {
   position: absolute;
-  top: 1.5rem;
-  right: var(--edge);
-  color: rgb(255 255 255 / 7%);
-  font: clamp(3.5rem, 10vw, 9rem) / 0.8 "Archivo Variable", sans-serif;
-  letter-spacing: -0.07em;
-  content: "b4r7x";
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
 
+.site-footer__current-status,
 .site-footer__identity {
+  position: relative;
+  z-index: 1;
+}
+
+.site-footer__current-status {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-self: start;
+  margin: 0;
+  color: rgb(255 255 255 / 46%);
+}
+
+.site-footer__identity {
+  grid-row: 3;
   display: flex;
   gap: clamp(1.25rem, 3vw, 3rem);
   align-items: center;
@@ -1460,6 +1484,9 @@ html[data-case-open="true"] body {
 }
 
 .site-footer__note {
+  position: relative;
+  z-index: 1;
+  grid-row: 3;
   max-width: 28rem;
   margin: 0;
   line-height: 1.6;
@@ -1475,6 +1502,9 @@ html[data-case-open="true"] body {
 }
 
 .site-footer__actions {
+  position: relative;
+  z-index: 1;
+  grid-row: 3;
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
@@ -1521,7 +1551,7 @@ noscript {
 
 @media (max-width: 52rem) {
   :root {
-    --footer-reveal: 21rem;
+    --footer-reveal: clamp(24rem, 55svh, 30rem);
   }
 
   .site-header {
@@ -1809,22 +1839,30 @@ noscript {
 
   .site-footer {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto auto auto;
     gap: 1.5rem;
     align-content: end;
     min-height: var(--footer-reveal);
-    padding-top: 4rem;
+    padding-top: 1.5rem;
     padding-bottom: 1.5rem;
   }
 
+  .site-footer__current-status {
+    grid-row: 1;
+  }
+
   .site-footer__identity {
+    grid-row: 3;
     justify-content: space-between;
   }
 
   .site-footer__note {
+    grid-row: 4;
     max-width: 22rem;
   }
 
   .site-footer__actions {
+    grid-row: 5;
     justify-content: flex-start;
   }
 
@@ -1849,6 +1887,10 @@ noscript {
   }
 
   .site-footer__identity span:last-child {
+    display: none;
+  }
+
+  .site-footer__current-status span:last-child {
     display: none;
   }
 
