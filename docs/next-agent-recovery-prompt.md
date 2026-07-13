@@ -206,3 +206,125 @@ stacking, or motion. Fix root causes only; do not reintroduce the rejected
 redesign, a display draw of the mask scene, hidden semantic copy, the weakened
 paper profile, fact dividers, or a frozen desktop case. Keep all work local
 until the user explicitly asks to publish it.
+
+## Copy/paste handoff prompt
+
+```text
+You are taking over `/Users/voitz/Projects/portfolio-web`.
+
+Read these files before changing anything:
+
+- `docs/next-agent-recovery-prompt.md` (this handoff)
+- `docs/portfolio-creative-direction.md`
+- `docs/glyph-mask-architecture.md`
+- `docs/phase-5-checkpoint.md`
+- `src/experience/data.ts`
+- `src/experience/main.ts`
+- `src/experience/styles.css`
+- `src/experience/thread-organism.ts`
+
+The user wants a monochrome open-source developer portfolio with the authored
+discipline of an editorial reference and the technical depth of Codrops, but it
+must remain their own system. They rejected the broad Source Matter redesign.
+Keep the focused fixes already on `main`; do not revive that redesign.
+
+Repository state:
+
+- Current commit: `ed2922c feat: sharpen project compositing and add patch current`.
+- The rejected redesign is retained locally on
+  `backup/rejected-source-matter-20260713`.
+- There is no configured remote. Do not push to GitHub.
+- `.nuke/` is already in `.gitignore`. Use it for screenshots, notes, and
+  isolated prototypes. Do not commit `.nuke/` artifacts.
+- Start locally with `pnpm install` and `pnpm dev`.
+
+What is already fixed and must remain intact:
+
+- Semantic DOM text is the final visible copy.
+- Troika/WebGL copy is a mask source only, never final text.
+- Glyph contour and pointer CMY treatments are tone-aware and stronger on the
+  paper theme.
+- Fact dividers that crossed the sculpture were removed.
+- Settled desktop cases continue ambient motion; mobile and reduced motion stay
+  still.
+- Patch Current is a seeded, accessible footer canvas. Its links remain real
+  DOM links above the decorative canvas.
+- Existing routing, focus restoration, lazy media lifecycle, keyboard access,
+  and reduced-motion behavior are regression contracts.
+
+The problem to solve is not that `mix-blend-mode` is missing. Browser evidence
+showed that `[data-journey-copy]` computes to `difference` and that normal and
+difference screenshots differ. The effect is visually weak because the layout
+almost never puts text over the 3D object:
+
+- `styles.css:301-317`: fixed canvas behind the DOM.
+- `styles.css:634-657`: odd project copy in columns 1-5, even project copy in
+  columns 8-12.
+- At 1440 x 900, measured overlap is roughly 130 px for Diffgazer, 40 px for
+  tiny-spec, and a thin partial sliver for nuke-skills.
+- Case heading/facts use `difference` at `styles.css:911-943`, but sit over a
+  dark, low-contrast form without a designed collision event.
+
+The 3D also reads as one generic ribbon organism. `data.ts` names
+`diffraction`, `relay`, and `reactor`, while `thread-organism.ts` uses one
+48-strand x 128-sample system with parameterized samplers. Make the silhouettes
+and motion semantics unmistakable:
+
+- Diffgazer: five inspection apertures/beams crossing one review phrase.
+- tiny-spec: `PLAN -> BUILD -> VALIDATE` lanes with one visible retry branch.
+- nuke-skills: evidence reactor/ledger with skill nodes and an accepted/rejected
+  path.
+
+The agreed design direction is a hybrid:
+
+1. Use a choreographed, scroll-scrubbable project machine. The shared grammar is
+   `idle evidence field -> machine approaches -> one copy-crossing proof beat ->
+   resolved project diagram -> readable hold`.
+2. Use an explicit WebGL compositor only during that proof beat. Render active
+   geometry and the Troika mirror into separate masks or targets. Compute local
+   glyph-alpha x geometry coverage/depth overlap. Apply inversion and CMYK
+   registration only in the overlap and real glyph contour.
+3. Keep DOM text as the final accessible source. If the overlay is above the DOM,
+   draw only the collision fringe or registration fragments. A render target
+   underneath the DOM cannot recolor DOM pixels by itself.
+4. Do not make the compositor permanent, do not add a white panel, do not use a
+   rectangular text mask, and do not hide semantic copy.
+5. On mobile and `prefers-reduced-motion`, show the resolved machine and one
+   static registration mark. No dynamic collision pass is required.
+
+Do not implement all three projects immediately. First build an isolated
+Diffgazer prototype in `.nuke/prototypes/` and capture it at 1440 x 900 and
+390 x 844. It must pass these falsifiers before production code changes:
+
+- With DOM hidden for two seconds, a reviewer can identify the five-lens form.
+- The collision covers about 8-12% of the active heading glyphs at its plateau.
+- Outside a 3-5 CSS pixel contour around actual glyph alpha, pixel/color delta
+  is <=1%.
+- The result is readable on black and paper, with no global color wash.
+- Resize, font sync, keyboard focus, selection, and deep links stay aligned.
+- Desktop event performance remains above 55 FPS on a mid-tier laptop, with no
+  per-frame allocations of arrays, materials, or targets.
+- Mobile and reduced motion remain static, legible, and accessible.
+
+If the silhouette fails, redesign geometry/layout before touching shaders. If
+the compositor fails, keep the authored collision and remove the expensive
+pass. Every failure must identify which layer is wrong.
+
+Use these references when making the decision:
+
+- MDN `mix-blend-mode`: https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/mix-blend-mode
+- Codrops Accessible WebGL Text: https://tympanus.net/Tutorials/AccessibleWebGLText/
+- Codrops dual-scene fluid X-ray: https://tympanus.net/codrops/2026/03/23/building-a-dual-scene-fluid-x-ray-reveal-effect-in-three-js/
+- an editorial reference: [reference removed]
+- Fluid Triangle source, inspiration only: https://github.com/javierbyte/fluid-triangle
+
+Before handing back:
+
+- Run `pnpm check`, `pnpm test:unit`, and `pnpm build` after production edits.
+- Run the affected Playwright suites from the handoff document.
+- Capture before/after screenshots and save only ignored artifacts in `.nuke/`.
+- Report exactly what changed, what was measured, and which falsifier gates
+  passed or failed.
+- Do not claim the site is award-winning or visually approved without a fresh
+  browser review.
+```

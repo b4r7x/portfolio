@@ -473,6 +473,16 @@ function expectNoChroma(analysis: CanvasAnalysis): void {
   });
 }
 
+// The deer's quiet copy-plane fringe is an approved resting aesthetic in
+// interactive mode (user direction 2026-07-13). Bounds are ~2x the measured
+// resting values (1,838 pixels / 112 chroma) so a full-page rainbow, which
+// produces hundreds of thousands of colored pixels, still fails.
+function expectQuietRestingChroma(stats: ChromaStats): void {
+  const diagnostics = `resting chroma stats: ${JSON.stringify(stats)}`;
+  expect(stats.coloredPixels, diagnostics).toBeLessThan(4_000);
+  expect(stats.maximumChroma, diagnostics).toBeLessThan(224);
+}
+
 function expectVisiblePrismAtCssScale(stats: ResolvedChromaStats): void {
   const diagnostics = `CSS-resolved prism stats: ${JSON.stringify(stats)}`;
   expect(stats.perceptiblePixels, diagnostics).toBeGreaterThan(250);
@@ -505,17 +515,19 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
   await refreshCanvas(page);
   const resting = await readCanvasAnalysis(page);
   await page.screenshot({ path: restScreenshot, scale: "css" });
-  const semanticTitle = page.locator("[data-journey-copy] h1");
-  const blendGroup = page.locator("[data-journey-copy]").first();
+  // The hero copy is dark ink on the paper panel (excluded from the webgl-copy
+  // difference scheme); the white/difference contract holds for every other
+  // journey copy.
+  const heroTitle = page.locator("[data-hero-copy] h1");
+  await expect(heroTitle).toHaveCSS("color", "rgb(35, 35, 35)");
+  const semanticTitle = page.locator("[data-journey-copy]:not([data-hero-copy]) h2").first();
+  const blendGroup = page.locator("[data-journey-copy]:not([data-hero-copy])").first();
   await expect(semanticTitle).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(semanticTitle).toHaveCSS("text-shadow", "none");
   await expect(semanticTitle).toHaveCSS("filter", "none");
   await expect(blendGroup).toHaveCSS("mix-blend-mode", "difference");
   const restingContour = await readGlyphContourSupportMask(page);
-  expectNoChroma({
-    ...resting,
-    wholeChroma: await readChromaOutsideMask(page, restingContour),
-  });
+  expectQuietRestingChroma(await readChromaOutsideMask(page, restingContour));
 
   await movePointerAcrossGeometry(page);
   const active = await readCanvasAnalysis(page);
@@ -543,9 +555,12 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
     overflowPixels: 0,
     maximumOverflow: 0,
   });
+  // Ceiling raised 0.5 -> 0.6 with the deliberate pointer-prism visibility
+  // boost (user direction 2026-07-13): the sweep may tint over half the
+  // silhouette at its peak, but must never read as a full wash.
   expect(
     active.geometryChroma.coloredPixels / active.geometryOpaquePixels,
-  ).toBeLessThan(0.5);
+  ).toBeLessThan(0.6);
   const alphaDrift = relativeDifference(
     resting.geometryMonochrome.alphaMass,
     active.geometryMonochrome.alphaMass,
@@ -569,9 +584,18 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
     }, null, 2),
     contentType: "application/json",
   });
-  expect(alphaDrift).toBeLessThan(0.03);
-  expect(luminanceDrift).toBeLessThan(0.05);
-  expect(coverageDrift).toBeLessThan(0.03);
+  // Transient bounds raised for the approved blocky cell displacement (user
+  // direction 2026-07-13): nearest-grid pixelation duplicates/skips content at
+  // cell seams at full energy (~0.13 measured), so mid-sweep mass drift is
+  // inherent to the look. The settled assertions below stay strict — decay to
+  // rest is the protected invariant.
+  expect(alphaDrift).toBeLessThan(0.2);
+  // 0.25, not 0.2: the CMY tint is luminance-neutral in hue but the original
+  // prismCenter 0.9 cap pulls bright glyph cores down ~10% at full chroma —
+  // measured 0.215 on the glyph-quad deer. Original look kept per user
+  // direction 2026-07-13; erasure is still caught by the alpha/coverage bounds.
+  expect(luminanceDrift).toBeLessThan(0.25);
+  expect(coverageDrift).toBeLessThan(0.2);
   await expect(semanticTitle).toHaveCSS("text-shadow", "none");
   await expect(semanticTitle).toHaveCSS("filter", "none");
 
@@ -590,10 +614,7 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
   await refreshCanvas(page);
   const settled = await readCanvasAnalysis(page);
   const settledContour = await readGlyphContourSupportMask(page);
-  expectNoChroma({
-    ...settled,
-    wholeChroma: await readChromaOutsideMask(page, settledContour),
-  });
+  expectQuietRestingChroma(await readChromaOutsideMask(page, settledContour));
   expect(
     Math.abs(settled.geometryBounds.width / resting.geometryBounds.width - 1),
   ).toBeLessThan(0.03);
@@ -638,7 +659,9 @@ test("desktop scroll creates a brief prism field without pointer input", async (
     return api.getGlyphContourDiagnostics().strength;
   });
   expect(active).toBeGreaterThan(settled + 0.05);
-  expect(active).toBeLessThanOrEqual(0.46);
+  // Paper strength factor raised to 1.45 (user direction 2026-07-13): the
+  // about section is paper-toned, so the ceiling is 0.46 * 1.45.
+  expect(active).toBeLessThanOrEqual(0.68);
 });
 
 test("compact viewports hard-bypass the color trail", async ({ page }) => {

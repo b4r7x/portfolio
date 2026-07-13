@@ -1,4 +1,5 @@
 import "@fontsource-variable/archivo/wght.css";
+import "@fontsource-variable/geist/wght.css";
 import "@fontsource/fragment-mono/400.css";
 import { renderProjectIndex } from "./experience/project-index";
 import { startPatchCurrent } from "./experience/patch-current";

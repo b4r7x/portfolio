@@ -29,6 +29,15 @@ import {
   type PerspectiveCamera,
 } from "three";
 import { PROJECTS, type ProjectVisualKind } from "./data";
+import {
+  LANE_MIN,
+  LANE_SPAN,
+  RETURN_MAX,
+  RETURN_SPAN,
+  packMachineAux,
+  sampleMachine,
+  type MachineKind,
+} from "./glyph-machines";
 import { clamp, smooth } from "./math";
 import {
   createVisualStateManifest,
@@ -45,9 +54,22 @@ const GLYPHS = [
   ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ",
   ..."0123456789",
   " ", "[", "]", "{", "}", "<", ">", "(", ")", "/", "\\",
-  "*", "+", "-", "_", "|", "=", ":", ".", "#", "?", ",", ";",
-  "!", "&", "@", "$", "%",
+  "*", "+", "-", "_", "|", "=", ":", ".", "#", "☐", ",", ";",
+  "!", "&", "·", "~", "%",
 ] as const;
+
+// Reference states that render as project machines instead of ribbon forms.
+const MACHINE_REFERENCE_STATES: ReadonlyMap<number, { kind: MachineKind; focused: boolean }> =
+  new Map([
+    [4, { kind: "diffraction", focused: false }],
+    [5, { kind: "relay", focused: false }],
+    [6, { kind: "reactor", focused: false }],
+    [8, { kind: "diffraction", focused: true }],
+    [9, { kind: "relay", focused: true }],
+    [10, { kind: "reactor", focused: true }],
+  ]);
+
+const DEFAULT_AUX = packMachineAux(0, 1, 1);
 
 const STATE_PHRASES = VISUAL_MANIFEST.phrases;
 
@@ -135,40 +157,40 @@ const REFERENCE_STATES = [
     material: { surface: 0.06, wire: 0.2, points: 0.72, glyphs: 0.58, dissolve: 0.03 },
   },
   {
-    x: 0.56,
-    y: 0,
-    scale: 0.84,
-    rotationX: 0.05,
-    rotationY: -0.24,
-    rotationZ: -0.03,
-    cameraZ: 10.5,
+    x: 2.2,
+    y: 0.05,
+    scale: 0.92,
+    rotationX: -0.05,
+    rotationY: -0.12,
+    rotationZ: 0.02,
+    cameraZ: 10.6,
     cameraFov: 33,
-    inverted: false,
-    material: { surface: 0.08, wire: 0.5, points: 0.72, glyphs: 0.94, dissolve: 0.02 },
+    inverted: true,
+    material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
   },
   {
-    x: -1.3,
-    y: 0.02,
-    scale: 0.62,
-    rotationX: -0.08,
-    rotationY: 0.2,
-    rotationZ: 0.02,
+    x: -1.15,
+    y: 0.3,
+    scale: 0.9,
+    rotationX: 0,
+    rotationY: 0,
+    rotationZ: 0,
+    cameraZ: 10.6,
+    cameraFov: 33,
+    inverted: false,
+    material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
+  },
+  {
+    x: 2.25,
+    y: 0,
+    scale: 0.9,
+    rotationX: -0.05,
+    rotationY: 0.1,
+    rotationZ: 0,
     cameraZ: 10.5,
     cameraFov: 33,
     inverted: true,
-    material: { surface: 0.16, wire: 0.56, points: 0.52, glyphs: 0.66, dissolve: 0 },
-  },
-  {
-    x: 0.56,
-    y: 0.02,
-    scale: 0.92,
-    rotationX: 0.32,
-    rotationY: -0.42,
-    rotationZ: -0.08,
-    cameraZ: 10.3,
-    cameraFov: 32,
-    inverted: false,
-    material: { surface: 0, wire: 0.42, points: 0.5, glyphs: 1, dissolve: 0.03 },
+    material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
   },
   {
     x: 0.4,
@@ -185,38 +207,38 @@ const REFERENCE_STATES = [
   {
     x: 0,
     y: 0,
-    scale: 1.22,
-    rotationX: 0.08,
-    rotationY: -0.12,
-    rotationZ: 0.03,
-    cameraZ: 9.4,
-    cameraFov: 36,
+    scale: 1.02,
+    rotationX: -0.04,
+    rotationY: -0.08,
+    rotationZ: 0.02,
+    cameraZ: 9.6,
+    cameraFov: 35,
     inverted: false,
-    material: { surface: 0.03, wire: 0.58, points: 0.78, glyphs: 1, dissolve: 0.02 },
+    material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
+  },
+  {
+    x: 0,
+    y: 0.1,
+    scale: 0.94,
+    rotationX: 0,
+    rotationY: 0,
+    rotationZ: 0,
+    cameraZ: 9.8,
+    cameraFov: 35,
+    inverted: false,
+    material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
   },
   {
     x: 0,
     y: 0,
-    scale: 1.18,
-    rotationX: -0.12,
+    scale: 0.98,
+    rotationX: -0.04,
     rotationY: 0.08,
     rotationZ: 0,
     cameraZ: 9.6,
     cameraFov: 35,
     inverted: false,
-    material: { surface: 0.16, wire: 0.62, points: 0.5, glyphs: 0.68, dissolve: 0 },
-  },
-  {
-    x: 0,
-    y: 0,
-    scale: 1.26,
-    rotationX: 0.18,
-    rotationY: -0.2,
-    rotationZ: -0.04,
-    cameraZ: 9.2,
-    cameraFov: 37,
-    inverted: false,
-    material: { surface: 0, wire: 0.36, points: 0.58, glyphs: 1, dissolve: 0.02 },
+    material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
   },
 ] as const satisfies readonly ThreadState[];
 
@@ -338,179 +360,6 @@ function sampleOrbit(t: number, strand: number, edge: number): Position {
   ];
 }
 
-function normalizedIndex(index: number, count: number): number {
-  return count <= 1 ? 0.5 : index / (count - 1);
-}
-
-function sampleDiffractionReview(
-  t: number,
-  edge: number,
-  strandIndex: number,
-  strandCount: number,
-  focused: boolean,
-): Position {
-  const shellCount = Math.max(12, Math.floor(strandCount * 0.7));
-  if (strandIndex < shellCount) {
-    const latitudeMix = normalizedIndex(strandIndex, shellCount);
-    const latitude = (latitudeMix - 0.5) * Math.PI * 0.9;
-    const longitude = t * TAU + (latitudeMix - 0.5) * 0.48;
-    const fiveFold = Math.cos(longitude * 5 + latitude * 1.7);
-    const fracture = Math.exp(-(((t - 0.5) / 0.075) ** 2));
-    const radius = (focused ? 2.58 : 2.18)
-      + fiveFold * (focused ? 0.28 : 0.22)
-      + Math.sin(longitude * 3 - latitude * 4) * 0.09;
-    const latitudeRadius = Math.cos(latitude) * radius;
-    return [
-      Math.cos(longitude) * latitudeRadius * 1.08
-        + fracture * Math.sin(latitude * 4) * (focused ? 0.58 : 0.38),
-      Math.sin(latitude) * radius * 1.08 + edge * 0.024,
-      Math.sin(longitude) * latitudeRadius * 0.9
-        + fracture * (latitudeMix - 0.5) * (focused ? 1.1 : 0.72),
-    ];
-  }
-
-  const lensCount = strandCount - shellCount;
-  const lensStrand = strandIndex - shellCount;
-  const lensIndex = Math.min(4, Math.floor((lensStrand * 5) / lensCount));
-  const lensStart = Math.floor((lensIndex * lensCount) / 5);
-  const lensEnd = Math.max(lensStart + 1, Math.floor(((lensIndex + 1) * lensCount) / 5));
-  const layer = normalizedIndex(lensStrand - lensStart, lensEnd - lensStart);
-  const angle = t * TAU + layer * 0.12;
-  const fan = (lensIndex - 2) * (focused ? 0.23 : 0.19);
-  const offset = (lensIndex - 2) * (focused ? 0.26 : 0.2);
-  const radius = (focused ? 2.92 : 2.5) + layer * 0.12 + edge * 0.018;
-  const across = Math.cos(angle) * radius;
-  return [
-    offset * Math.cos(fan) + across * Math.sin(fan),
-    Math.sin(angle) * radius * 0.96,
-    offset * Math.sin(fan) + across * Math.cos(fan),
-  ];
-}
-
-function sampleCompilerRelay(
-  t: number,
-  edge: number,
-  strandIndex: number,
-  strandCount: number,
-  focused: boolean,
-): Position {
-  const flowCount = Math.max(12, Math.floor(strandCount * 0.72));
-  const gateCount = strandCount - flowCount;
-
-  if (strandIndex < flowCount) {
-    const bundleIndex = Math.min(2, Math.floor((strandIndex * 3) / flowCount));
-    const bundleStart = Math.floor((bundleIndex * flowCount) / 3);
-    const bundleEnd = Math.max(bundleStart + 1, Math.floor(((bundleIndex + 1) * flowCount) / 3));
-    const layer = normalizedIndex(strandIndex - bundleStart, bundleEnd - bundleStart);
-    const gateOne = Math.exp(-(((t - 0.25) / 0.085) ** 2));
-    const gateTwo = Math.exp(-(((t - 0.52) / 0.075) ** 2));
-    const gateThree = Math.exp(-(((t - 0.79) / 0.085) ** 2));
-    const contraction = 1 - Math.max(gateOne, gateTwo, gateThree) * 0.62;
-    const radial = ((focused ? 1.3 : 1.08) + (layer - 0.5) * 0.34) * contraction;
-    const angle = t * TAU * (focused ? 1.28 : 1.05)
-      + bundleIndex * TAU / 3
-      + (layer - 0.5) * 0.34;
-    return [
-      (t - 0.5) * (focused ? 8.4 : 7.2),
-      Math.cos(angle) * radial + Math.sin(t * TAU) * 0.12 + edge * 0.024,
-      Math.sin(angle) * radial * 0.88,
-    ];
-  }
-
-  const gateStrand = strandIndex - flowCount;
-  const gateIndex = Math.min(2, Math.floor((gateStrand * 3) / gateCount));
-  const gateStart = Math.floor((gateIndex * gateCount) / 3);
-  const gateEnd = Math.max(gateStart + 1, Math.floor(((gateIndex + 1) * gateCount) / 3));
-  const layer = normalizedIndex(gateStrand - gateStart, gateEnd - gateStart);
-  const perimeter = (t + layer * 0.018) * 4;
-  const side = Math.min(3, Math.floor(perimeter));
-  const along = perimeter - side;
-  const radius = (focused ? 0.72 : 0.58) + layer * (focused ? 0.31 : 0.24);
-  let gateY: number;
-  let gateZ: number;
-  if (side === 0) {
-    gateY = -radius + along * radius * 2;
-    gateZ = -radius;
-  } else if (side === 1) {
-    gateY = radius;
-    gateZ = -radius + along * radius * 2;
-  } else if (side === 2) {
-    gateY = radius - along * radius * 2;
-    gateZ = radius;
-  } else {
-    gateY = -radius;
-    gateZ = radius - along * radius * 2;
-  }
-  const diamondY = (gateY - gateZ) * 0.707_1;
-  const diamondZ = (gateY + gateZ) * 0.707_1;
-  return [
-    (gateIndex - 1) * (focused ? 2.28 : 1.94),
-    diamondY + edge * 0.02,
-    diamondZ,
-  ];
-}
-
-function sampleReactorMark(
-  t: number,
-  edge: number,
-  strandIndex: number,
-  strandCount: number,
-  focused: boolean,
-): Position {
-  const ringCount = Math.max(6, Math.floor(strandCount * 0.22));
-  if (strandIndex < ringCount) {
-    const containmentStart = Math.max(3, Math.floor(ringCount * 0.7));
-    const containment = strandIndex >= containmentStart;
-    const localIndex = containment ? strandIndex - containmentStart : strandIndex;
-    const localCount = containment ? ringCount - containmentStart : containmentStart;
-    const local = normalizedIndex(localIndex, localCount);
-    const radius = containment
-      ? (focused ? 3.05 : 2.56) + local * (focused ? 0.22 : 0.16)
-      : 0.2 + local * (focused ? 0.72 : 0.56);
-    const angle = t * TAU + local * 0.12;
-    return [
-      Math.cos(angle) * (radius + edge * 0.02),
-      Math.sin(angle) * (radius + edge * 0.02),
-      (local - 0.5) * (focused ? 0.9 : 0.42),
-    ];
-  }
-
-  const bladeStrands = strandCount - ringCount;
-  const bladeStrand = strandIndex - ringCount;
-  const bladeIndex = Math.min(2, Math.floor((bladeStrand * 3) / bladeStrands));
-  const bladeStart = Math.floor((bladeIndex * bladeStrands) / 3);
-  const bladeEnd = Math.max(bladeStart + 1, Math.floor(((bladeIndex + 1) * bladeStrands) / 3));
-  const bladeLayer = normalizedIndex(bladeStrand - bladeStart, bladeEnd - bladeStart);
-  const center = -Math.PI / 2 + bladeIndex * TAU / 3;
-  const span = focused ? 0.94 : 0.82;
-  const start = center - span / 2;
-  const end = center + span / 2;
-  const inner = (focused ? 0.88 : 0.72) + bladeLayer * 0.08;
-  const outer = (focused ? 2.88 : 2.34) + bladeLayer * 0.11;
-  let angle: number;
-  let radius: number;
-  if (t < 0.18) {
-    angle = start;
-    radius = lerp(inner, outer, t / 0.18);
-  } else if (t < 0.58) {
-    angle = lerp(start, end, (t - 0.18) / 0.4);
-    radius = outer;
-  } else if (t < 0.76) {
-    angle = end;
-    radius = lerp(outer, inner, (t - 0.58) / 0.18);
-  } else {
-    angle = lerp(end, start, (t - 0.76) / 0.24);
-    radius = inner;
-  }
-  angle += focused ? Math.sin(t * Math.PI) * (bladeLayer - 0.5) * 0.2 : 0;
-  radius += edge * 0.022;
-  return [
-    Math.cos(angle) * radius,
-    Math.sin(angle) * radius,
-    (bladeLayer - 0.5) * (focused ? 1.36 : 0.58) + Math.sin(angle * 3) * 0.1,
-  ];
-}
-
 function sampleCursor(
   t: number,
   strand: number,
@@ -534,7 +383,6 @@ function sampleTarget(
   edge: number,
   strandIndex: number,
   sampleIndex: number,
-  strandCount: number,
 ): Position {
   const referenceState = VISUAL_MANIFEST.referenceStateIndices[state];
   if (referenceState === undefined) throw new RangeError(`Unsupported visual state: ${state}`);
@@ -544,15 +392,15 @@ function sampleTarget(
     case 1: return sampleLoom(t, strand, edge);
     case 2: return sampleAperture(t, strand, edge);
     case 3: return sampleOrbit(t, strand, edge);
-    case 4: return sampleDiffractionReview(t, edge, strandIndex, strandCount, false);
-    case 5: return sampleCompilerRelay(t, edge, strandIndex, strandCount, false);
-    case 6: return sampleReactorMark(t, edge, strandIndex, strandCount, false);
     case 7: return sampleCursor(t, strand, edge, strandIndex, sampleIndex);
-    case 8: return sampleDiffractionReview(t, edge, strandIndex, strandCount, true);
-    case 9: return sampleCompilerRelay(t, edge, strandIndex, strandCount, true);
-    case 10: return sampleReactorMark(t, edge, strandIndex, strandCount, true);
     default: return [0, 0, 0];
   }
+}
+
+function machineForState(state: number): { kind: MachineKind; focused: boolean } | undefined {
+  const referenceState = VISUAL_MANIFEST.referenceStateIndices[state];
+  if (referenceState === undefined) throw new RangeError(`Unsupported visual state: ${state}`);
+  return MACHINE_REFERENCE_STATES.get(referenceState);
 }
 
 function createTargetTexture(strands: number, samples: number): DataArrayTexture {
@@ -560,6 +408,7 @@ function createTargetTexture(strands: number, samples: number): DataArrayTexture
   const data = new Float32Array(samples * rows * STATE_COUNT * 4);
 
   for (let state = 0; state < STATE_COUNT; state += 1) {
+    const machine = machineForState(state);
     for (let strandIndex = 0; strandIndex < strands; strandIndex += 1) {
       const strand = strands === 1 ? 0 : strandIndex / (strands - 1);
       for (let edgeIndex = 0; edgeIndex < 2; edgeIndex += 1) {
@@ -567,6 +416,22 @@ function createTargetTexture(strands: number, samples: number): DataArrayTexture
         const row = strandIndex * 2 + edgeIndex;
         for (let sampleIndex = 0; sampleIndex < samples; sampleIndex += 1) {
           const t = sampleIndex / (samples - 1);
+          const offset = (((state * rows + row) * samples + sampleIndex) * 4);
+          if (machine !== undefined) {
+            const glyph = sampleMachine(
+              machine.kind,
+              machine.focused,
+              strandIndex,
+              sampleIndex,
+              strands,
+              samples,
+            );
+            data[offset] = glyph.x;
+            data[offset + 1] = glyph.y;
+            data[offset + 2] = glyph.z;
+            data[offset + 3] = packMachineAux(glyph.flow, glyph.shade, glyph.size);
+            continue;
+          }
           const position = sampleTarget(
             state,
             t,
@@ -574,13 +439,11 @@ function createTargetTexture(strands: number, samples: number): DataArrayTexture
             edge,
             strandIndex,
             sampleIndex,
-            strands,
           );
-          const offset = (((state * rows + row) * samples + sampleIndex) * 4);
           data[offset] = position[0];
           data[offset + 1] = position[1];
           data[offset + 2] = position[2];
-          data[offset + 3] = 1;
+          data[offset + 3] = DEFAULT_AUX;
         }
       }
     }
@@ -600,11 +463,14 @@ function createTargetTexture(strands: number, samples: number): DataArrayTexture
 function createGlyphTargetTexture(strands: number, samples: number): DataArrayTexture {
   const data = new Uint8Array(samples * strands * STATE_COUNT);
   for (let state = 0; state < STATE_COUNT; state += 1) {
+    const machine = machineForState(state);
     const phrase = STATE_PHRASES[state];
     if (phrase === undefined) throw new RangeError(`Missing glyph phrase for state: ${state}`);
     for (let strand = 0; strand < strands; strand += 1) {
       for (let sample = 0; sample < samples; sample += 1) {
-        const glyph = phrase[(sample + strand * 3) % phrase.length];
+        const glyph = machine === undefined
+          ? phrase[(sample + strand * 3) % phrase.length]
+          : sampleMachine(machine.kind, machine.focused, strand, sample, strands, samples).glyph;
         data[(state * strands + strand) * samples + sample] = GLYPH_INDEX.get(glyph) ?? 0;
       }
     }
@@ -702,7 +568,7 @@ function createPointGeometry(strands: number, samples: number): BufferGeometry {
       strand[vertex] = strandIndex;
       delay[vertex] = strandDelay * 0.7 + (sampleIndex / (samples - 1)) * 0.3;
       rank[vertex] = hashUnit(vertex, 47);
-      scale[vertex] = 0.76 + hashUnit(vertex, 71) * 0.48;
+      scale[vertex] = 0.88 + hashUnit(vertex, 71) * 0.24;
       vertex += 1;
     }
   }
@@ -725,12 +591,19 @@ function createGlyphAtlas(): CanvasTexture {
   if (context === null) throw new Error("Could not create the glyph atlas.");
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.fillStyle = "#fff";
-  context.font = '400 54px "Fragment Mono", ui-monospace, monospace';
+  context.font = '700 54px "Fragment Mono", ui-monospace, monospace';
   context.textAlign = "center";
   context.textBaseline = "middle";
   GLYPHS.forEach((glyph, index) => {
     const column = index % ATLAS_COLUMNS;
     const row = Math.floor(index / ATLAS_COLUMNS);
+    if (glyph === "☐") {
+      // Token frame: a stroked square, not a font glyph.
+      context.strokeStyle = "#fff";
+      context.lineWidth = 6;
+      context.strokeRect(column * cell + 11, row * cell + 11, cell - 22, cell - 22);
+      return;
+    }
     context.fillText(glyph, column * cell + cell / 2, row * cell + cell / 2 + 1);
   });
   const atlas = new CanvasTexture(canvas);
@@ -738,6 +611,9 @@ function createGlyphAtlas(): CanvasTexture {
   atlas.minFilter = LinearFilter;
   atlas.magFilter = LinearFilter;
   atlas.generateMipmaps = false;
+  // Rows are indexed top-down in the fragment shader; without this the
+  // atlas reads upside down and every glyph lands on the wrong row.
+  atlas.flipY = false;
   atlas.needsUpdate = true;
   return atlas;
 }
@@ -747,10 +623,7 @@ const shaderHelpers = /* glsl */ `
   uniform int uFromLayer;
   uniform int uToLayer;
   uniform float uMorph;
-
-  vec3 readTarget(int layer, int sampleIndex, int rowIndex) {
-    return texelFetch(uTargets, ivec3(sampleIndex, rowIndex, layer), 0).xyz;
-  }
+  uniform float uFlow;
 
   vec3 hashDirection(vec2 lookup) {
     vec3 value = vec3(
@@ -766,9 +639,48 @@ const shaderHelpers = /* glsl */ `
     return value * value * (3.0 - 2.0 * value);
   }
 
-  vec3 morphPosition(int sampleIndex, int rowIndex, float delay) {
-    vec3 fromPosition = readTarget(uFromLayer, sampleIndex, rowIndex);
-    vec3 toPosition = readTarget(uToLayer, sampleIndex, rowIndex);
+  // w channel: flow * 1000 + shadeNinths * 100 + sizeTwentieths.
+  vec3 decodeAux(float packed) {
+    float flowMode = floor(packed / 1000.0);
+    float rest = packed - flowMode * 1000.0;
+    float shadeQ = floor(rest / 100.0);
+    return vec3(flowMode, shadeQ / 9.0, (rest - shadeQ * 100.0) * 0.05);
+  }
+
+  // Machine drift: lane tokens stream, rejected tokens ride the return
+  // rail backwards, aperture rings swirl toward the core. Applied per
+  // layer so the flags never blend across states.
+  vec3 applyMachineFlow(vec3 position, float flowMode) {
+    if (flowMode < 0.5) return position;
+    if (flowMode < 1.5) {
+      position.x = mod(
+        position.x - ${LANE_MIN.toFixed(2)} + uFlow * 0.62,
+        ${LANE_SPAN.toFixed(2)}
+      ) + ${LANE_MIN.toFixed(2)};
+      return position;
+    }
+    if (flowMode < 2.5) {
+      position.x = ${RETURN_MAX.toFixed(2)} - mod(
+        ${RETURN_MAX.toFixed(2)} - position.x + uFlow * 0.5,
+        ${RETURN_SPAN.toFixed(2)}
+      );
+      return position;
+    }
+    float radius = max(length(position.xy), 0.45);
+    float angle = uFlow * 0.16 / radius;
+    float ca = cos(angle);
+    float sa = sin(angle);
+    position.xy = mat2(ca, -sa, sa, ca) * position.xy;
+    return position;
+  }
+
+  vec3 morphPosition(int sampleIndex, int rowIndex, float delay, out vec2 aux) {
+    vec4 fromData = texelFetch(uTargets, ivec3(sampleIndex, rowIndex, uFromLayer), 0);
+    vec4 toData = texelFetch(uTargets, ivec3(sampleIndex, rowIndex, uToLayer), 0);
+    vec3 fromAux = decodeAux(fromData.w);
+    vec3 toAux = decodeAux(toData.w);
+    vec3 fromPosition = applyMachineFlow(fromData.xyz, fromAux.x);
+    vec3 toPosition = applyMachineFlow(toData.xyz, toAux.x);
     float mixValue = delayedMorph(delay);
     vec3 position = mix(fromPosition, toPosition, mixValue);
     float travel = min(distance(fromPosition, toPosition), 2.4);
@@ -777,6 +689,7 @@ const shaderHelpers = /* glsl */ `
       * sin(mixValue * 3.14159265)
       * travel
       * 0.045;
+    aux = mix(fromAux.yz, toAux.yz, mixValue);
     return position;
   }
 
@@ -802,7 +715,8 @@ const ribbonVertexShader = /* glsl */ `
   void main() {
     int sampleIndex = int(aSample + 0.5);
     int rowIndex = int(aRow + 0.5);
-    vec3 objectPosition = morphPosition(sampleIndex, rowIndex, aDelay);
+    vec2 machineAux;
+    vec3 objectPosition = morphPosition(sampleIndex, rowIndex, aDelay, machineAux);
     vec4 viewPosition = modelViewMatrix * vec4(objectPosition, 1.0);
     vec4 clipPosition = projectionMatrix * viewPosition;
     gl_Position = clipPosition;
@@ -861,6 +775,7 @@ const pointVertexShader = /* glsl */ `
   in float aRank;
   in float aScale;
   out float vRank;
+  out float vShade;
   out float vGlyphFrom;
   out float vGlyphTo;
   out float vGlyphMix;
@@ -869,8 +784,10 @@ const pointVertexShader = /* glsl */ `
   void main() {
     int sampleIndex = int(aSample + 0.5);
     int strandIndex = int(aStrand + 0.5);
-    vec3 left = morphPosition(sampleIndex, strandIndex * 2, aDelay);
-    vec3 right = morphPosition(sampleIndex, strandIndex * 2 + 1, aDelay);
+    vec2 machineAux;
+    vec2 edgeAux;
+    vec3 left = morphPosition(sampleIndex, strandIndex * 2, aDelay, machineAux);
+    vec3 right = morphPosition(sampleIndex, strandIndex * 2 + 1, aDelay, edgeAux);
     vec3 objectPosition = (left + right) * 0.5;
     objectPosition += hashDirection(vec2(float(strandIndex), 29.0))
       * uPointScatter
@@ -878,8 +795,12 @@ const pointVertexShader = /* glsl */ `
     vec4 viewPosition = modelViewMatrix * vec4(objectPosition, 1.0);
     vec4 clipPosition = projectionMatrix * viewPosition;
     gl_Position = clipPosition;
-    gl_PointSize = uPointSize * aScale * clamp(8.2 / max(-viewPosition.z, 0.1), 0.6, 1.7);
+    gl_PointSize = uPointSize
+      * aScale
+      * machineAux.y
+      * clamp(8.2 / max(-viewPosition.z, 0.1), 0.6, 1.7);
     vRank = aRank;
+    vShade = machineAux.x;
     vGlyphFrom = texelFetch(
       uGlyphTargets,
       ivec3(sampleIndex, strandIndex, uFromLayer),
@@ -902,6 +823,7 @@ const pointFragmentShader = /* glsl */ `
   uniform float uForeground;
   uniform float uDissolve;
   in float vRank;
+  in float vShade;
   in float vGlyphFrom;
   in float vGlyphTo;
   in float vGlyphMix;
@@ -920,15 +842,15 @@ const pointFragmentShader = /* glsl */ `
 
   void main() {
     if (vRank > uPoints || vRank < uDissolve) discard;
-    vec2 pointUv = vec2(gl_PointCoord.x, 1.0 - gl_PointCoord.y);
+    vec2 pointUv = vec2(gl_PointCoord.x, gl_PointCoord.y);
     float circle = 1.0 - smoothstep(0.28, 0.5, length(pointUv - 0.5));
     float glyph = mix(
       glyphAlpha(vGlyphFrom, pointUv),
       glyphAlpha(vGlyphTo, pointUv),
       vGlyphMix
     );
-    float alpha = mix(circle, glyph, uGlyphs);
-    if (alpha < 0.08) discard;
+    float alpha = mix(circle, glyph, uGlyphs) * vShade;
+    if (alpha < 0.06) discard;
     outputColor = vec4(vec3(uForeground), alpha * 0.96 * uMaterialOpacity);
   }
 `;
@@ -956,10 +878,12 @@ type AtomicField = {
 
 function createAtomicField(): AtomicField {
   const root = new Group();
+  // Matched to the dotted glyph orbit of the reactor machine so the moving
+  // electrons ride the ellipse the glyphs draw.
   const definitions = [
-    { radiusX: 3.5, radiusY: 1.12, speed: 0.62, phase: 0.2, x: 0.18, y: 0.34, z: 0.08 },
-    { radiusX: 3.28, radiusY: 1.3, speed: -0.48, phase: 2.4, x: 1.02, y: -0.46, z: 0.92 },
-    { radiusX: 3.64, radiusY: 1.02, speed: 0.39, phase: 4.1, x: -0.88, y: 0.7, z: -0.72 },
+    { radiusX: 3.55, radiusY: 1.15, speed: 0.62, phase: 0.2, x: 0, y: 0, z: -0.42 },
+    { radiusX: 3.55, radiusY: 1.21, speed: -0.48, phase: 2.4, x: 0, y: 0, z: -0.47 },
+    { radiusX: 3.55, radiusY: 1.27, speed: 0.39, phase: 4.1, x: 0, y: 0, z: -0.52 },
   ] as const;
   const segmentCount = 112;
   const orbits = definitions.map((definition, orbitIndex): AtomicOrbit => {
@@ -1193,8 +1117,9 @@ export class ThreadOrganism {
   private readonly wire: LineSegments;
   private readonly points: Points;
   private readonly atomicField: AtomicField;
-  private readonly deerField: DeerField;
+  private readonly deerField: DeerField | null;
   private readonly strands: number;
+  private readonly samples: number;
   private intro = 0;
   private lastCameraFov = -1;
   private materialPreview: MaterialPreviewMode | null = null;
@@ -1205,9 +1130,11 @@ export class ThreadOrganism {
   constructor(
     private readonly camera: PerspectiveCamera,
     deerSource: Group,
+    options?: { deerShell?: boolean },
   ) {
     this.strands = 48;
-    const samples = 128;
+    this.samples = 128;
+    const samples = this.samples;
     this.targetTexture = createTargetTexture(this.strands, samples);
     this.glyphTargetTexture = createGlyphTargetTexture(this.strands, samples);
     this.surfaceGeometry = createSurfaceGeometry(this.strands, samples);
@@ -1220,6 +1147,7 @@ export class ThreadOrganism {
       uFromLayer: { value: 0 },
       uToLayer: { value: 0 },
       uMorph: { value: 0 },
+      uFlow: { value: 0 },
       uPointScatter: { value: 0 },
       uMaterialOpacity: { value: 1 },
       uSurface: { value: 0 },
@@ -1265,7 +1193,7 @@ export class ThreadOrganism {
     this.wire = new LineSegments(this.wireGeometry, this.wireMaterial);
     this.points = new Points(this.pointGeometry, this.pointMaterial);
     this.atomicField = createAtomicField();
-    this.deerField = createDeerField(deerSource);
+    this.deerField = options?.deerShell === false ? null : createDeerField(deerSource);
     this.surface.frustumCulled = false;
     this.wire.frustumCulled = false;
     this.points.frustumCulled = false;
@@ -1277,8 +1205,8 @@ export class ThreadOrganism {
       this.wire,
       this.points,
       this.atomicField.root,
-      this.deerField.root,
     );
+    if (this.deerField !== null) this.root.add(this.deerField.root);
   }
 
   setIntro(progress: number): void {
@@ -1295,8 +1223,8 @@ export class ThreadOrganism {
       this.wire,
       this.points,
       this.atomicField.root,
-      this.deerField.root,
-    ] as const;
+    ];
+    if (this.deerField !== null) objects.push(this.deerField.root);
     const visibility = objects.map((object) => object.visible);
     for (const object of objects) object.visible = true;
     try {
@@ -1310,10 +1238,12 @@ export class ThreadOrganism {
 
   resize(pixelRatio: number, mobile: boolean): void {
     this.uniforms.uPointSize.value = (mobile ? 9 : 11) * pixelRatio;
-    this.deerField.pointMaterial.size = mobile ? 0.026 : 0.032;
-    this.deerField.root.scale.setScalar(
-      (mobile ? 4.1 : 5.2) * this.deerField.scaleNormalizer,
-    );
+    if (this.deerField !== null) {
+      this.deerField.pointMaterial.size = mobile ? 0.026 : 0.032;
+      this.deerField.root.scale.setScalar(
+        (mobile ? 4.1 : 5.2) * this.deerField.scaleNormalizer,
+      );
+    }
     for (const orbit of this.atomicField.orbits) {
       orbit.electronMaterial.size = mobile ? 0.095 : 0.12;
     }
@@ -1322,9 +1252,37 @@ export class ThreadOrganism {
   setForegroundTone(tone: number): void {
     const foreground = lerp(1, 35 / 255, clamp(tone));
     this.uniforms.uForeground.value = foreground;
-    this.deerField.surfaceMaterial.uniforms.uForeground.value = foreground;
-    this.deerField.wireMaterial.color.setScalar(foreground);
-    this.deerField.pointMaterial.color.setScalar(foreground);
+    if (this.deerField !== null) {
+      this.deerField.surfaceMaterial.uniforms.uForeground.value = foreground;
+      this.deerField.wireMaterial.color.setScalar(foreground);
+      this.deerField.pointMaterial.color.setScalar(foreground);
+    }
+  }
+
+  // The strand centerlines of one visual state (midpoint of the two ribbon
+  // edge rows per sample), read back from the same CPU data the target
+  // texture was built from, in organism-local space. This is the ground
+  // truth the deer's metamorphosis flies its glyphs onto; call it once per
+  // needed state and cache the result — it allocates the returned buffer.
+  strandCenters(state: number): { data: Float32Array; strands: number; samples: number } {
+    if (state < 0 || state >= STATE_COUNT) {
+      throw new RangeError(`Unsupported visual state: ${state}`);
+    }
+    const source = this.targetTexture.image.data as Float32Array;
+    const rows = this.strands * 2;
+    const data = new Float32Array(this.strands * this.samples * 4);
+    for (let strand = 0; strand < this.strands; strand += 1) {
+      for (let sample = 0; sample < this.samples; sample += 1) {
+        const left = ((state * rows + strand * 2) * this.samples + sample) * 4;
+        const right = left + this.samples * 4;
+        const out = (strand * this.samples + sample) * 4;
+        data[out] = (source[left] + source[right]) * 0.5;
+        data[out + 1] = (source[left + 1] + source[right + 1]) * 0.5;
+        data[out + 2] = (source[left + 2] + source[right + 2]) * 0.5;
+        data[out + 3] = 1;
+      }
+    }
+    return { data, strands: this.strands, samples: this.samples };
   }
 
   update(frame: ThreadFrame): ThreadUpdate {
@@ -1384,9 +1342,15 @@ export class ThreadOrganism {
     const points = lerp(basePoints, pointBridge, transitionStrength);
     const glyphs = lerp(baseGlyphs, glyphBridge, transitionStrength);
     const dissolve = lerp(baseDissolve, dissolveBridge, transitionStrength);
+    const deerTransition = !caseActive && journeyFrom === 0;
+    // Desktop hero→about: the strands finish their debris→loom travel while
+    // the deer's glyph stream is still landing on them (the segment's low
+    // bridge strength would otherwise leave them drifting until rawMix 1).
     const geometryMorph = caseActive
       ? smooth(rawMix)
-      : lerp(rawMix, stage(0.42, 0.72, rawMix), transitionStrength);
+      : deerTransition && !frame.mobile
+        ? stage(0.26, 0.72, rawMix)
+        : lerp(rawMix, stage(0.42, 0.72, rawMix), transitionStrength);
     const pointScatter = pulse(0.34, 0.43, 0.56, 0.67, rawMix)
       * (caseActive ? 0.2 : 0.12)
       * transitionStrength;
@@ -1416,12 +1380,21 @@ export class ThreadOrganism {
           ? 1 - stage(0.72, 0.98, rawMix)
           : nukeWeight;
     const motionTime = frame.motionEnabled ? frame.time : 0;
-    const deerTransition = !caseActive && journeyFrom === 0;
     const deerExplode = deerTransition ? stage(0.06, 0.9, rawMix) : 1;
     const deerVisibility = deerTransition
       ? (1 - stage(0.58, 0.96, rawMix)) * this.intro
       : 0;
-    const threadPresence = deerTransition ? stage(0.34, 0.8, rawMix) : 1;
+    // Desktop hands the hero off as a relay: the ribbon rises earlier, under
+    // the still-airborne glyph swarm, and runs denser (wire/points/glyphs)
+    // exactly while the deer's characters land, relaxing into the settled
+    // about profile by the end of the segment. Mobile and reduced motion
+    // keep the simple ramp — there is no glyph stream to receive there.
+    const threadPresence = deerTransition
+      ? frame.mobile ? stage(0.34, 0.8, rawMix) : stage(0.3, 0.62, rawMix)
+      : 1;
+    const arrival = deerTransition && !frame.mobile
+      ? pulse(0.46, 0.66, 0.94, 1, rawMix)
+      : 0;
     const previewDelta = this.lastPreviewTime === 0
       ? 0
       : Math.min(0.05, Math.max(0, frame.time - this.lastPreviewTime));
@@ -1458,55 +1431,68 @@ export class ThreadOrganism {
     const caseMaterialPresence = caseActive
       ? lerp(1, 0.3, smooth(rawMix))
       : 1;
+    // Mobile stacks copy over the machines, so they recede to a texture the
+    // way the old sculptures did instead of fighting the text.
+    const machineWeight = Math.max(diffWeight, relayWeight, nukeWeight);
+    const materialPresence = caseMaterialPresence
+      * (frame.mobile && !caseActive ? 1 - machineWeight * 0.45 : 1);
 
     this.uniforms.uFromLayer.value = fromIndex;
     this.uniforms.uToLayer.value = toIndex;
     this.uniforms.uMorph.value = geometryMorph;
+    // Machine drift: deterministic in the scroll position, so scrubbing
+    // back replays exactly; the time term idles only while motion is on.
+    this.uniforms.uFlow.value = motionTime * 0.5 + clampedPosition * 2.4;
+    const surfaceValue = resolvedSurface * this.intro * threadPresence;
+    const wireValue = clamp(resolvedWire + arrival * 0.4) * this.intro * threadPresence;
+    const pointsValue = clamp(resolvedPoints + arrival * 0.8) * this.intro * threadPresence;
     this.uniforms.uPointScatter.value = pointScatter;
-    this.uniforms.uSurface.value = resolvedSurface * this.intro * threadPresence;
-    this.uniforms.uWire.value = resolvedWire * this.intro * threadPresence;
-    this.uniforms.uPoints.value = resolvedPoints * this.intro * threadPresence;
-    this.uniforms.uMaterialOpacity.value = caseMaterialPresence;
-    this.uniforms.uGlyphs.value = resolvedGlyphs;
+    this.uniforms.uSurface.value = surfaceValue;
+    this.uniforms.uWire.value = wireValue;
+    this.uniforms.uPoints.value = pointsValue;
+    this.uniforms.uMaterialOpacity.value = materialPresence;
+    this.uniforms.uGlyphs.value = Math.max(resolvedGlyphs, arrival * 0.92);
     this.uniforms.uDissolve.value = resolvedDissolve;
     this.setForegroundTone(inversion);
 
-    this.surface.visible = resolvedSurface * this.intro * threadPresence > 0.002;
-    this.wire.visible = resolvedWire * this.intro * threadPresence > 0.002;
-    this.points.visible = resolvedPoints * this.intro * threadPresence > 0.002;
+    this.surface.visible = surfaceValue > 0.002;
+    this.wire.visible = wireValue > 0.002;
+    this.points.visible = pointsValue > 0.002;
 
-    const introScatter = 1 - this.intro;
-    this.deerField.root.visible = deerVisibility > 0.002;
-    this.deerField.surfaceMaterial.uniforms.uOpacity.value = deerVisibility * 0.42;
-    this.deerField.wireMaterial.opacity = deerVisibility
-      * lerp(0.34, 0.56, deerExplode);
-    this.deerField.pointMaterial.opacity = deerVisibility
-      * lerp(0.42, 0.88, deerExplode);
-    this.deerField.root.position.set(
-      0.25,
-      (frame.mobile ? -1.43 : -0.34)
-        + (frame.motionEnabled ? Math.sin(motionTime * 0.37) * 0.025 : 0),
-      0,
-    );
-    this.deerField.root.rotation.set(
-      frame.motionEnabled ? Math.sin(motionTime * 0.23) * 0.018 : 0,
-      Math.PI
-        + (frame.motionEnabled ? Math.sin(motionTime * 0.19) * 0.045 : 0),
-      frame.motionEnabled ? Math.cos(motionTime * 0.29) * 0.012 : 0,
-    );
-    for (const fragment of this.deerField.fragments) {
-      const drift = frame.motionEnabled
-        ? Math.sin(motionTime * 0.72 + fragment.phase) * 0.012 * (1 - deerExplode)
-        : 0;
-      fragment.root.position.copy(fragment.basePosition)
-        .addScaledVector(fragment.scatter, introScatter * 3.8)
-        .addScaledVector(fragment.direction, deerExplode * 4.8 + drift);
-      const rotationProgress = introScatter + deerExplode * 0.82;
-      fragment.root.rotation.set(
-        fragment.baseRotation.x + fragment.spin.x * rotationProgress,
-        fragment.baseRotation.y + fragment.spin.y * rotationProgress,
-        fragment.baseRotation.z + fragment.spin.z * rotationProgress,
+    if (this.deerField !== null) {
+      const introScatter = 1 - this.intro;
+      this.deerField.root.visible = deerVisibility > 0.002;
+      this.deerField.surfaceMaterial.uniforms.uOpacity.value = deerVisibility * 0.42;
+      this.deerField.wireMaterial.opacity = deerVisibility
+        * lerp(0.34, 0.56, deerExplode);
+      this.deerField.pointMaterial.opacity = deerVisibility
+        * lerp(0.42, 0.88, deerExplode);
+      this.deerField.root.position.set(
+        0.25,
+        (frame.mobile ? -1.43 : -0.34)
+          + (frame.motionEnabled ? Math.sin(motionTime * 0.37) * 0.025 : 0),
+        0,
       );
+      this.deerField.root.rotation.set(
+        frame.motionEnabled ? Math.sin(motionTime * 0.23) * 0.018 : 0,
+        Math.PI
+          + (frame.motionEnabled ? Math.sin(motionTime * 0.19) * 0.045 : 0),
+        frame.motionEnabled ? Math.cos(motionTime * 0.29) * 0.012 : 0,
+      );
+      for (const fragment of this.deerField.fragments) {
+        const drift = frame.motionEnabled
+          ? Math.sin(motionTime * 0.72 + fragment.phase) * 0.012 * (1 - deerExplode)
+          : 0;
+        fragment.root.position.copy(fragment.basePosition)
+          .addScaledVector(fragment.scatter, introScatter * 3.8)
+          .addScaledVector(fragment.direction, deerExplode * 4.8 + drift);
+        const rotationProgress = introScatter + deerExplode * 0.82;
+        fragment.root.rotation.set(
+          fragment.baseRotation.x + fragment.spin.x * rotationProgress,
+          fragment.baseRotation.y + fragment.spin.y * rotationProgress,
+          fragment.baseRotation.z + fragment.spin.z * rotationProgress,
+        );
+      }
     }
     this.root.position.set(
       lerp(from.x, to.x, mix) * responsiveX,
@@ -1525,22 +1511,24 @@ export class ThreadOrganism {
     this.root.rotation.set(
       lerp(from.rotationX, to.rotationX, mix)
         - frame.pointer.y * (frame.mobile ? 0 : 0.004)
-        + (frame.motionEnabled ? Math.sin(motionTime * 0.29) * (0.018 + diffWeight * 0.09) : 0)
-        + (frame.motionEnabled ? Math.cos(motionTime * 0.23) * relayWeight * 0.06 : 0),
+        + (frame.motionEnabled ? Math.sin(motionTime * 0.29) * (0.018 + diffWeight * 0.025) : 0)
+        + (frame.motionEnabled ? Math.cos(motionTime * 0.23) * relayWeight * 0.015 : 0),
       lerp(from.rotationY, to.rotationY, mix)
         + frame.pointer.x * (frame.mobile ? 0 : 0.007)
-        + (frame.motionEnabled ? Math.sin(motionTime * 0.21) * (0.026 + diffWeight * 0.15) : 0)
-        + (frame.motionEnabled ? Math.cos(motionTime * 0.31) * relayWeight * 0.08 : 0),
+        + (frame.motionEnabled ? Math.sin(motionTime * 0.21) * (0.026 + diffWeight * 0.04) : 0)
+        + (frame.motionEnabled ? Math.cos(motionTime * 0.31) * relayWeight * 0.02 : 0),
       lerp(from.rotationZ, to.rotationZ, mix)
         + (frame.motionEnabled ? Math.sin(motionTime * 0.18) * 0.012 : 0)
         + (frame.motionEnabled ? Math.sin(motionTime * 0.41) * relayWeight * 0.05 : 0)
         + (frame.motionEnabled ? Math.sin(motionTime * 0.16) * nukeWeight * 0.035 : 0),
     );
 
-    const atomOpacity = nukePresence * this.intro * caseMaterialPresence;
+    const atomOpacity = nukePresence * this.intro * materialPresence;
     this.atomicField.root.visible = atomOpacity > 0.01;
     for (const [index, orbit] of this.atomicField.orbits.entries()) {
-      orbit.ringMaterial.opacity = atomOpacity * (0.3 + index * 0.05);
+      // The dotted glyph orbit carries the ellipse now; the continuous line
+      // rings would double it, so only the moving electrons remain.
+      orbit.ringMaterial.opacity = 0;
       orbit.electronMaterial.opacity = atomOpacity * 0.94;
       const electronAngle = orbit.phase + motionTime * orbit.speed;
       orbit.electron.position.set(
@@ -1549,9 +1537,9 @@ export class ThreadOrganism {
         Math.sin(electronAngle * 2 + index) * 0.08,
       );
       orbit.group.rotation.set(
-        orbit.rotationX + (frame.motionEnabled ? Math.sin(motionTime * 0.19 + index) * 0.08 : 0),
-        orbit.rotationY + (frame.motionEnabled ? Math.cos(motionTime * 0.17 + index) * 0.09 : 0),
-        orbit.rotationZ + (frame.motionEnabled ? Math.sin(motionTime * 0.13 + index) * 0.06 : 0),
+        orbit.rotationX + (frame.motionEnabled ? Math.sin(motionTime * 0.19 + index) * 0.04 : 0),
+        orbit.rotationY + (frame.motionEnabled ? Math.cos(motionTime * 0.17 + index) * 0.05 : 0),
+        orbit.rotationZ + (frame.motionEnabled ? Math.sin(motionTime * 0.13 + index) * 0.03 : 0),
       );
     }
 
@@ -1586,10 +1574,12 @@ export class ThreadOrganism {
     this.surfaceMaterial.dispose();
     this.wireMaterial.dispose();
     this.pointMaterial.dispose();
-    for (const geometry of this.deerField.geometries) geometry.dispose();
-    this.deerField.surfaceMaterial.dispose();
-    this.deerField.wireMaterial.dispose();
-    this.deerField.pointMaterial.dispose();
+    if (this.deerField !== null) {
+      for (const geometry of this.deerField.geometries) geometry.dispose();
+      this.deerField.surfaceMaterial.dispose();
+      this.deerField.wireMaterial.dispose();
+      this.deerField.pointMaterial.dispose();
+    }
     for (const orbit of this.atomicField.orbits) {
       orbit.ringGeometry.dispose();
       orbit.ringMaterial.dispose();

@@ -1,5 +1,6 @@
 import {
   Color,
+  Matrix4,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
@@ -24,12 +25,14 @@ import {
   type TrailMode,
 } from "./trail-mode";
 import { WebGLCopy } from "./webgl-copy";
+import { createGlyphBlockDeer, type GlyphBlockDeer } from "./glyph-block-deer";
+import { createHeroAmbientField, type HeroAmbientField } from "./hero-ambient-field";
 import {
   ThreadOrganism,
   type MaterialPreviewMode,
   type ThreadCaseView,
 } from "./thread-organism";
-import { clamp, damp } from "./math";
+import { clamp, damp, smooth } from "./math";
 import { resolveJourneyCopyMotion } from "./journey-copy-motion";
 import { createVisualStateLayout } from "./visual-state-layout";
 
@@ -120,9 +123,16 @@ class Experience {
   private readonly hoverPointer = window.matchMedia("(hover: hover)");
   private readonly intro = { value: 0 };
   private readonly organism: ThreadOrganism;
+  private readonly glyphDeer: GlyphBlockDeer;
+  private readonly ambientField: HeroAmbientField;
+  private motionTime = 0;
   private readonly glyphContour: GlyphContourPass;
   private readonly pixelTrail: PixelTrailPass;
   private webglCopy: WebGLCopy | null = null;
+  private deerScale = 3.85;
+  private deerX = 2.24;
+  private deerY = 0.05;
+  private readonly morphMatrix = new Matrix4();
   private readonly journeyCopies: readonly HTMLElement[];
   private journeyAnchors: readonly number[] = [];
   private scrollPosition = 0;
@@ -157,8 +167,15 @@ class Experience {
     this.organism = new ThreadOrganism(
       this.camera,
       deerSource,
+      { deerShell: false },
     );
     this.geometryScene.add(this.organism.root);
+    // Journey state 1 (about) is where the hero metamorphosis lands, so the
+    // deer flies its glyphs onto that state's real strand centerlines.
+    this.glyphDeer = createGlyphBlockDeer(deerSource, this.organism.strandCenters(1));
+    this.geometryScene.add(this.glyphDeer.root);
+    this.ambientField = createHeroAmbientField(this.camera);
+    this.geometryScene.add(this.ambientField.root);
     this.glyphContour = new GlyphContourPass(this.renderer);
     this.pixelTrail = new PixelTrailPass(
       this.renderer,
@@ -229,6 +246,8 @@ class Experience {
     this.webglCopy?.dispose();
     this.webglCopy = null;
     delete document.documentElement.dataset.webglCopyReady;
+    this.glyphDeer.dispose();
+    this.ambientField.dispose();
     this.organism.dispose();
     this.pixelTrail.dispose();
     this.glyphContour.dispose();
@@ -362,9 +381,28 @@ class Experience {
     this.glyphContour.resize(width, height, pixelRatio);
     this.pixelTrail.resize(width, height, pixelRatio);
     this.webglCopy?.resize();
+    this.layoutGlyphDeer();
     this.measureJourney();
     this.requestRender();
   };
+
+  private layoutGlyphDeer(): void {
+    // Desktop: the deer owns the right black panel of the 50/50 split hero,
+    // centered in the right half (~75% viewport at z = 0). World width scales
+    // with aspect, so the offset must too or the deer drifts on wide screens.
+    // 1.54 (not 1.4) because the GLB is asymmetric around its origin: the
+    // dense head/body mass hangs left of the antler spread, so the bbox
+    // center misleads. Measured luminance centroid lands on ~75vw at both
+    // 1440x900 and 1720x900 with this k.
+    // Mobile: the deer lives in the black band under the stacked paper copy
+    // block (~384px tall), so it sits lower and smaller than the desktop
+    // right-panel framing to keep head + antlers inside the band.
+    this.deerScale = this.mobile ? 2.7 : 3.85;
+    this.deerX = this.mobile ? 0 : 1.54 * this.camera.aspect;
+    this.deerY = this.mobile ? -1.12 : 0.05;
+    this.glyphDeer.root.scale.setScalar(this.deerScale);
+    this.glyphDeer.root.position.set(this.deerX, this.deerY, 0);
+  }
 
   private measureJourney(): void {
     const maximum = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
@@ -427,11 +465,15 @@ class Experience {
     this.scrollPosition = this.scrollTarget;
     const scrollDelta = this.scrollPosition - this.previousScrollPosition;
     this.previousScrollPosition = this.scrollPosition;
-    if (Math.abs(scrollDelta) > 0.1) {
+    // Deltas past half a viewport in one frame are teleports (index nav
+    // jumps), not scrolling — they would pin the trail at full energy for
+    // ~1.5s over the landing view.
+    const scrollImpulse = Math.abs(scrollDelta);
+    if (scrollImpulse > 0.1 && scrollImpulse < window.innerHeight * 0.5) {
       this.scrollPrismDirection = Math.sign(scrollDelta);
       this.scrollPrismEnergy = Math.max(
         this.scrollPrismEnergy,
-        clamp(Math.abs(scrollDelta) / Math.max(1, window.innerHeight) * 7),
+        clamp(scrollImpulse / Math.max(1, window.innerHeight) * 7),
       );
     } else {
       this.scrollPrismEnergy *= Math.exp(-delta * 7.5);
@@ -445,16 +487,21 @@ class Experience {
       : rawStatePosition;
     this.updateCopy(statePosition);
 
+    const motionEnabled = !this.mobile
+      && !this.reducedMotion.matches
+      && !this.diagnosticsFrozen
+      && !document.hidden
+      && document.documentElement.dataset.indexOpen !== "true";
+    // Ambient drift and the deer's flicker/idle-float/survivor-slide ride one
+    // gated clock, frozen alongside the organism's motion so freezeMotion
+    // probes read bit-identical frames.
+    if (motionEnabled) this.motionTime += delta;
     const threadUpdate = this.organism.update({
       statePosition,
       pointer: this.pointer,
       mobile: this.mobile,
       time: timestamp / 1_000,
-      motionEnabled: !this.mobile
-        && !this.reducedMotion.matches
-        && !this.diagnosticsFrozen
-        && !document.hidden
-        && document.documentElement.dataset.indexOpen !== "true",
+      motionEnabled,
       caseView: this.caseView,
     });
     const inversion = this.diagnosticToneOverride ?? threadUpdate.inversion;
@@ -472,6 +519,25 @@ class Experience {
       "--page-fg",
       `rgb(${foreground[0]} ${foreground[1]} ${foreground[2]})`,
     );
+    // The split line must land full-bleed when the inversion stage (0.44-0.56
+    // in thread-organism) finishes, so the panel never fades over black.
+    const heroExit = clamp(statePosition / 0.56);
+    document.documentElement.style.setProperty("--hero-exit", heroExit.toFixed(4));
+    document.documentElement.style.setProperty(
+      "--hero-veil",
+      clamp((statePosition - 0.62) / 0.18).toFixed(4),
+    );
+    // Boundary phases: while the page bg is still pure black the paper panel
+    // rides ABOVE the canvas with mix-blend-mode: difference, so everything
+    // crossing the split renders as ink. Once the organism starts flipping the
+    // page tone, difference(paper, paper) would collapse to black — the panel
+    // drops back to its opaque under-canvas form and uSplitX takes over the
+    // boundary ink; over a still-black page both phases draw the same frame.
+    const heroDifference = !this.mobile && statePosition < 0.44 && inversion <= 0.002;
+    const heroBlend = heroDifference ? "difference" : "normal";
+    if (document.documentElement.dataset.heroBlend !== heroBlend) {
+      document.documentElement.dataset.heroBlend = heroBlend;
+    }
     this.glyphContour.setState({
       tone: inversion,
       energy: this.scrollPrismEnergy,
@@ -484,6 +550,62 @@ class Experience {
       this.webglCopy?.update();
       this.glyphContour.renderMask(this.copyScene, this.camera);
     }
+
+    const deerScatter = clamp(statePosition);
+    // Normal phase only: the panel sits under the canvas and glyphs crossing
+    // the split line flip to dark ink per fragment. The uniform tracks the
+    // panel edge (50vw scaled by the exit) in framebuffer pixels; during the
+    // difference phase the CSS blend already inverts the glyphs, so the shader
+    // must leave them light (uSplitX = 0) or they double-invert to ghosts;
+    // once the veil takes over the global inversion is already 1, so dropping
+    // to 0 is invisible and later dark sections keep light glyphs.
+    const splitX = this.mobile || heroDifference || statePosition >= 0.62
+      ? 0
+      : 0.5 * (1 + heroExit) * this.canvas.width;
+    // The metamorphosis attractor: shed glyphs stream onto the organism's
+    // real about-state strands (uMorphTargets, sampled once at startup);
+    // uMorphMatrix re-expresses those organism-local points in deer space
+    // every frame — updateMatrix here because the renderer only refreshes
+    // world matrices after the uniforms are already bound. A survivor
+    // fraction of glyphs stays woven into the ribbon past the handoff and
+    // fades over the next stretch of scroll (uMorphFade), so the deer's
+    // characters visibly become the organism instead of dissolving beside
+    // it; the deer root therefore stays visible until they are gone.
+    this.organism.root.updateMatrix();
+    this.glyphDeer.root.updateMatrix();
+    this.morphMatrix
+      .copy(this.glyphDeer.root.matrix)
+      .invert()
+      .multiply(this.organism.root.matrix);
+    const morphOn = this.mobile || this.reducedMotion.matches ? 0 : 1;
+    const morphFade = clamp((statePosition - 1.02) / 0.3);
+    this.glyphDeer.root.visible = this.caseView.kind !== "case"
+      && (deerScatter < 0.98 || (morphOn === 1 && morphFade < 1));
+    this.glyphDeer.update({
+      time: this.motionTime,
+      intro: this.intro.value,
+      scatter: deerScatter,
+      morph: smooth((deerScatter - 0.34) / 0.46),
+      morphOn,
+      morphMatrix: this.morphMatrix,
+      morphFade,
+      paper: inversion,
+      prism: this.trailMode.kind === "interactive" ? 1 : 0,
+      splitX,
+    });
+
+    // The hero's air thins out as the metamorphosis takes the stage and is
+    // fully gone before the paper transition probes the canvas (~0.55).
+    const ambientFade = 1 - smooth((statePosition - 0.2) / 0.3);
+    this.ambientField.root.visible = this.caseView.kind !== "case" && ambientFade > 0.001;
+    this.ambientField.update({
+      time: this.motionTime,
+      intro: this.intro.value,
+      fade: ambientFade,
+      paper: inversion,
+      splitX,
+    });
+
     this.pixelTrail.setTone(inversion);
     this.pixelTrail.render(delta);
 

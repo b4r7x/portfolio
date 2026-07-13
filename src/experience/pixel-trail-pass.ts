@@ -29,17 +29,16 @@ const MOUSE_FADE = 0.95;
 const POINTER_STRENGTH = 80;
 const INFLUENCE_DISTANCE = 6;
 const ENERGY_EPSILON = 0.004;
-
 type GridSize = typeof GRID_SIZE | typeof LIGHT_GRID_SIZE;
 
 const LIGHT_PROFILE = {
-  relaxation: 0.94,
-  mouseFade: 0.91,
-  pointerStrength: 54,
-  influenceDistance: 4.6,
-  displacementScale: 0.0058,
-  shiftScale: 0.001_15,
-  chromaStrength: 0.82,
+  relaxation: 0.96,
+  mouseFade: 0.945,
+  pointerStrength: 76,
+  influenceDistance: 5.2,
+  displacementScale: 0.0075,
+  shiftScale: 0.0024,
+  chromaStrength: 1.6,
 } as const;
 
 type DisplacementUniforms = {
@@ -128,7 +127,6 @@ const displacementShader = /* glsl */ `
   uniform float uTone;
   uniform float uGridResolution;
   uniform float uGridSmoothing;
-
   varying vec2 vUv;
 
   vec2 safeUv(vec2 uv) {
@@ -448,6 +446,10 @@ export class PixelTrailPass {
     this.uniforms.uTone.value = this.tone;
     const gridSize = this.tone < 0.5 ? GRID_SIZE : LIGHT_GRID_SIZE;
     this.uniforms.uGridResolution.value = gridSize;
+    // Dark tone keeps NEAREST grid sampling: the per-cell blocky displacement
+    // is the approved pixelated look (user, 2026-07-13) — transient alpha-mass
+    // drift at full energy is accepted and the e2e contract bounds it loosely;
+    // decay-to-rest stays strict. Paper keeps bilinear for its finer grid.
     this.uniforms.uGridSmoothing.value = this.tone < 0.5 ? 0 : 1;
     if (this.simulation !== null && this.simulation.gridSize !== gridSize) {
       this.reset();

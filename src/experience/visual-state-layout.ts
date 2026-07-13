@@ -23,8 +23,8 @@ const CASE_REFERENCE_STATE = {
 } as const satisfies Readonly<Record<ProjectVisualKind, number>>;
 
 const CONTACT_REFERENCE_STATE = 7;
-const REFERENCE_MOBILE_SCALES = [0.84, 0.52, 0.52, 0.5, 0.52, 0.58, 0.5, 0.8, 0.72, 0.72, 0.7] as const;
-const REFERENCE_MOBILE_Y_OFFSETS = [0, -1.55, -1.82, -1.98, -0.92, -0.96, -1.72, 0, 0, 0, 0] as const;
+const REFERENCE_MOBILE_SCALES = [0.84, 0.52, 0.52, 0.5, 0.5, 0.36, 0.48, 0.8, 0.52, 0.4, 0.5] as const;
+const REFERENCE_MOBILE_Y_OFFSETS = [0, -1.55, -1.82, -1.98, -1.25, -2, -2.1, 0, 0, 0, 0] as const;
 const BASE_TRANSITION_STRENGTHS = [0.34, 1, 0.72] as const;
 const PROJECT_TRANSITION_STRENGTHS = [0.82, 0.9, 0.76] as const;
 

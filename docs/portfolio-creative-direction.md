@@ -39,7 +39,7 @@ claim awards, seniority, impact, or expertise that cannot be supported.
 - Human names: Bartek and Bartosz Wojtczak.
 - The handle may morph typographically into “Bartek” or “Bartosz,” but this is
   an optional interaction, not a mandatory billboard.
-- Location: Warsaw, Poland.
+- Location: Łódź, Poland.
 - Role: Software Engineer, frontend first.
 - Core work: interfaces, React/TypeScript systems, Node.js/backend systems,
   internal engines, and open-source tools.
@@ -242,7 +242,7 @@ than copied visually one-to-one.
 
 - Bartosz Wojtczak / Software Engineer.
 - Frontend first, interfaces, Node.js systems, open source.
-- Compact facts: Warsaw; TypeScript/React; Node.js/backend; independent tools,
+- Compact facts: Łódź; TypeScript/React; Node.js/backend; independent tools,
   experiments, and bad jokes.
 - Geometry may cross behind the fact table only if the glyph-contour treatment
   keeps every line readable.

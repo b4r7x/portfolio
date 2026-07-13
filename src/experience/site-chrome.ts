@@ -1,4 +1,5 @@
 import { PROJECTS } from "./data";
+import { startMenuField } from "./menu-field";
 
 type IndexTarget = "top" | "about" | "work" | "contact";
 
@@ -246,12 +247,82 @@ function bindGlyphRoll(element: HTMLElement, reducedMotion: MediaQueryList): voi
   element.parentElement?.addEventListener("focus", play);
 }
 
+const DECODE_GLYPHS = "+-=/|:#<>~";
+
+type DecodeTarget = {
+  readonly element: HTMLElement;
+  readonly text: string;
+  readonly delay: number;
+  readonly seed: number;
+};
+
+function createIndexReveal(index: HTMLDetailsElement, reducedMotion: MediaQueryList) {
+  const targets: DecodeTarget[] = [];
+  Array.from(index.querySelectorAll<HTMLElement>(".site-index__nav a")).forEach((row, rowIndex) => {
+    row.querySelectorAll<HTMLElement>("span").forEach((span, spanIndex) => {
+      const text = span.textContent ?? "";
+      const delay = 320 + rowIndex * 70 + spanIndex * 40;
+      targets.push({ element: span, text, delay, seed: rowIndex * 13 + spanIndex * 5 });
+      // The row's hairline and highlight bar are timed by this decode; publish
+      // the label's schedule so CSS draws them in lockstep with the text.
+      if (spanIndex === 1) {
+        row.style.setProperty("--decode-start", `${delay}ms`);
+        row.style.setProperty("--decode-run", `${90 + (text.length - 1) * 26}ms`);
+      }
+    });
+  });
+  const ref = index.querySelector<HTMLElement>("[data-index-decode]");
+  if (ref !== null) targets.push({ element: ref, text: ref.textContent ?? "", delay: 440, seed: 3 });
+  let frame: number | null = null;
+
+  const stop = (): void => {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    targets.forEach((target) => {
+      target.element.textContent = target.text;
+    });
+  };
+
+  const play = (): void => {
+    stop();
+    if (reducedMotion.matches) return;
+    const started = performance.now();
+    const draw = (timestamp: number): void => {
+      const elapsed = timestamp - started;
+      let settled = true;
+      for (const target of targets) {
+        const local = elapsed - target.delay;
+        if (local < 0) {
+          settled = false;
+          continue;
+        }
+        target.element.textContent = Array.from(target.text, (character, position) => {
+          if (character === " ") return character;
+          if (local >= 90 + position * 26) return character;
+          const glyphIndex = target.seed + position * 7 + Math.floor(local / 48) * 3;
+          return DECODE_GLYPHS[glyphIndex % DECODE_GLYPHS.length] ?? character;
+        }).join("");
+        if (local < 90 + (target.text.length - 1) * 26) settled = false;
+      }
+      if (settled) stop();
+      else frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+  };
+
+  return { play, stop };
+}
+
 export function startSiteChrome(): void {
   const root = document.documentElement;
   const section = requiredElement("[data-chrome-section]", HTMLElement);
   const mode = requiredElement("[data-chrome-mode]", HTMLElement);
   const index = requiredElement("#site-index", HTMLDetailsElement);
   const indexToggle = requiredElement("#site-index > summary", HTMLElement);
+  const indexOverlay = requiredElement("[data-index-overlay]", HTMLElement);
+  const indexNav = requiredElement(".site-index__nav", HTMLElement);
+  const indexNow = requiredElement("[data-index-now]", HTMLElement);
+  const indexNote = requiredElement("[data-index-note-line]", HTMLElement);
   const contact = requiredElement("#contact", HTMLElement);
   const contactTitle = requiredElement("#contact-title", HTMLHeadingElement);
   const contactField = requiredElement("[data-contact-glyph-field]", HTMLElement);
@@ -266,6 +337,9 @@ export function startSiteChrome(): void {
   const journeyNodes = Array.from(document.querySelectorAll<HTMLElement>("[data-journey]"));
   if (journeyNodes.length !== JOURNEY_STATES.length) return;
 
+  startMenuField();
+  const indexReveal = createIndexReveal(index, reducedMotion);
+
   let anchors = measureJourney(journeyNodes);
   let activeIndex = -1;
   let materialModeOverride: string | null = null;
@@ -274,11 +348,30 @@ export function startSiteChrome(): void {
   document.querySelectorAll<HTMLElement>(".site-index__nav a > span:last-child")
     .forEach((label) => bindGlyphRoll(label, reducedMotion));
 
+  // Closing collapses the overlay back toward the toggle before the details
+  // element actually shuts; reduced motion skips straight to the shut state.
   const closeIndex = (restoreFocus: boolean): void => {
-    if (!index.open) return;
-    index.open = false;
-    if (restoreFocus) indexToggle.focus({ preventScroll: true });
+    if (!index.open || index.dataset.closing === "true") return;
+    const finish = (): void => {
+      delete index.dataset.closing;
+      index.open = false;
+      if (restoreFocus) indexToggle.focus({ preventScroll: true });
+    };
+    if (reducedMotion.matches) {
+      finish();
+      return;
+    }
+    index.dataset.closing = "true";
+    window.setTimeout(finish, 340);
   };
+
+  // The summary's native toggle would shut the details instantly; while open,
+  // route it through the animated close instead.
+  indexToggle.addEventListener("click", (event) => {
+    if (!index.open) return;
+    event.preventDefault();
+    closeIndex(false);
+  });
 
   const update = (): void => {
     frameRequest = null;
@@ -297,6 +390,7 @@ export function startSiteChrome(): void {
     }
     const journeyMode = JOURNEY_STATES[nextIndex].mode;
     mode.textContent = materialModeOverride ?? journeyMode;
+    indexNow.textContent = `+ ${JOURNEY_STATES[nextIndex].section} / ${mode.textContent}`;
 
     if (window.scrollY > window.innerHeight * 0.32) {
       root.dataset.chromeName = "human";
@@ -344,14 +438,44 @@ export function startSiteChrome(): void {
     event.preventDefault();
     closeIndex(true);
   });
+  const restingNote = (): string => {
+    const current = indexLinks.find((link) => link.hasAttribute("aria-current")) ?? indexLinks[0];
+    return current?.dataset.indexNote ?? "";
+  };
+
   index.addEventListener("toggle", () => {
-    if (index.open) root.dataset.indexOpen = "true";
-    else delete root.dataset.indexOpen;
+    if (index.open) {
+      root.dataset.indexOpen = "true";
+      indexNote.textContent = restingNote();
+      indexReveal.play();
+    } else {
+      delete root.dataset.indexOpen;
+      indexReveal.stop();
+    }
     dispatchEvent(new Event("scroll"));
   });
 
   indexLinks.forEach((link) => {
     link.addEventListener("click", () => closeIndex(false));
+    const preview = (): void => {
+      indexNote.textContent = link.dataset.indexNote ?? "";
+    };
+    link.addEventListener("pointerenter", preview);
+    link.addEventListener("focus", preview);
+  });
+  indexNav.addEventListener("pointerleave", () => {
+    indexNote.textContent = restingNote();
+  });
+
+  // The overlay fills the viewport, so "outside" clicks land on it; any
+  // non-link press dismisses the index like the old outside-pointerdown did.
+  indexOverlay.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("a") === null) closeIndex(false);
+  });
+  index.addEventListener("focusout", (event) => {
+    const next = event.relatedTarget;
+    if (!index.open || !(next instanceof Node) || index.contains(next)) return;
+    closeIndex(false);
   });
 
   document.addEventListener("pointerdown", (event) => {

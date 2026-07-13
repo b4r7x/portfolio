@@ -463,7 +463,9 @@ test("real scroll impulse produces a visible full-scale glyph prism", async ({ b
   expect(decayFrames.at(-1)?.strongPixels).toBeLessThan(250);
   expect(decayFrames.at(-1)?.vividPixels).toBe(0);
   expect(decayFrames[1].strongPixels).toBeGreaterThan(decayFrames.at(-1)?.strongPixels ?? 0);
-  expect(paperFrame.strength / darkFrame.strength).toBeCloseTo(0.88, 8);
+  // Paper strength factor raised to 1.45 for paper prism visibility
+  // (user direction 2026-07-13).
+  expect(paperFrame.strength / darkFrame.strength).toBeCloseTo(1.45, 8);
   expect(paperScreenshotChroma.maximumChroma, JSON.stringify(report)).toBeGreaterThan(80);
   expect(paperScreenshotChroma.strongPixels, JSON.stringify(report)).toBeGreaterThan(500);
   expect(projectFrame.strength).toBeGreaterThan(0.35);

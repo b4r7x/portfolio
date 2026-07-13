@@ -11,6 +11,9 @@ importers:
       '@fontsource-variable/archivo':
         specifier: 5.2.8
         version: 5.2.8
+      '@fontsource-variable/geist':
+        specifier: ^5.2.9
+        version: 5.2.9
       '@fontsource/archivo':
         specifier: 5.2.8
         version: 5.2.8
@@ -206,6 +209,9 @@ packages:
 
   '@fontsource-variable/archivo@5.2.8':
     resolution: {integrity: sha512-R8EotpKHEsKv7d7oiUyjyPENRi2gtAlwdTlzDCOs5BfX/LJP7jvUYJ4fF/qyd3rnbgk3r1xp33g1P57bYJfhzQ==}
+
+  '@fontsource-variable/geist@5.2.9':
+    resolution: {integrity: sha512-TP+QSBG3wxKGPE33CbMy/L0Nu3qvJ6Fy81Yc4LnQ95xH+i+cfEp8fyU8/kfV14YwszxIFPhnoMTbjL71waVpyQ==}
 
   '@fontsource/archivo@5.2.8':
     resolution: {integrity: sha512-Fc4yuMt85MmcYooUVpYHAJRJTymPv2+J9HsMP2f5mxR/0pIWgE2V5XfgNTavPpklX2rJFprdT36iE6Rr8ds9MA==}
@@ -725,6 +731,8 @@ snapshots:
     optional: true
 
   '@fontsource-variable/archivo@5.2.8': {}
+
+  '@fontsource-variable/geist@5.2.9': {}
 
   '@fontsource/archivo@5.2.8': {}
 

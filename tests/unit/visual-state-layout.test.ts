@@ -45,8 +45,8 @@ describe("createVisualStateLayout", () => {
       0, 1, 2, 3, 4, 5, 6, 5, 7, 8, 9, 10, 9,
     ]);
     expect(manifest.mobileScales).toHaveLength(13);
-    expect(manifest.mobileScales[7]).toBe(0.58);
-    expect(manifest.mobileYOffsets[7]).toBe(-0.96);
+    expect(manifest.mobileScales[7]).toBe(0.36);
+    expect(manifest.mobileYOffsets[7]).toBe(-2);
     expect(manifest.transitionStrengths).toEqual([
       0.34, 1, 0.72, 0.82, 0.9, 0.76, 0.84, 1,
     ]);

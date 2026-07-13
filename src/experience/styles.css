@@ -46,12 +46,18 @@ html[data-webgl-copy-ready="true"] [data-webgl-copy] {
   text-shadow: none !important;
 }
 
-html[data-webgl-copy-ready="true"] [data-journey-copy] {
+html[data-webgl-copy-ready="true"] [data-journey-copy]:not([data-hero-copy]) {
   color: #fff;
   mix-blend-mode: difference;
 }
 
 html[data-case-open="true"] main [data-journey-copy] {
+  visibility: hidden;
+}
+
+/* Deep-linked cases open at scroll 0, where the fixed hero paper surfaces
+   would otherwise sit above the case view. */
+html[data-case-open="true"] .hero-panel {
   visibility: hidden;
 }
 
@@ -76,6 +82,9 @@ html[data-case-open="true"] main [data-journey-copy] {
   position: fixed;
   inset: 0;
   z-index: 20;
+  /* The loader keeps covering the viewport during its exit fade; it must
+     never swallow pointer input meant for the page beneath. */
+  pointer-events: none;
   display: grid;
   grid-template-columns: 1fr auto;
   grid-template-rows: 1fr auto;
@@ -193,20 +202,54 @@ html[data-chrome-name="human"] .site-mark__name,
   transform: translateY(0);
 }
 
+/* The label spans the full header so the separator's own column centers on
+   50vw: the "/" sits exactly on the hero split line and the difference blend
+   cuts it half dark, half white. */
 .site-state {
-  justify-self: center;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
   margin: 0;
   color: var(--page-fg);
+  pointer-events: none;
+}
+
+/* Dim the labels individually, never the shared parent: any alpha on the
+   separator dilutes the difference blend into gray on both sides of the
+   seam instead of cutting pure white / pure ink. */
+.site-state > [data-chrome-section] {
+  justify-self: end;
   opacity: 0.68;
+}
+
+.site-state > [data-chrome-mode] {
+  justify-self: start;
+  opacity: 0.68;
+}
+
+/* The split hero puts an opaque paper panel under the fixed header's left
+   half. Children cannot blend through the fixed header's stacking context,
+   so the whole header difference-composites against the page; white source
+   text then resolves dark over paper and white over black, on every tone. */
+.site-header {
+  mix-blend-mode: difference;
+}
+
+.site-mark,
+.site-state,
+.site-index__toggle {
+  color: #fff;
 }
 
 .site-state__separator {
   padding: 0 0.55rem;
-  opacity: 0.42;
 }
 
 .site-index {
   position: relative;
+  grid-column: 3;
   justify-self: end;
 }
 
@@ -215,7 +258,6 @@ html[data-chrome-name="human"] .site-mark__name,
   gap: 0.7rem;
   align-items: center;
   min-height: 2.75rem;
-  color: var(--page-fg);
   list-style: none;
   cursor: pointer;
 }
@@ -242,50 +284,232 @@ html[data-chrome-name="human"] .site-mark__name,
   transform: rotate(45deg);
 }
 
-.site-index__nav {
-  position: absolute;
-  top: calc(100% + 0.15rem);
-  right: 0;
-  display: grid;
-  width: min(28rem, calc(100vw - 2 * var(--edge)));
-  padding: 0.8rem;
-  color: #fff;
-  background: #050505;
+.site-index[data-closing="true"] .site-index__mark {
+  transform: rotate(0deg);
 }
 
-.site-index__nav a {
+/* Closed details content is already skipped by the UA, but the overlay must
+   be provably inert — no paint, no hit-testing — without relying on that. */
+.site-index:not([open]) .site-index__overlay {
+  display: none;
+}
+
+/* The open index is a full-viewport registry surface. It lives inside the
+   fixed header's stacking context at negative z, so the chrome text stays
+   legible above it while the rest of the page sits beneath. */
+.site-index__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
   display: grid;
-  grid-template-columns: 2.4rem 1fr;
-  gap: 0.85rem;
+  grid-template-columns: minmax(15rem, 1fr) minmax(0, 1.35fr);
+  gap: clamp(2rem, 6vw, 7rem);
   align-items: center;
-  min-height: 4rem;
-  padding: 0.75rem 0.9rem;
-  text-decoration: none;
+  padding: 6.5rem var(--edge) 4.5rem;
+  background: #000;
+  /* The surface unfurls from the INDEX toggle's corner, the same rect-wipe
+     grammar the case curtain uses from its trigger. */
+  animation: index-overlay-unfurl 480ms cubic-bezier(0.77, 0, 0.175, 1) both;
 }
 
-.site-index__nav a > span:last-child {
-  font-family: "Archivo Variable", sans-serif;
-  font-size: 1.2rem;
-  line-height: 1;
-  letter-spacing: -0.035em;
+/* Close is brisker than the open but keeps an arc: the content drains first
+   (fade below), then the surface accelerates back into the toggle corner, so
+   rows never smear frozen inside the collapsing clip. */
+.site-index[data-closing="true"] .site-index__overlay {
+  animation: index-overlay-refurl 320ms cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+
+.site-index[data-closing="true"] .site-index__spec,
+.site-index[data-closing="true"] .site-index__nav a {
+  animation: index-exit-fade 120ms ease-out both;
+}
+
+/* A scan hairline rides just behind the unfurl's leading edge, clipped by the
+   overlay so it only exists on the arrived surface. */
+.site-index__overlay::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: #fff;
+  pointer-events: none;
+  /* The hairline IS the unfurl's leading left edge: identical duration,
+     easing and geometry as index-overlay-unfurl, so it can never desync. */
+  animation: index-scan 480ms cubic-bezier(0.77, 0, 0.175, 1) both;
+}
+
+.site-index[data-closing="true"] .site-index__overlay::after {
+  animation: none;
+  opacity: 0;
+}
+
+/* Difference-compositing would dissolve the black overlay against the page,
+   so the header blends normally while the index is open. */
+html[data-index-open="true"] .site-header {
+  mix-blend-mode: normal;
+}
+
+html[data-index-open="true"] .site-mark,
+html[data-index-open="true"] .site-index__toggle {
+  color: #fff;
 }
 
 html[data-index-open="true"] #experience-canvas {
   opacity: 0.18;
-  filter: blur(2px);
-  transition: opacity 320ms ease, filter 320ms ease;
+  transition: opacity 320ms ease;
+}
+
+.site-index__field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.site-index__spec {
+  position: relative;
+  display: grid;
+  gap: 0.55rem;
+  justify-items: start;
+  max-width: 24rem;
+  color: #fff;
+  font-size: 0.66rem;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  pointer-events: none;
+  animation: index-rise-in 460ms cubic-bezier(0.16, 1, 0.3, 1) 420ms both;
+}
+
+.site-index__spec p {
+  margin: 0;
+}
+
+.site-index__spec-ref {
+  opacity: 0.45;
+}
+
+.site-index__spec-hunk {
+  margin-top: 1.3rem;
+  opacity: 0.4;
+}
+
+.site-index__spec-now {
+  font-size: 0.78rem;
+}
+
+.site-index__spec-note {
+  min-height: 3.2em;
+  max-width: 21rem;
+  margin-top: 2.4rem;
+  opacity: 0.62;
+}
+
+.site-index__spec-hint {
+  margin-top: 2.4rem;
+  opacity: 0.35;
+}
+
+.site-index__nav {
+  position: relative;
+  display: grid;
+  align-content: center;
+}
+
+.site-index__nav a {
+  --row: 0;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  gap: 1.2rem;
+  align-items: baseline;
+  padding: clamp(1.05rem, 2.4vh, 1.6rem) 1rem;
+  text-decoration: none;
+  animation: index-rise-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(300ms + var(--row) * 70ms);
+}
+
+.site-index__nav a:nth-child(2) {
+  --row: 1;
+}
+
+.site-index__nav a:nth-child(3) {
+  --row: 2;
+}
+
+.site-index__nav a:nth-child(4) {
+  --row: 3;
+}
+
+/* Each row's hairline is drawn by that row's decode: it starts with the
+   label, grows linearly at the decode's per-character pace (schedule
+   published by createIndexReveal), and completes as the last character
+   resolves. */
+.site-index__nav a::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: rgb(255 255 255 / 0.22);
+  transform-origin: left;
+  animation: index-rule-in var(--decode-run, 240ms) linear both;
+  animation-delay: var(--decode-start, calc(360ms + var(--row) * 70ms));
+}
+
+/* The highlight is a white bar sliding under difference-blended text, so the
+   label flips to ink as the bar passes beneath it. */
+.site-index__nav a::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.site-index__nav a:hover::before,
+.site-index__nav a:focus-visible::before,
+.site-index__nav a[aria-current="location"]::before {
+  transform: scaleX(1);
+}
+
+/* On open the bar must not precede its row: it sweeps in only once the row's
+   decode has resolved (hairline complete), same grammar as the hover slide. */
+.site-index__nav a[aria-current="location"]::before {
+  animation: index-bar-in 240ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(var(--decode-start, 360ms) + var(--decode-run, 240ms));
+}
+
+/* While pointing or tabbing elsewhere the current-location bar retracts, so
+   the highlight reads as one bar sliding between rows. */
+.site-index__nav:hover a[aria-current="location"]:not(:hover)::before,
+.site-index__nav:focus-within a[aria-current="location"]:not(:focus-visible)::before {
+  transform: scaleX(0);
+}
+
+.site-index__nav a > span {
+  color: #fff;
+  mix-blend-mode: difference;
 }
 
 .site-index__nav a > span:first-child {
-  font-size: 0.58rem;
-  opacity: 0.42;
+  font-size: 0.62rem;
+  opacity: 0.45;
 }
 
-.site-index__nav a:hover,
-.site-index__nav a:focus-visible,
-.site-index__nav a[aria-current="location"] {
-  color: #000;
-  background: #fff;
+.site-index__nav a > span:last-child {
+  font-family: "Archivo Variable", sans-serif;
+  font-size: clamp(2.1rem, 4.6vw, 3.4rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
 }
 
 .site-index__nav a:focus-visible {
@@ -295,7 +519,70 @@ html[data-index-open="true"] #experience-canvas {
 .site-index__nav a:hover > span:first-child,
 .site-index__nav a:focus-visible > span:first-child,
 .site-index__nav a[aria-current="location"] > span:first-child {
-  opacity: 0.7;
+  opacity: 0.75;
+}
+
+@keyframes index-overlay-unfurl {
+  from {
+    clip-path: inset(0 0 100% 78%);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes index-overlay-refurl {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 100% 78%);
+  }
+}
+
+@keyframes index-scan {
+  from {
+    transform: translateX(calc(78vw + 14px));
+    opacity: 0;
+  }
+  6% {
+    opacity: 0.72;
+  }
+  88% {
+    opacity: 0.72;
+  }
+  to {
+    transform: translateX(14px);
+    opacity: 0;
+  }
+}
+
+@keyframes index-rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0.55rem, 0);
+  }
+}
+
+@keyframes index-rule-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes index-bar-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes index-exit-fade {
+  to {
+    opacity: 0;
+  }
 }
 
 #experience-canvas {
@@ -354,8 +641,46 @@ main {
   padding: 6rem var(--edge) var(--edge);
 }
 
+/* Hero split: quiet paper editorial panel left, black WebGL deer panel right. */
 .chapter--hero {
+  display: flex;
   min-height: 100svh;
+  padding: 0;
+}
+
+.hero-panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: 50%;
+  background: rgb(241 240 235);
+  pointer-events: none;
+}
+
+/* Hero exit: the panel is the paper surface UNDER the canvas, so the deer is
+   never covered — the glyph shader flips fragments left of the same line to
+   dark ink (uSplitX tracks --hero-exit). The line travels right on scroll and
+   lands full-bleed exactly as the organism inversion finishes flipping the
+   page to the same paper; the veil then lets the redundant panel go. Gated on
+   ready so no-JS/fallback keep the plain in-flow panel. */
+html[data-experience-ready="true"] .hero-panel {
+  position: fixed;
+  transform: scaleX(calc(1 + var(--hero-exit, 0)));
+  transform-origin: left center;
+  opacity: calc(1 - var(--hero-veil, 0));
+  will-change: transform;
+}
+
+/* Difference phase (set per-frame in main.ts while the page bg is still pure
+   black): the panel rides ABOVE the canvas and inverts whatever crosses the
+   split — deer debris drifting left of the line sets as dark ink on paper,
+   and during the exit the traveling boundary inverts the deer as it sweeps
+   across it. The attribute flips to "normal" the moment the organism starts
+   flipping the page tone, handing the boundary back to the under-canvas
+   panel + the deer shader's per-fragment ink. */
+html[data-hero-blend="difference"] .hero-panel {
+  z-index: 1;
+  mix-blend-mode: difference;
 }
 
 .chapter--afterimage {
@@ -374,9 +699,57 @@ main {
 }
 
 .chapter-copy--hero {
-  grid-column: 1 / span 4;
-  align-self: end;
-  padding-bottom: clamp(2rem, 7vh, 5.5rem);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  width: 50%;
+  max-width: none;
+  padding: 6.5rem var(--edge) 1.9rem;
+  color: rgb(35 35 35);
+}
+
+.hero-editorial {
+  margin-block: auto;
+  padding-bottom: 9svh;
+}
+
+/* One registry line: the h1 handle leads its own expansion, so the identity
+   is stated once in the panel (the header mark already repeats it above). */
+.hero-eyebrow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6ch;
+  margin: 0 0 3rem;
+}
+
+.hero-eyebrow .meta {
+  margin: 0;
+}
+
+/* The spec row speaks diff, lowercase like real tool output: a git-style
+   index line, three additions, one struck removal. */
+.hero-spec {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1.7rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid rgb(35 35 35 / 0.18);
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  opacity: 0.66;
+}
+
+.hero-spec__ref {
+  flex-basis: 100%;
+  opacity: 0.6;
+}
+
+.hero-spec__line--removed {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  opacity: 0.55;
 }
 
 .chapter-copy--profile {
@@ -422,6 +795,16 @@ h2 {
 h1 {
   font-size: clamp(3.5rem, 7vw, 6.8rem);
   line-height: 0.82;
+}
+
+#hero-title {
+  margin: 0;
+  font-family: var(--mono);
+  font-weight: 400;
+  font-size: 0.64rem;
+  line-height: 1.45;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 h2 {
@@ -526,10 +909,14 @@ h2 {
 }
 
 .lede {
-  font-family: var(--mono);
-  font-size: 0.78rem !important;
-  letter-spacing: 0 !important;
-  opacity: 0.66;
+  margin: 0;
+  max-width: 17ch;
+  font-family: "Geist Variable", "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  font-weight: 340;
+  font-size: clamp(1.875rem, 3.2vw, 3rem);
+  line-height: 1.14;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
 }
 
 .scroll-cue {
@@ -560,6 +947,10 @@ h2 {
     transform: scaleX(0.32);
     transform-origin: right;
   }
+}
+
+html[data-experience-ready="true"] .scroll-cue {
+  opacity: calc(1 - var(--hero-exit, 0) * 2.4);
 }
 
 .work {
@@ -1557,10 +1948,49 @@ noscript {
   .site-header {
     grid-template-columns: 1fr auto;
     background: var(--page-bg);
+    mix-blend-mode: normal;
+  }
+
+  .site-mark,
+  .site-index__toggle {
+    color: var(--page-fg);
   }
 
   .site-state {
     display: none;
+  }
+
+  .site-index {
+    grid-column: auto;
+  }
+
+  .site-index__overlay {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+    gap: 2.2rem;
+    align-items: end;
+    padding: 5.5rem var(--edge) 2.2rem;
+  }
+
+  .site-index__nav {
+    order: -1;
+    align-self: center;
+  }
+
+  .site-index__nav a {
+    grid-template-columns: 2.6rem minmax(0, 1fr);
+    gap: 0.9rem;
+    padding-inline: 0.6rem;
+  }
+
+  .site-index__spec-hunk,
+  .site-index__spec-hint {
+    display: none;
+  }
+
+  .site-index__spec-note {
+    min-height: 0;
+    margin-top: 0.9rem;
   }
 
   .chapter {
@@ -1580,14 +2010,32 @@ noscript {
     grid-column: 1 / -1;
   }
 
-  .chapter-copy--hero {
-    align-self: start;
-    padding-top: 7.5rem;
-    padding-bottom: 0;
+  /* Stacked hero: full-width paper copy block first, black deer panel below. */
+  .chapter--hero {
+    flex-direction: column;
+    min-height: 100svh;
+    padding: 0 0 62svh;
   }
 
-  .chapter--hero {
-    min-height: 140svh;
+  .hero-panel {
+    display: none;
+  }
+
+  .chapter-copy--hero {
+    align-self: stretch;
+    width: 100%;
+    max-width: none;
+    padding: 6.5rem var(--edge) 1.6rem;
+    background: rgb(241 240 235);
+  }
+
+  .hero-editorial {
+    margin-block: 0;
+    padding-bottom: 3rem;
+  }
+
+  .hero-eyebrow {
+    margin-bottom: 2rem;
   }
 
   .chapter--afterimage {
@@ -1878,14 +2326,6 @@ noscript {
 }
 
 @media (max-width: 27rem) {
-  .site-index__nav {
-    position: fixed;
-    top: 4.4rem;
-    right: var(--edge);
-    left: var(--edge);
-    width: auto;
-  }
-
   .site-footer__identity span:last-child {
     display: none;
   }
@@ -1907,6 +2347,17 @@ noscript {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  html[data-experience-ready="true"] .hero-panel {
+    position: absolute;
+    transform: none;
+    opacity: 1;
+    will-change: auto;
+  }
+
+  html[data-experience-ready="true"] .scroll-cue {
+    opacity: 1;
   }
 
   .loader i,
@@ -1944,5 +2395,18 @@ noscript {
   .case-view__step:focus-visible,
   .case-view__step[aria-selected="true"] {
     padding-left: 0;
+  }
+
+  .site-index__overlay,
+  .site-index__overlay::after,
+  .site-index__spec,
+  .site-index__nav a,
+  .site-index__nav a::after,
+  .site-index__nav a[aria-current="location"]::before {
+    animation: none;
+  }
+
+  .site-index__nav a::before {
+    transition: none;
   }
 }

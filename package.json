@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.2.8",
+    "@fontsource-variable/geist": "^5.2.9",
     "@fontsource/archivo": "5.2.8",
     "@fontsource/fragment-mono": "5.2.8",
     "gsap": "^3.15.0",

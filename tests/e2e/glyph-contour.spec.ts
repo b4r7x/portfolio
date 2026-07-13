@@ -338,7 +338,7 @@ test("changes geometry only inside the outer glyph contour", async ({ browser },
   await context.close();
 });
 
-test("keeps nearly full contour strength on paper", async ({ page }) => {
+test("boosts contour strength on paper", async ({ page }) => {
   await page.setViewportSize({ width: 1_440, height: 900 });
   await waitForExperience(page);
   await freezeMotion(page);
@@ -348,9 +348,11 @@ test("keeps nearly full contour strength on paper", async ({ page }) => {
   await freezeMotion(page);
   const paper = await getDiagnostics(page);
 
+  // Paper strength factor raised from 0.88 to 1.45 so the prism clearly
+  // reads on the paper theme (user direction 2026-07-13).
   expect(dark.strength).toBeCloseTo(0.18, 8);
-  expect(paper.strength).toBeCloseTo(0.1584, 8);
-  expect(paper.strength / dark.strength).toBeCloseTo(0.88, 8);
+  expect(paper.strength).toBeCloseTo(0.261, 8);
+  expect(paper.strength / dark.strength).toBeCloseTo(1.45, 8);
 });
 
 test("keeps the pointer simulation active alongside the contour pass", async ({ page }) => {

@@ -102,10 +102,13 @@ test("the paper transition clears copy and recolors the deer with the theme", as
     ),
   ).toEqual([0, 0]);
 
-  const background = await page.locator("html").evaluate((root) =>
-    getComputedStyle(root).getPropertyValue("--page-bg"),
-  );
-  expect(background).toMatch(/rgb\(2[2-4]\d 2[2-4]\d 2[2-4]\d\)/);
+  // Poll like the copy-opacity check above: the inversion is damped, so a
+  // one-shot read right after the scroll jump races the animation under load.
+  await expect.poll(() =>
+    page.locator("html").evaluate((root) =>
+      getComputedStyle(root).getPropertyValue("--page-bg"),
+    ),
+  ).toMatch(/rgb\(2[2-4]\d 2[2-4]\d 2[2-4]\d\)/);
 
   const luminance = await readCanvasLuminance(page);
   expect(luminance.opaquePixels).toBeGreaterThan(10_000);
