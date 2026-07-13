@@ -32,6 +32,7 @@ function disableMaterialControls(): void {
 function showFallback(error: unknown): void {
   console.error("The WebGL thread could not start.", error);
   document.documentElement.dataset.experienceReady = "fallback";
+  document.documentElement.dataset.introState = "settled";
   disableMaterialControls();
   const loader = document.getElementById("loader");
   if (loader instanceof HTMLElement) loader.hidden = true;
@@ -71,6 +72,20 @@ window.addEventListener("pageshow", (event) => {
 });
 
 try {
+  // Arm the pre-intro hidden states synchronously so the hero copy never flashes
+  // before the run-through; reduced motion skips straight to the settled frame.
+  document.documentElement.dataset.introState =
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "settled" : "armed";
+  // Watchdog: if WebGL has not reported in ~3.5s, reveal the static hero so the
+  // page stays readable while (or instead of) the experience keeps loading. When
+  // WebGL then arrives, runIntro sees "settled" and plays an assemble-only pass.
+  window.setTimeout(() => {
+    if (document.documentElement.dataset.experienceReady === "false") {
+      document.documentElement.dataset.introState = "settled";
+      const loader = document.getElementById("loader");
+      if (loader instanceof HTMLElement) loader.hidden = true;
+    }
+  }, 3500);
   renderProjectIndex();
   startSiteChrome();
   patchCurrent = startPatchCurrent();

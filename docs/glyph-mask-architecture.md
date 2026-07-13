@@ -127,6 +127,13 @@ profile facts, project preview facts, and project actions. `dt` entries use the
 meta typography role. Troika visibility follows the DOM viewport and staged
 journey opacity, but Troika is never the user-visible text layer.
 
+Note (2026-07-14 hero redesign): `WEBGL_COPY_SELECTOR` is unchanged, but the
+selectors are direct-child (`[data-journey-copy] > h1`, etc.) and the hero copy
+now nests under `.hero-copy` inside `[data-hero-copy][data-journey-copy]`. The
+hero column is therefore deliberately NOT mirrored into the mask — it stays
+static dark ink on the paper panel (contract 3), so no CMY contour treatment is
+applied to it. Do not "fix" the selector to reach the hero heading.
+
 ## Contour and color treatment
 
 The fragment shader samples 8 directions at half radius and 16 directions at

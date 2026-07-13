@@ -154,8 +154,11 @@ test("WebGL context loss restores readable DOM copy and the fallback form", asyn
   await expect(page.locator("html")).toHaveAttribute("data-experience-ready", "fallback");
   await expect(page.locator("#experience-canvas")).toBeHidden();
   await expect(page.locator(".fallback-form")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "b4r7x" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "b4r7x" })).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  // 2026-07-14 print-run hero: the h1 is now the thesis; b4r7x moved to the
+  // header mark + instrument line. Assert the thesis heading stays readable.
+  const heroHeading = page.getByRole("heading", { name: "Software, open source and independent work." });
+  await expect(heroHeading).toBeVisible();
+  await expect(heroHeading).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
   const materialButton = page.locator('[data-material-mode="solid"]');
   const materialStatus = page.locator("[data-material-status]");
   await expect(materialButton).toBeDisabled();

@@ -126,7 +126,13 @@ class Experience {
   private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   private readonly finePointer = window.matchMedia("(pointer: fine)");
   private readonly hoverPointer = window.matchMedia("(hover: hover)");
-  private readonly intro = { value: 0 };
+  // Print-run intro (2026-07-14): one reused channels object drives the GSAP
+  // run-through in runIntro. `assemble` carries the old single intro tween's
+  // role (organism.setIntro / webglCopy opacity / deer uIntro); render() reads
+  // these every frame and is the single writer of --hero-print / --hero-reveal.
+  private readonly introChannels = { storm: 0, assemble: 0, pulse: 0, print: 0, reveal: 0, impact: 0 };
+  private introTimeline: gsap.core.Timeline | null = null;
+  private introFastForwarded = false;
   private readonly organism: ThreadOrganism;
   private readonly glyphDeer: GlyphBlockDeer;
   private readonly ambientField: HeroAmbientField;
@@ -169,6 +175,10 @@ class Experience {
   private readonly deerState: GlyphBlockDeerState = {
     time: 0,
     intro: 0,
+    storm: 0,
+    stormOn: 0,
+    pulse: 0,
+    edgeRadius: new Vector2(1.6, 1.2),
     scatter: 0,
     morph: 0,
     morphOn: 0,
@@ -182,6 +192,7 @@ class Experience {
     time: 0,
     intro: 0,
     fade: 0,
+    land: 0,
     paper: 0,
     splitX: 0,
   };
@@ -277,7 +288,10 @@ class Experience {
     this.canvas.removeEventListener("webglcontextlost", this.handleContextLost);
     document.removeEventListener("visibilitychange", this.handleVisibilityChange);
     this.uninstallDiagnostics();
-    gsap.killTweensOf(this.intro);
+    this.settleIntro();
+    // settleIntro already releases the intro scroll lock; restore defensively in
+    // case teardown ever runs a path that leaves the run mid-flight.
+    document.documentElement.style.removeProperty("overflow");
     this.resetCopy();
     this.webglCopy?.dispose();
     this.webglCopy = null;
@@ -323,25 +337,147 @@ class Experience {
   }
 
   private runIntro(): void {
-    this.intro.value = this.reducedMotion.matches ? 1 : 0;
-    this.organism.setIntro(this.intro.value);
-    this.webglCopy?.setGlobalOpacity(this.intro.value);
-    if (this.reducedMotion.matches) return;
-    gsap.to(this.intro, {
-      value: 1,
-      duration: 2.4,
-      ease: "expo.inOut",
-      onUpdate: () => {
-        this.organism.setIntro(this.intro.value);
-        this.webglCopy?.setGlobalOpacity(this.intro.value);
-        this.requestRender();
-      },
+    // Every abort converges on the settled frame: reduced motion, an already
+    // scrolled page, a deep-linked case, or the bootstrap watchdog having
+    // declared the static hero readable before WebGL arrived.
+    const deepLinkedCase = document.documentElement.dataset.caseOpen === "true"
+      || new URLSearchParams(window.location.search).get("project") !== null;
+    if (
+      this.reducedMotion.matches
+      || window.scrollY > window.innerHeight * 0.2
+      || deepLinkedCase
+    ) {
+      this.settleIntro();
+      return;
+    }
+
+    const advanceAssemble = (): void => {
+      this.organism.setIntro(this.introChannels.assemble);
+      this.webglCopy?.setGlobalOpacity(this.introChannels.assemble);
+      this.requestRender();
+    };
+
+    // Late arrival: the watchdog already settled the DOM, so only the deer
+    // needs to assemble — storm jumps in, no print/reveal restaging.
+    if (document.documentElement.dataset.introState === "settled") {
+      this.introChannels.storm = 1;
+      this.introChannels.assemble = 0;
+      this.introChannels.pulse = 0;
+      this.introChannels.print = 1;
+      this.introChannels.reveal = 1;
+      this.introChannels.impact = 0;
+      this.organism.setIntro(0);
+      this.webglCopy?.setGlobalOpacity(0);
+      document.documentElement.style.setProperty("--hero-print", "1");
+      document.documentElement.style.setProperty("--hero-reveal", "1");
+      this.lockIntroScroll();
+      const lateTimeline = gsap.timeline({
+        onUpdate: advanceAssemble,
+        onComplete: () => this.settleIntro(),
+      });
+      lateTimeline.to(this.introChannels, { assemble: 1, duration: 1, ease: "expo.out" }, 0);
+      this.introTimeline = lateTimeline;
+      return;
+    }
+
+    // Full run-through. --hero-print must read 0 before data-experience-ready
+    // flips (the panel is print-gated on that attribute) so the paper prints in
+    // from the seam instead of popping to full width.
+    this.introChannels.storm = 0;
+    this.introChannels.assemble = 0;
+    this.introChannels.pulse = 0;
+    this.introChannels.print = 0;
+    this.introChannels.reveal = 0;
+    this.introChannels.impact = 0;
+    this.organism.setIntro(0);
+    this.webglCopy?.setGlobalOpacity(0);
+    document.documentElement.style.setProperty("--hero-print", "0");
+    document.documentElement.style.setProperty("--hero-reveal", "0");
+    document.documentElement.dataset.introState = "storm";
+    this.lockIntroScroll();
+    const timeline = gsap.timeline({
+      onUpdate: advanceAssemble,
+      onComplete: () => this.settleIntro(),
     });
+    // Pacing (user note 2026-07-14, fourth pass: the slow per-glyph transform is
+    // right, but the dead air AROUND it dragged). The storm solo is shortened
+    // (dur 1.35) and the assembly wave starts almost immediately (@0.85) so
+    // characters begin flowing into the deer as soon as the frame fills; the
+    // wave itself stays slow and watchable (sine.inOut, 3.6s, deer shader keeps
+    // the wide 0.62 window + driver-scale). Then the hold is trimmed to a beat
+    // and the registration pulse + sheet are pulled right in. Scroll-locked
+    // throughout; an impatient wheel/touch fast-forwards 4x. Grammar intact:
+    // storm -> assemble -> hold -> pulse -> sheet -> copy -> cues/header.
+    // Timeline ends ~6.3s (CSS staging tail lands ~7.1s), down from 7.65s.
+    timeline.set(this.introChannels, { storm: 0, assemble: 0, pulse: 0, print: 0, reveal: 0, impact: 0 }, 0);
+    timeline.to(this.introChannels, { storm: 1, duration: 1.35, ease: "power2.out" }, 0);
+    timeline.to(this.introChannels, { assemble: 1, duration: 3.6, ease: "sine.inOut" }, 0.85);
+    timeline.to(this.introChannels, { pulse: 1, duration: 0.2, ease: "sine.in" }, 4.6);
+    timeline.to(this.introChannels, { pulse: 0, duration: 0.26, ease: "sine.out" }, 4.8);
+    timeline.to(this.introChannels, { print: 1, duration: 0.9, ease: "power3.inOut" }, 5.06);
+    timeline.call(() => { document.documentElement.dataset.introState = "printing"; }, undefined, 5.06);
+    // Sheet lands: a short desktop-only camera kick with one small bounce
+    // (render applies it, gated off mobile/reduced) and a matching ambient dust
+    // swell. Fast punch in, then back.out overshoots past 0 for a spring settle.
+    timeline.to(this.introChannels, { impact: 1, duration: 0.05, ease: "power2.in" }, 5.87);
+    timeline.to(this.introChannels, { impact: 0, duration: 0.38, ease: "back.out(2)" }, 5.92);
+    // Copy registers only once the sheet has crossed the column, so the ghost
+    // stage never plays as dark-on-black.
+    timeline.to(this.introChannels, { reveal: 1, duration: 0.6, ease: "power2.out" }, 5.65);
+    this.introTimeline = timeline;
+  }
+
+  // The intro owns the scroll (user note 2026-07-14): the page is locked while
+  // the run-through plays, and the first impatient wheel/touch fast-forwards
+  // the timeline instead of skipping it. settleIntro is the single unlock
+  // point, so every abort path (reduced motion, fallback, dispose, completion)
+  // releases the page.
+  private lockIntroScroll(): void {
+    document.documentElement.style.overflow = "hidden";
+    window.addEventListener("wheel", this.handleIntroSkip, { passive: true });
+    window.addEventListener("touchstart", this.handleIntroSkip, { passive: true });
+  }
+
+  private readonly handleIntroSkip = (): void => {
+    if (this.introFastForwarded) return;
+    if (this.introTimeline?.isActive() === true) {
+      this.introTimeline.timeScale(4);
+      this.introFastForwarded = true;
+    }
+  };
+
+  // Collapses the intro to its finished frame. Every abort path routes here so
+  // the static hero is fully readable: channels settled, --hero-print/-reveal
+  // at 1, and data-intro-state flipped to the CSS "settled" staging.
+  private settleIntro(): void {
+    this.introTimeline?.kill();
+    this.introTimeline = null;
+    document.documentElement.style.removeProperty("overflow");
+    window.removeEventListener("wheel", this.handleIntroSkip);
+    window.removeEventListener("touchstart", this.handleIntroSkip);
+    this.introChannels.storm = 1;
+    this.introChannels.assemble = 1;
+    this.introChannels.pulse = 0;
+    this.introChannels.print = 1;
+    this.introChannels.reveal = 1;
+    this.introChannels.impact = 0;
+    this.camera.position.y = 0;
+    this.organism.setIntro(1);
+    this.webglCopy?.setGlobalOpacity(1);
+    document.documentElement.style.setProperty("--hero-print", "1");
+    document.documentElement.style.setProperty("--hero-reveal", "1");
+    document.documentElement.dataset.introState = "settled";
   }
 
   private readonly handleScroll = (): void => {
     const maximum = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     this.scrollTarget = clamp(window.scrollY, 0, maximum);
+    // overflow:hidden blocks user scrolling but not programmatic scrolls —
+    // an anchor click in the header can still move the locked page mid-intro.
+    // Any real displacement ends the show and hands the page over settled.
+    if (this.scrollTarget > 8 && this.introTimeline?.isActive() === true) {
+      this.settleIntro();
+    }
     this.requestRender();
   };
 
@@ -365,12 +501,9 @@ class Experience {
 
   private readonly handleMotionPreferenceChange = (): void => {
     if (this.reducedMotion.matches) {
-      gsap.killTweensOf(this.intro);
-      this.intro.value = 1;
-      this.organism.setIntro(1);
+      this.settleIntro();
       this.pointer.set(0, 0);
       this.pointerTarget.set(0, 0);
-      this.webglCopy?.setGlobalOpacity(1);
     }
     this.syncTrailMode();
     this.requestRender();
@@ -388,6 +521,7 @@ class Experience {
     document.documentElement.dataset.experienceReady = "fallback";
     document.documentElement.style.setProperty("--page-bg", "#000");
     document.documentElement.style.setProperty("--page-fg", "#fff");
+    this.settleIntro();
     this.resetCopy();
     this.uninstallDiagnostics();
     this.glyphContour.setMode({ kind: "direct" });
@@ -405,7 +539,9 @@ class Experience {
   private readonly resize = (): void => {
     const width = Math.max(1, window.innerWidth);
     const height = Math.max(1, window.innerHeight);
-    this.mobile = width < 700;
+    // 832px = the CSS 52rem breakpoint where the hero stacks; keep the WebGL
+    // mobile framing on the same side of the line as the layout (2026-07-14).
+    this.mobile = width < 832;
     this.syncTrailMode();
     const pixelRatio = Math.min(window.devicePixelRatio || 1, this.mobile ? 1 : 1.35);
     this.renderer.setPixelRatio(pixelRatio);
@@ -423,21 +559,29 @@ class Experience {
   };
 
   private layoutGlyphDeer(): void {
-    // Desktop: the deer owns the right black panel of the 50/50 split hero,
-    // centered in the right half (~75% viewport at z = 0). World width scales
-    // with aspect, so the offset must too or the deer drifts on wide screens.
-    // 1.54 (not 1.4) because the GLB is asymmetric around its origin: the
-    // dense head/body mass hangs left of the antler spread, so the bbox
-    // center misleads. Measured luminance centroid lands on ~75vw at both
-    // 1440x900 and 1720x900 with this k.
+    // Desktop (user-approved 2026-07-14 hero redesign; supersedes the
+    // 3.85 / 1.54*aspect / 0.05 right-panel framing): a cropped bust that
+    // fills the black panel — antlers near the top edge, legs bleeding past the
+    // bottom — instead of a right-half illustration. World width scales with
+    // aspect, so the offset must too or the deer drifts on wide screens.
     // Mobile: the deer lives in the black band under the stacked paper copy
     // block (~384px tall), so it sits lower and smaller than the desktop
-    // right-panel framing to keep head + antlers inside the band.
-    this.deerScale = this.mobile ? 2.7 : 3.85;
-    this.deerX = this.mobile ? 0 : 1.54 * this.camera.aspect;
-    this.deerY = this.mobile ? -1.12 : 0.05;
+    // framing to keep head + antlers inside the band.
+    this.deerScale = this.mobile ? 2.7 : 5.45;
+    this.deerX = this.mobile ? 0 : 1.15 * this.camera.aspect;
+    this.deerY = this.mobile ? -1.12 : -0.12;
     this.glyphDeer.root.scale.setScalar(this.deerScale);
     this.glyphDeer.root.position.set(this.deerX, this.deerY, 0);
+    // Storm spawn ellipse: the viewport half-extents at the deer's plane,
+    // re-expressed in deer-local units from the deer's own center, padded so
+    // every spawn point starts outside the frustum. The organism holds the
+    // hero camera at z = 10.6; resize-time fov is the stable input here.
+    const halfH = Math.tan((this.camera.fov * Math.PI) / 360) * 10.6;
+    const halfW = halfH * this.camera.aspect;
+    this.deerState.edgeRadius.set(
+      ((halfW + Math.abs(this.deerX)) / this.deerScale) * 1.25,
+      ((halfH + Math.abs(this.deerY)) / this.deerScale) * 1.25,
+    );
   }
 
   private measureJourney(): void {
@@ -462,10 +606,16 @@ class Experience {
       // (see journey-copy-motion.ts).
       const isFinal = index === this.journeyCopies.length - 1;
       const { opacity, offsetY } = resolveJourneyCopyMotion(position, index, isFinal);
-      const hidden = opacity < 0.08;
-      copy.style.opacity = opacity.toFixed(3);
+      // The hero copy (index 0) also gates on the intro reveal channel so the
+      // ink registers only after the sheet has printed across the column. On
+      // mobile the entrance is CSS-staged, not reveal-driven, so it stays full.
+      const revealed = index === 0 && !this.mobile
+        ? opacity * this.introChannels.reveal
+        : opacity;
+      const hidden = revealed < 0.08;
+      copy.style.opacity = revealed.toFixed(3);
       copy.style.transform = `translate3d(0, ${offsetY.toFixed(2)}px, 0)`;
-      copy.style.willChange = opacity > 0.002 && opacity < 0.998
+      copy.style.willChange = revealed > 0.002 && revealed < 0.998
         ? "transform, opacity"
         : "auto";
       copy.style.pointerEvents = hidden ? "none" : "";
@@ -544,6 +694,17 @@ class Experience {
     const threadUpdate = this.organism.update(this.frameState);
     const inversion = this.diagnosticToneOverride ?? threadUpdate.inversion;
     if (this.diagnosticToneOverride !== null) this.organism.setForegroundTone(inversion);
+    // Intro dolly: organism.update writes camera.position.z every frame, so the
+    // pull-in is applied on top of it and fades out as assemble reaches 1.
+    this.camera.position.z += (1 - this.introChannels.assemble) * 1.15;
+    // Sheet-landing impact: a small camera dip with a spring bounce. organism
+    // only rewrites camera.position.z each frame, so y is set absolutely from
+    // the impact channel (base 0) rather than accumulated. Desktop only — mobile
+    // reframes the deer and reduced motion aborts to the settled frame, matching
+    // the storm/pulse gate.
+    if (!this.mobile && !this.reducedMotion.matches) {
+      this.camera.position.y = -this.introChannels.impact * 0.02;
+    }
 
     const backgroundR = Math.round(inversion * PAGE_PAPER_R);
     const backgroundG = Math.round(inversion * PAGE_PAPER_G);
@@ -565,6 +726,17 @@ class Experience {
       "--hero-veil",
       clamp((statePosition - 0.62) / 0.18).toFixed(4),
     );
+    // The intro run-through owns these; render() is their single writer so the
+    // panel print and the ghost/copy reveal stay in lockstep with the channels.
+    document.documentElement.style.setProperty("--hero-print", this.introChannels.print.toFixed(4));
+    document.documentElement.style.setProperty("--hero-reveal", this.introChannels.reveal.toFixed(4));
+    // Registration frame: the corner crop-marks fade in as the specimen finishes
+    // assembling, snap at the pulse, and fade out as the sheet prints over them.
+    document.documentElement.style.setProperty("--hero-pulse", this.introChannels.pulse.toFixed(4));
+    document.documentElement.style.setProperty(
+      "--hero-register",
+      clamp(this.introChannels.assemble * (1 - this.introChannels.print)).toFixed(4),
+    );
     // Boundary phases: while the page bg is still pure black the paper panel
     // rides ABOVE the canvas with mix-blend-mode: difference, so everything
     // crossing the split renders as ink. Once the organism starts flipping the
@@ -583,7 +755,7 @@ class Experience {
     if (this.trailMode.kind === "interactive") {
       this.webglCopy?.setPalette(onDark ? 1 : 0);
       this.webglCopy?.setJourneyOpacity(statePosition);
-      this.webglCopy?.setGlobalOpacity(this.intro.value);
+      this.webglCopy?.setGlobalOpacity(this.introChannels.assemble);
       this.webglCopy?.update();
       this.glyphContour.renderMask(this.copyScene, this.camera);
     }
@@ -591,14 +763,16 @@ class Experience {
     const deerScatter = clamp(statePosition);
     // Normal phase only: the panel sits under the canvas and glyphs crossing
     // the split line flip to dark ink per fragment. The uniform tracks the
-    // panel edge (50vw scaled by the exit) in framebuffer pixels; during the
-    // difference phase the CSS blend already inverts the glyphs, so the shader
-    // must leave them light (uSplitX = 0) or they double-invert to ghosts;
-    // once the veil takes over the global inversion is already 1, so dropping
-    // to 0 is invisible and later dark sections keep light glyphs.
+    // panel edge (38vw, printed in and scaled by the exit) in framebuffer
+    // pixels; during the difference phase the CSS blend already inverts the
+    // glyphs, so the shader must leave them light (uSplitX = 0) or they
+    // double-invert to ghosts; once the veil takes over the global inversion is
+    // already 1, so dropping to 0 is invisible and later dark sections keep
+    // light glyphs. 1.6316 = 100/38 - 1, so at heroExit 1 / print 1 the edge
+    // reaches the full viewport width exactly as the panel lands full-bleed.
     const splitX = this.mobile || heroDifference || statePosition >= 0.62
       ? 0
-      : 0.5 * (1 + heroExit) * this.canvas.width;
+      : 0.38 * this.introChannels.print * (1 + heroExit * 1.6316) * this.canvas.width;
     // The metamorphosis attractor: shed glyphs stream onto the organism's
     // real about-state strands (uMorphTargets, sampled once at startup);
     // uMorphMatrix re-expresses those organism-local points in deer space
@@ -619,7 +793,13 @@ class Experience {
     this.glyphDeer.root.visible = this.caseView.kind !== "case"
       && (deerScatter < 0.98 || (morphOn === 1 && morphFade < 1));
     this.deerState.time = this.motionTime;
-    this.deerState.intro = this.intro.value;
+    this.deerState.intro = this.introChannels.assemble;
+    this.deerState.storm = this.introChannels.storm;
+    // Storm is a desktop-only opening act; mobile and reduced motion fall back
+    // to the legacy per-glyph fly-in (stormOn 0), pulse fringe stays gated on
+    // uPrism which is already 0 in those modes.
+    this.deerState.stormOn = this.mobile || this.reducedMotion.matches ? 0 : 1;
+    this.deerState.pulse = this.introChannels.pulse;
     this.deerState.scatter = deerScatter;
     this.deerState.morph = smooth((deerScatter - 0.34) / 0.46);
     this.deerState.morphOn = morphOn;
@@ -634,8 +814,11 @@ class Experience {
     const ambientFade = 1 - smooth((statePosition - 0.2) / 0.3);
     this.ambientField.root.visible = this.caseView.kind !== "case" && ambientFade > 0.001;
     this.ambientState.time = this.motionTime;
-    this.ambientState.intro = this.intro.value;
+    this.ambientState.intro = Math.max(this.introChannels.storm * 0.8, this.introChannels.assemble);
     this.ambientState.fade = ambientFade;
+    // The dust swell is part of the desktop press run only, gated like the storm
+    // so mobile and reduced motion keep the plain field.
+    this.ambientState.land = this.mobile || this.reducedMotion.matches ? 0 : this.introChannels.impact;
     this.ambientState.paper = inversion;
     this.ambientState.splitX = splitX;
     this.ambientField.update(this.ambientState);
@@ -645,7 +828,7 @@ class Experience {
 
     const pointerMoving = this.pointer.distanceToSquared(this.pointerTarget) > 0.000_001;
     const needsImmediateFrame = pointerMoving
-      || this.intro.value < 0.999
+      || this.introTimeline?.isActive() === true
       || this.pixelTrail.hasEnergy()
       || this.scrollPrismEnergy > 0.004;
     if (!this.reducedMotion.matches && needsImmediateFrame) {
@@ -695,9 +878,7 @@ class Experience {
       freezeMotion: (value) => {
         this.diagnosticsFrozen = value;
         if (value) {
-          gsap.killTweensOf(this.intro);
-          this.intro.value = 1;
-          this.organism.setIntro(1);
+          this.settleIntro();
           this.pointer.set(0, 0);
           this.pointerTarget.set(0, 0);
           const maximum = Math.max(

@@ -238,6 +238,13 @@ than copied visually one-to-one.
 - Fragmented, lightly filled deer.
 - Strong initial reveal and a clear invitation to scroll.
 
+> Superseded 2026-07-14 by the "print run" hero: a 38vw editorial paper column
+> (eyebrow, a display thesis h1, factual lede, instrument row — b4r7x now lives
+> in the header + instrument line) beside the cropped-bust deer, with a staged
+> scroll-locked intro. Shipped design of record:
+> `.nuke/prototypes/2026-07-14-hero-collision/INTEGRATION-SPEC.md` and the
+> 2026-07-14 addendum in `docs/next-agent-handoff-phase3.md`.
+
 ### 2. About
 
 - Bartosz Wojtczak / Software Engineer.

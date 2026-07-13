@@ -28,6 +28,7 @@ export type HeroAmbientFieldState = {
   time: number;
   intro: number;
   fade: number;
+  land: number;
   paper: number;
   splitX: number;
 };
@@ -102,6 +103,7 @@ const fragmentShader = /* glsl */ `
   uniform sampler2D uAtlas;
   uniform float uCell;
   uniform float uPaper;
+  uniform float uLand;
   uniform float uSplitX;
 
   varying vec2 vUv;
@@ -119,6 +121,9 @@ const fragmentShader = /* glsl */ `
     // monochrome — chroma only ever arrives through the gated passes.
     float paper = max(uPaper, 1.0 - step(uSplitX, gl_FragCoord.x));
     vec3 ink = mix(vec3(0.16 + 0.16 * vShade), vec3(0.58 - 0.08 * vShade), paper);
+    // Sheet-landing swell: the dust briefly catches the light as the press
+    // slaps the sheet down (uLand, a short kick on the dark stage only).
+    ink += clamp(uLand, 0.0, 1.0) * 0.22 * (0.5 + 0.5 * vShade) * (1.0 - paper);
     gl_FragColor = vec4(ink, 1.0);
   }
 `;
@@ -133,6 +138,7 @@ type FieldUniforms = {
   uAspect: { value: number };
   uCameraZ: { value: number };
   uPaper: { value: number };
+  uLand: { value: number };
   uSplitX: { value: number };
 };
 
@@ -211,6 +217,7 @@ export function createHeroAmbientField(camera: PerspectiveCamera): HeroAmbientFi
     uAspect: { value: camera.aspect },
     uCameraZ: { value: camera.position.z },
     uPaper: { value: 0 },
+    uLand: { value: 0 },
     uSplitX: { value: 0 },
   };
   const material = new ShaderMaterial({
@@ -246,6 +253,7 @@ export function createHeroAmbientField(camera: PerspectiveCamera): HeroAmbientFi
       uniforms.uAspect.value = camera.aspect;
       uniforms.uCameraZ.value = camera.position.z;
       uniforms.uPaper.value = state.paper;
+      uniforms.uLand.value = state.land;
       uniforms.uSplitX.value = state.splitX;
     },
     dispose() {

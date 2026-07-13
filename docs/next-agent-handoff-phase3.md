@@ -35,6 +35,58 @@ menu glyph-field robustness on very weak hardware (needs a visual change).
 Maintainer note: case-studies.spec.ts:30/:249 are timing-sensitive under heavy
 CPU contention — consider longer polls if they recur in CI.
 
+## STATUS ADDENDUM — 2026-07-14: HERO "PRINT RUN" REDESIGN
+
+The hero was rebuilt as an editorial-reference-style density column plus a
+staged "print run" intro. Design source of truth:
+`.nuke/prototypes/2026-07-14-hero-collision/INTEGRATION-SPEC.md` (shipped frame)
+and `WOW-NOTES.md` (the press-run elevation pass) in the same folder.
+
+What changed vs the 2026-07-13 split hero:
+
+- SEAM moved from 50vw to 38vw. `--hero-seam: 38vw` (styles.css) now feeds the
+  paper column width, the panel exit math, and the render-loop splitX in one
+  place. Full-bleed exit factor is `1 + heroExit * 1.6316` (100/38 − 1 = 1.6316),
+  so the 38vw panel scales to exactly 100vw at print 1 / exit 1.
+- HERO COPY is a reference-style editorial column on the paper side (`[data-hero-copy]`):
+  eyebrow, a display THESIS h1 (`Software, open source and independent work.` —
+  the old `b4r7x` h1 is retired; b4r7x now lives in the header mark and the
+  `index b4r7x..2026` instrument line), three CMY registration ghosts, factual
+  lede, mono qualifier, and a bottom instrument row with a live `status: active`
+  cursor. Copy never crosses the seam and stays dark ink on paper (the
+  white+difference contract still applies to every OTHER journey copy).
+- PRINT-RUN INTRO replaces the single intro tween. `Experience.runIntro`
+  (main.ts) drives a reused channels object {storm, assemble, pulse, print,
+  reveal, impact} through a GSAP timeline (~5.4s). `data-intro-state` on <html>
+  steps armed → storm → printing → settled; render() is the single writer of
+  `--hero-print` / `--hero-reveal` / `--hero-pulse` / `--hero-register`. The page
+  is SCROLL-LOCKED for the run (`lockIntroScroll` sets html overflow:hidden); an
+  impatient wheel/touchstart fast-forwards at timeScale(4) (`handleIntroSkip`,
+  latched), and a programmatic scroll (anchor click) mid-run is caught in
+  `handleScroll` and settles immediately. `settleIntro` is the single unlock
+  point; EVERY abort converges there (reduced motion, deep-linked case, already
+  scrolled, bootstrap watchdog late-arrival, context loss, dispose,
+  freezeMotion). bootstrap.ts arms the state synchronously and keeps its ~3.5s
+  watchdog; reduced motion arms straight to settled.
+- DEER LAYOUT constants (layoutGlyphDeer) are now desktop scale **5.45** /
+  x **1.15 * aspect** / y **−0.12** — a cropped bust filling the black panel.
+  These SUPERSEDE the old protected 3.85 / 1.54·aspect / 0.05 right-panel
+  framing (see item 7 below). Mobile 2.7 / 0 / −1.12 is unchanged.
+- MOBILE breakpoint aligned: `this.mobile = width < 832` (was 700) to match the
+  CSS 52rem stacking breakpoint. Mobile keeps the stacked hero, no storm/pulse/
+  panel print; entrance is CSS-staged on `data-intro-state`.
+- HEADER divider: the INDEX/GLYPHS "/" separator is centered on 50vw (viewport
+  center), NOT the 38vw seam — a deliberate user call so it sits on the black
+  stage and difference-resolves white (styles.css:211 comment).
+
+Deer shader work (aAnatomy/anatomyOrder, aPrintX, storm/pulse/edgeRadius
+uniforms, vLock ridge) is done; `tests/unit/glyph-block-deer.test.ts` still
+reflects `anatomyOrder` (crown-first assembly, seed softening, clamping). New
+coverage: `tests/e2e/hero-intro.spec.ts` pins the settled frame, scroll
+lock/restore, wheel fast-forward, programmatic-scroll settle, reduced motion,
+and the deep-link abort. `regressions.spec.ts` moved its hero-heading assertion
+to the thesis h1 (dated comment at :157).
+
 ---
 
 You are taking over `/Users/voitz/Projects/portfolio-web`, branch
@@ -126,9 +178,11 @@ before rewriting anything.
    time-driven shader inputs run off the gated motionTime clock in main.ts —
    mirror that pattern for anything new).
 7. Protected values (do not casually retune): layoutGlyphDeer desktop
-   scale 3.85 / x 1.54*aspect / y 0.05, mobile 2.7 / 0 / -1.12; scroll-teleport
-   clamp guard `scrollImpulse < window.innerHeight * 0.5` in render();
-   bootstrap font imports = archivo + geist + fragment-mono only.
+   scale 3.85 / x 1.54*aspect / y 0.05 — SUPERSEDED 2026-07-14 by the cropped-bust
+   framing scale 5.45 / x 1.15*aspect / y -0.12 (see the 2026-07-14 addendum
+   above); mobile 2.7 / 0 / -1.12 unchanged; scroll-teleport clamp guard
+   `scrollImpulse < window.innerHeight * 0.5` in render(); bootstrap font imports
+   = archivo + geist + fragment-mono only.
 
 ## Verified state (gate matrix, 2026-07-13 end of day)
 

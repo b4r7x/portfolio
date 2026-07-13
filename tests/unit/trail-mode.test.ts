@@ -20,7 +20,9 @@ describe("resolveTrailMode", () => {
   });
 
   it.each<readonly [string, TrailConditions]>([
-    ["compact viewport", { ...INTERACTIVE_CONDITIONS, viewportWidth: 699 }],
+    // 831 pins the boundary one pixel under the 52rem/832 mobile threshold
+    // (aligned 2026-07-14 with the layout's stacked-hero breakpoint).
+    ["compact viewport", { ...INTERACTIVE_CONDITIONS, viewportWidth: 831 }],
     ["non-hovering input", { ...INTERACTIVE_CONDITIONS, canHover: false }],
     ["coarse pointer", { ...INTERACTIVE_CONDITIONS, hasFinePointer: false }],
     ["reduced motion", { ...INTERACTIVE_CONDITIONS, reducedMotion: true }],

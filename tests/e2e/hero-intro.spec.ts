@@ -1,0 +1,173 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The print-run intro (2026-07-14) locks the page while a GSAP timeline plays
+// (~5.4s nominal), flips data-intro-state armed -> storm -> printing -> settled
+// on <html>, and converges every abort path (wheel/touch fast-forward,
+// programmatic scroll, reduced motion, deep link) on the same settled frame.
+// See .nuke/prototypes/2026-07-14-hero-collision/INTEGRATION-SPEC.md + WOW-NOTES.md.
+
+// Waiting for the settled frame spans the whole run plus page/WebGL load, so it
+// needs a wider window than the default expect timeout.
+const SETTLE_TIMEOUT = 12_000;
+
+async function waitForExperience(page: Page): Promise<void> {
+  await expect.poll(
+    () => page.locator("html").getAttribute("data-experience-ready"),
+  ).toBe("true");
+}
+
+function introState(page: Page): Promise<string | null> {
+  return page.evaluate(() => document.documentElement.dataset.introState ?? null);
+}
+
+// The lock is a single inline style.overflow = "hidden" written by
+// lockIntroScroll and removed by settleIntro — read it directly, not the
+// computed value, so we observe the lock/unlock rather than a stylesheet rule.
+function rootOverflow(page: Page): Promise<string> {
+  return page.evaluate(() => document.documentElement.style.overflow);
+}
+
+test("the full print run settles with the hero copy set and the ghosts spent", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/");
+  await waitForExperience(page);
+
+  await expect.poll(() => introState(page), { timeout: SETTLE_TIMEOUT }).toBe("settled");
+
+  // render() is the single writer of --hero-print; it lands at 1 when the sheet
+  // has printed all the way across the column.
+  await expect.poll(() =>
+    page.locator("html").evaluate((root) =>
+      Number(getComputedStyle(root).getPropertyValue("--hero-print")),
+    ),
+  ).toBe(1);
+
+  const heroHeading = page.getByRole("heading", { name: "Software, open source and independent work." });
+  await expect(heroHeading).toBeVisible();
+  await expect(heroHeading).toHaveCSS("color", "rgb(35, 35, 35)");
+  // toBeVisible ignores opacity, so confirm the paper column has actually
+  // resolved to full ink rather than sitting at the armed/hidden opacity.
+  await expect.poll(() =>
+    page.locator("[data-hero-copy]").evaluate((el) => Number(getComputedStyle(el).opacity)),
+  ).toBeGreaterThan(0.9);
+
+  // Settled removes the CMY registration ghosts from the layout entirely.
+  for (const ghost of [".ghost--c", ".ghost--m", ".ghost--y"]) {
+    await expect(page.locator(ghost)).toBeHidden();
+  }
+});
+
+test("the run locks the page and settleIntro restores scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/");
+  await waitForExperience(page);
+
+  // The run is still playing the moment WebGL reports ready; read the lock and
+  // the state together so neither observation races the settle.
+  const locked = await page.evaluate(() => ({
+    overflow: document.documentElement.style.overflow,
+    introState: document.documentElement.dataset.introState,
+  }));
+  expect(locked.overflow).toBe("hidden");
+  expect(locked.introState).not.toBe("settled");
+
+  await expect.poll(() => introState(page), { timeout: SETTLE_TIMEOUT }).toBe("settled");
+  await expect.poll(() => rootOverflow(page)).toBe("");
+});
+
+test("an impatient wheel fast-forwards the run without unlocking it early", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/");
+  await waitForExperience(page);
+
+  // The wheel handler is a synchronous latch: it sets timeScale(4) but must not
+  // settle, so the lock survives the same tick that speeds up the timeline.
+  const overflowAfterWheel = await page.evaluate(() => {
+    window.dispatchEvent(new WheelEvent("wheel", { deltaY: 120 }));
+    return document.documentElement.style.overflow;
+  });
+  expect(overflowAfterWheel).toBe("hidden");
+
+  const startedAt = Date.now();
+  await expect.poll(() => introState(page), { timeout: SETTLE_TIMEOUT }).toBe("settled");
+  // At 4x the remaining timeline resolves well inside the nominal ~5.4s run; a
+  // missing fast-forward on the full run would blow past this bound.
+  expect(Date.now() - startedAt).toBeLessThan(3_500);
+  await expect.poll(() => rootOverflow(page)).toBe("");
+});
+
+test("a programmatic scroll mid-run settles the intro and hands back a scrollable page", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/");
+  await waitForExperience(page);
+  expect(await rootOverflow(page)).toBe("hidden");
+
+  // overflow:hidden blocks the user but not scrollTo — an in-page anchor can
+  // still move the locked page, and handleScroll ends the show on any real
+  // displacement.
+  await page.evaluate(() => window.scrollTo(0, 120));
+  await expect.poll(() => introState(page), { timeout: SETTLE_TIMEOUT }).toBe("settled");
+  await expect.poll(() => rootOverflow(page)).toBe("");
+
+  const scrolled = await page.evaluate(() => {
+    window.scrollTo(0, 400);
+    return window.scrollY;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+});
+
+test("reduced motion arrives settled with no lock and a readable, scrollable page", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/");
+  await waitForExperience(page);
+
+  // bootstrap sets settled synchronously and runIntro aborts before locking.
+  expect(await introState(page)).toBe("settled");
+  expect(await rootOverflow(page)).toBe("");
+
+  const heroHeading = page.getByRole("heading", { name: "Software, open source and independent work." });
+  await expect(heroHeading).toBeVisible();
+  await expect(heroHeading).toHaveCSS("color", "rgb(35, 35, 35)");
+  await expect(page.locator(".ghost--c")).toBeHidden();
+
+  const scrolled = await page.evaluate(() => {
+    window.scrollTo(0, 400);
+    return window.scrollY;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+});
+
+test("a deep-linked case skips the run and opens as before", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+
+  // The deep link is an abort path: settled immediately, page never locked.
+  expect(await introState(page)).toBe("settled");
+  expect(await rootOverflow(page)).toBe("");
+
+  await expect(page.locator("#case-view")).toBeVisible();
+  await expect(page.locator("#case-title")).toHaveText("Diffgazer");
+  await page.locator("[data-case-close]").click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("#case-view")).toBeHidden();
+  await expect(page.locator('[data-case-trigger="diffgazer"]')).toBeFocused();
+});
+
+test("the 700-831 band stays a chroma-free mobile hero", async ({ page }) => {
+  // 768px is inside the old gap: the layout stacks (mobile) but the trail mode
+  // used to resolve interactive, leaking the pointer prism + "move pointer" cue
+  // onto a mobile composition. The 2026-07-14 threshold move to 832 keeps this
+  // band in direct mode (no-chroma-on-mobile contract).
+  await page.setViewportSize({ width: 768, height: 1_024 });
+  await page.goto("/");
+  await waitForExperience(page);
+
+  await expect(page.locator("html")).toHaveAttribute("data-trail-mode", "direct");
+  // Stacked mobile hero: the desktop split paper panel is out of the layout.
+  await expect(page.locator(".hero-panel")).toBeHidden();
+  // The pointer affordance is display:none outside interactive trail mode, so
+  // the mobile composition never invites a pointer that would fire chroma.
+  await expect(page.locator(".stage-tag--pointer")).toBeHidden();
+});

@@ -35,6 +35,10 @@ const GLYPH_COUNT = 3000;
 export type GlyphBlockDeerState = {
   time: number;
   intro: number;
+  storm: number;
+  stormOn: number;
+  pulse: number;
+  edgeRadius: Vector2;
   scatter: number;
   morph: number;
   morphOn: number;
@@ -60,6 +64,20 @@ export type GlyphBlockDeer = {
   dispose(): void;
 };
 
+// Assembly order for the storm intro: the crown settles first and the deer
+// completes downward, hooves last — mirroring the exit, where the legs erode
+// first and the antler contour is the last thing holding shape. Position is
+// in the normalized deer frame (height 1.0 centered at the origin); the seed
+// softens the front so the wave reads organic, not sliced.
+const ANATOMY_ALTITUDE_WEIGHT = 0.7;
+const ANATOMY_SEED_WEIGHT = 0.3;
+
+export function anatomyOrder(position: Vector3, seed: number): number {
+  const altitude = Math.min(1, Math.max(0, position.y + 0.5));
+  const order = ANATOMY_ALTITUDE_WEIGHT * (1 - altitude) + ANATOMY_SEED_WEIGHT * seed;
+  return Math.min(1, Math.max(0, order));
+}
+
 // Deterministic PRNG so the glyph cloud (fly-in directions, seeds, cells,
 // shades, sizes, release order) is identical on every load.
 function mulberry32(seed: number): () => number {
@@ -79,9 +97,14 @@ const vertexShader = /* glsl */ `
   attribute vec3 aDir;
   attribute float aSeed;
   attribute float aFall;
+  attribute float aAnatomy;
+  attribute float aPrintX;
 
   uniform float uTime;
   uniform float uIntro;
+  uniform float uStorm;
+  uniform float uStormOn;
+  uniform vec2 uEdgeRadius;
   uniform float uScatter;
   uniform float uMorph;
   uniform float uMorphOn;
@@ -95,14 +118,38 @@ const vertexShader = /* glsl */ `
   varying float vShade;
   varying float vFringe;
   varying float vFade;
+  varying float vLock;
 
   void main() {
     vUv = uv;
     vShade = aShade;
 
-    // Staggered assembly: each glyph flies in from a scattered cloud, delayed
-    // by its own seed.
-    float k = smoothstep(aSeed * 0.55, aSeed * 0.55 + 0.42, uIntro);
+    // Staggered assembly: each glyph flies in from a scattered cloud. The storm
+    // run prints the specimen behind a traveling wavefront — a horizontal
+    // press-head (aPrintX, left->right, the direction the sheet later rolls)
+    // crossed with the crown-down anatomy stagger so the front leans as it
+    // sweeps. uStormOn = 0 keeps the original seed order bit-exact for mobile
+    // and reduced motion.
+    float printOrder = mix(aAnatomy, aPrintX, 0.55);
+    float order = mix(aSeed, printOrder, uStormOn);
+    // Per-glyph transit window. The storm run widens it (0.42 -> 0.62) so each
+    // character visibly flies and locks over a longer stretch and its lock ridge
+    // lingers. The k-driver is scaled by (0.55 + window), so the last glyph
+    // (order = 1) still reaches k = 1 exactly at uIntro = 1 — the settled frame
+    // is unchanged and the 0.55 spread (the print-head front) is preserved
+    // rather than compressed. uStormOn = 0 keeps the window and driver bit-exact.
+    float window = mix(0.42, 0.62, uStormOn);
+    float k = smoothstep(
+      order * 0.55,
+      order * 0.55 + window,
+      uIntro * mix(1.0, 0.55 + window, uStormOn)
+    );
+
+    // Lock ridge: a glyph flares to a bright press impression as it locks
+    // (k crossing 0.5) and settles to its final ink. Across the staggered set
+    // this is the print-head sweeping over the specimen. Sharpened so it stays
+    // a ridge rather than a bloom; storm-gated so mobile/reduced never see it.
+    vLock = uStormOn * pow(clamp(k * (1.0 - k) * 4.0, 0.0, 1.0), 2.5);
 
     // Scroll release: low glyphs let go first, so the deer erodes from the
     // legs upward and the antler contour is the last thing holding shape.
@@ -125,9 +172,14 @@ const vertexShader = /* glsl */ `
     float survivor = step(fract(aSeed * 7.77), 0.08);
 
     // Decode flicker: a glyph that has not landed, or has detached, cycles
-    // through atlas cells; a settled one shows its final character.
+    // through atlas cells; a settled one shows its final character. The storm
+    // run cycles slower so the streaming ASCII reads as characters, not static,
+    // in flight; the legacy path (uStormOn = 0) keeps its original rate, and
+    // either way a settled glyph has unsettled = 0 so the rate is invisible at
+    // rest.
     float unsettled = max(1.0 - step(0.97, k), step(0.02, r) * (1.0 - settle));
-    float idx = floor(uTime * (7.0 + aSeed * 9.0) + aSeed * 64.0);
+    float flickerRate = mix(7.0 + aSeed * 9.0, 3.4 + aSeed * 4.4, uStormOn);
+    float idx = floor(uTime * flickerRate + aSeed * 64.0);
     vec2 noiseCell = vec2(
       mod(idx, ${ATLAS_GRID}.0),
       mod(floor(idx / ${ATLAS_GRID}.0), ${ATLAS_GRID}.0)
@@ -156,8 +208,34 @@ const vertexShader = /* glsl */ `
       uMorphOn
     );
     vec3 center = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-    vec3 corner = (instanceMatrix * vec4(p * k * shrink, 1.0)).xyz - center;
-    vec3 pos = center + aDir * (1.0 - k) * (0.5 + aSeed * 0.9);
+    // Storm transit reads as ASCII, not specks: a glyph flies in at ~0.68 of
+    // its final size (up from 0.32) so the streaming characters are legible,
+    // growing to exactly 1.0 as it locks (k = 1). It only exists once uStorm
+    // has released it. Legacy fly-in (uStormOn = 0) keeps the original k scale.
+    float grow = mix(k, min(1.0, 0.68 + 0.32 * k) * max(uStorm, k), uStormOn);
+    // A glyph pops a hair oversized as the press-head stamps it, then settles.
+    grow += vLock * 0.05;
+    vec3 corner = (instanceMatrix * vec4(p * grow * shrink, 1.0)).xyz - center;
+
+    // Fly-in paths. Legacy: a short straight drift from a scattered cloud.
+    // Storm: spawn on an ellipse padded past the viewport (uEdgeRadius is in
+    // deer-local units), then spiral inward. The storm alone pre-pulls every
+    // sort a seed-varied fraction of the way in, so the frame fills with a
+    // swirling current before the assembly wave (k) carries anything home —
+    // without the pre-pull the whole cloud waits offscreen. The offset
+    // rotates as the transit advances, with a perpendicular wobble peaking
+    // mid-flight, so the sweep reads as currents, not straight rails.
+    vec3 legacyDrift = aDir * (1.0 - k) * (0.5 + aSeed * 0.9);
+    vec2 edgeDir = normalize(aDir.xy + vec2(1e-5));
+    float kt = max(k, uStorm * (0.18 + 0.5 * fract(aSeed * 5.13)));
+    float swirl = (1.0 - kt) * (aSeed - 0.5) * 2.2 * uStorm;
+    float cs = cos(swirl);
+    float sn = sin(swirl);
+    vec2 arc = mat2(cs, -sn, sn, cs) * (edgeDir * uEdgeRadius);
+    vec3 stormDrift = vec3(arc, aDir.z * 1.4) * (1.0 - kt);
+    vec2 perp = vec2(-edgeDir.y, edgeDir.x);
+    stormDrift.xy += perp * sin(kt * 9.4 + aSeed * 31.0) * 0.35 * kt * (1.0 - kt) * uStorm;
+    vec3 pos = center + mix(legacyDrift, stormDrift, uStormOn);
 
     // Fall: gravity pull plus one shared wind direction with a light sway, so
     // the collapse reads as rain, not an explosion. The morph path saturates
@@ -237,6 +315,8 @@ const fragmentShader = /* glsl */ `
   uniform float uCell;
   uniform float uPaper;
   uniform float uPrism;
+  uniform float uPulse;
+  uniform float uStormOn;
   uniform float uSplitX;
 
   varying vec2 vUv;
@@ -244,12 +324,20 @@ const fragmentShader = /* glsl */ `
   varying float vShade;
   varying float vFringe;
   varying float vFade;
+  varying float vLock;
 
   void main() {
-    // Registration split while a glyph is airborne during the disintegration.
-    // uPrism gates the whole effect off outside interactive mode: no CMY/RGB
-    // interaction on mobile, coarse pointer, or reduced motion.
-    float fringe = vFringe * uPrism;
+    // The press impression: a glyph flares bright as the print-head locks it
+    // (vLock, a ridge travelling across the specimen) and the whole specimen
+    // flares once at the registration pulse. Both storm-gated (vLock carries
+    // uStormOn; uPulse gets it here), so mobile/reduced motion never see it.
+    float impression = max(vLock, uPulse * uStormOn);
+    // Registration split while a glyph is airborne during the disintegration,
+    // across the whole deer at the registration pulse, or as wet CMY misregister
+    // riding the lock wavefront and snapping to mono. uPrism gates the whole
+    // effect off outside interactive mode: no CMY/RGB interaction on mobile,
+    // coarse pointer, or reduced motion.
+    float fringe = max(max(vFringe, uPulse), vLock * 0.7) * uPrism;
 
     vec2 guv = (vCell + vUv) * uCell;
     vec2 off = vec2(uCell * 0.05 * fringe, 0.0);
@@ -288,6 +376,11 @@ const fragmentShader = /* glsl */ `
     float split = clamp(fringe * 0.65, 0.0, 1.0) * (high - low);
     ink = mix(ink, plate, split);
 
+    // Press impression: the locking wavefront pushes ink to its saturated
+    // extreme (hot white on the dark stage, dense black on paper) then releases,
+    // so the specimen reads as struck by the plate, not merely faded in.
+    ink = mix(ink, mix(vec3(1.0), vec3(0.04), paper), clamp(impression, 0.0, 1.0) * 0.5);
+
     gl_FragColor = vec4(ink, 1.0);
   }
 `;
@@ -297,6 +390,10 @@ type GlyphUniforms = {
   uCell: { value: number };
   uTime: { value: number };
   uIntro: { value: number };
+  uStorm: { value: number };
+  uStormOn: { value: number };
+  uEdgeRadius: { value: Vector2 };
+  uPulse: { value: number };
   uScatter: { value: number };
   uMorph: { value: number };
   uMorphOn: { value: number };
@@ -483,11 +580,22 @@ function buildGlyphs(
     seeds[i] = dirRandom();
   }
 
+  const anatomies = new Float32Array(count);
+  const printOrders = new Float32Array(count);
+  for (let i = 0; i < count; i += 1) {
+    anatomies[i] = anatomyOrder(positions[i], seeds[i]);
+    // Print-head order: normalized horizontal position in the deer frame, so
+    // the storm's assembly wavefront sweeps left -> right across the specimen.
+    printOrders[i] = Math.min(1, Math.max(0, positions[i].x * 0.8 + 0.5));
+  }
+
   geometry.setAttribute("aCell", new InstancedBufferAttribute(cells, 2));
   geometry.setAttribute("aShade", new InstancedBufferAttribute(shades, 1));
   geometry.setAttribute("aFall", new InstancedBufferAttribute(falls, 1));
   geometry.setAttribute("aDir", new InstancedBufferAttribute(directions, 3));
   geometry.setAttribute("aSeed", new InstancedBufferAttribute(seeds, 1));
+  geometry.setAttribute("aAnatomy", new InstancedBufferAttribute(anatomies, 1));
+  geometry.setAttribute("aPrintX", new InstancedBufferAttribute(printOrders, 1));
   return mesh;
 }
 
@@ -499,6 +607,10 @@ export function createGlyphBlockDeer(source: Group, targets: StrandTargets): Gly
     uCell: { value: 1 / ATLAS_GRID },
     uTime: { value: 0 },
     uIntro: { value: 0 },
+    uStorm: { value: 0 },
+    uStormOn: { value: 0 },
+    uEdgeRadius: { value: new Vector2(1.6, 1.2) },
+    uPulse: { value: 0 },
     uScatter: { value: 0 },
     uMorph: { value: 0 },
     uMorphOn: { value: 0 },
@@ -539,6 +651,10 @@ export function createGlyphBlockDeer(source: Group, targets: StrandTargets): Gly
     update(state) {
       uniforms.uTime.value = state.time;
       uniforms.uIntro.value = state.intro;
+      uniforms.uStorm.value = state.storm;
+      uniforms.uStormOn.value = state.stormOn;
+      uniforms.uEdgeRadius.value.copy(state.edgeRadius);
+      uniforms.uPulse.value = state.pulse;
       uniforms.uScatter.value = state.scatter;
       uniforms.uMorph.value = state.morph;
       uniforms.uMorphOn.value = state.morphOn;

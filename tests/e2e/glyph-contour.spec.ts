@@ -378,7 +378,10 @@ test("keeps one mask target stable for 240 fixed-size frames and releases it in 
   page,
 }) => {
   test.setTimeout(90_000);
-  await page.setViewportSize({ width: 700, height: 450 });
+  // Must stay interactive to allocate a mask target: the trail-mode gate moved
+  // to 832 on 2026-07-14, so this fixed-size interactive viewport (was 700) and
+  // its resize below (was 720) both sit above the new boundary.
+  await page.setViewportSize({ width: 880, height: 450 });
   await waitForExperience(page);
   await freezeMotion(page);
 
@@ -424,12 +427,12 @@ test("keeps one mask target stable for 240 fixed-size frames and releases it in 
   expect(after.contour.maskRenderCount - before.contour.maskRenderCount).toBeGreaterThanOrEqual(240);
   expect(after.rendererTextures).toBe(before.rendererTextures);
 
-  await page.setViewportSize({ width: 720, height: 450 });
+  await page.setViewportSize({ width: 900, height: 450 });
   await requestDiagnosticFrame(page);
   const resized = await getDiagnostics(page);
   expect(resized.resizeCount).toBe(before.contour.resizeCount + 1);
   expect(resized.targetId).toBe(before.contour.targetId);
-  expect(resized.targetWidth).toBe(720);
+  expect(resized.targetWidth).toBe(900);
   expect(resized.targetHeight).toBe(450);
 
   await page.setViewportSize({ width: 390, height: 844 });
