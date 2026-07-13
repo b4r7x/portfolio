@@ -236,7 +236,8 @@ class PatchCurrent implements PatchCurrentController {
       return {
         x: resolvedX,
         y,
-        radius: source.radius * height * 1.25,
+        // radius squared, hoisted out of the per-cell field loop below.
+        radiusSq: (source.radius * height * 1.25) ** 2,
         token: source.token,
       };
     });
@@ -251,7 +252,7 @@ class PatchCurrent implements PatchCurrentController {
         for (const source of positions) {
           const dx = wrappedDistance(x - source.x, width);
           const dy = y - source.y;
-          field += source.radius ** 2 / (dx * dx + dy * dy + source.radius ** 2 * 0.16);
+          field += source.radiusSq / (dx * dx + dy * dy + source.radiusSq * 0.16);
         }
         if (this.pointerActive) {
           const dx = x - pointerX;

@@ -1,8 +1,11 @@
 import { gsap } from "gsap";
 import {
   PROJECTS,
+  type CaseRegistry,
   type PortfolioProject,
   type ProjectSlug,
+  type RegistryEntry,
+  type TraceMedia,
 } from "./data";
 import {
   buildProjectUrl,
@@ -31,6 +34,12 @@ type BackgroundInertState = {
 };
 
 type Project = PortfolioProject;
+
+// `registry` is present on only some projects; `as const satisfies` drops the
+// optional key from the members that omit it, so read it through an `in` guard.
+function projectRegistry(project: Project): CaseRegistry | undefined {
+  return "registry" in project ? project.registry : undefined;
+}
 
 const CASE_REVEAL_SELECTOR = ".case-view__reveal:not([data-case-close])";
 
@@ -92,6 +101,15 @@ export class CaseController {
   private readonly facts = requiredElement("case-facts", HTMLElement);
   private readonly mediaStage = requiredElement("case-media-stage", HTMLElement);
   private readonly mediaCaption = requiredElement("case-media-caption", HTMLElement);
+  private readonly rail = requiredElement("case-rail", HTMLElement);
+  private readonly registrySection = requiredElement("case-registry", HTMLElement);
+  private readonly registryEyebrow = requiredElement("case-registry-eyebrow", HTMLElement);
+  private readonly registryTitle = requiredElement("case-registry-title", HTMLElement);
+  private readonly registryList = requiredElement("case-registry-list", HTMLElement);
+  private readonly registryDetail = requiredElement("case-registry-detail", HTMLElement);
+  private readonly registryLocus = requiredElement("case-registry-locus", HTMLElement);
+  private readonly registryFields = requiredElement("case-registry-fields", HTMLElement);
+  private readonly registryCaption = requiredElement("case-registry-caption", HTMLElement);
   private readonly steps = requiredElement("case-steps", HTMLElement);
   private readonly stepPanel = requiredElement("case-step-panel", HTMLElement);
   private readonly stepPosition = requiredElement("case-step-position", HTMLElement);
@@ -111,6 +129,9 @@ export class CaseController {
   private activeVideo: HTMLVideoElement | null = null;
   private sourceTitle: HTMLElement | null = null;
   private backgroundInertState: BackgroundInertState | null = null;
+  private activeRegistry: readonly RegistryEntry[] = [];
+  private systemMapDispose: (() => void) | null = null;
+  private scrolled = false;
 
   constructor(private readonly options: CaseControllerOptions) {}
 
@@ -120,8 +141,11 @@ export class CaseController {
     window.addEventListener("popstate", this.handlePopState);
     this.closeButton.addEventListener("click", this.handleCloseClick);
     this.view.addEventListener("keydown", this.handleDialogKeydown);
+    this.view.addEventListener("scroll", this.handleViewScroll, { passive: true });
     this.steps.addEventListener("click", this.handleStepClick);
     this.steps.addEventListener("keydown", this.handleStepKeydown);
+    this.registryList.addEventListener("click", this.handleRegistryClick);
+    this.registryList.addEventListener("keydown", this.handleRegistryKeydown);
 
     const route = parseRoute(new URL(window.location.href));
     if (route.kind === "index") {
@@ -151,8 +175,11 @@ export class CaseController {
     window.removeEventListener("popstate", this.handlePopState);
     this.closeButton.removeEventListener("click", this.handleCloseClick);
     this.view.removeEventListener("keydown", this.handleDialogKeydown);
+    this.view.removeEventListener("scroll", this.handleViewScroll);
     this.steps.removeEventListener("click", this.handleStepClick);
     this.steps.removeEventListener("keydown", this.handleStepKeydown);
+    this.registryList.removeEventListener("click", this.handleRegistryClick);
+    this.registryList.removeEventListener("keydown", this.handleRegistryKeydown);
     this.releaseMedia();
     this.setBackgroundInert(false);
     this.sourceTitle?.style.removeProperty("visibility");
@@ -285,6 +312,8 @@ export class CaseController {
     this.view.hidden = false;
     this.view.setAttribute("aria-hidden", "false");
     this.view.scrollTop = 0;
+    this.scrolled = false;
+    this.view.dataset.caseScrolled = "false";
     document.documentElement.dataset.caseOpen = "true";
     this.setBackgroundInert(true);
     this.closeButton.focus({ preventScroll: true });
@@ -468,6 +497,7 @@ export class CaseController {
   private populate(project: Project): void {
     this.releaseMedia();
     this.meta.textContent = `${project.year} / ${project.status}`;
+    this.rail.textContent = `case ${project.slug}..${project.year}`;
     this.renderCurtain(project);
     this.title.textContent = project.name;
     this.intro.textContent = project.intro;
@@ -483,6 +513,7 @@ export class CaseController {
     }));
 
     this.renderMedia(project);
+    this.renderRegistry(project);
     this.renderSteps(project);
     this.decisions.replaceChildren(...project.decisions.map((decision, index) => {
       const article = document.createElement("article");
@@ -497,21 +528,75 @@ export class CaseController {
       return article;
     }));
     this.limits.textContent = project.limits;
+    this.renderFooter(project);
+  }
+
+  private renderFooter(project: Project): void {
+    const rail = document.createElement("p");
+    rail.className = "case-view__footer-rail";
+    rail.setAttribute("aria-hidden", "true");
+    rail.textContent = `case ${project.slug}..${project.year}  ·  @@ end of file @@`;
+
+    const children: Node[] = [rail];
+
+    const note = projectRegistry(project)?.note;
+    if (note !== undefined) {
+      const install = document.createElement("div");
+      install.className = "case-view__install";
+      const label = document.createElement("span");
+      label.className = "case-view__install-label";
+      label.textContent = "Install";
+      const code = document.createElement("code");
+      code.className = "case-view__install-code";
+      code.textContent = note;
+      install.append(label, code);
+      children.push(install);
+    }
+
+    const links = document.createElement("div");
+    links.className = "case-view__footer-links";
 
     if (project.href === null) {
       const state = document.createElement("p");
       state.className = "case-view__source-state";
       state.textContent = "Private work in progress / source not published";
-      this.actions.replaceChildren(state);
-      return;
+      links.append(state);
+    } else {
+      const source = document.createElement("a");
+      source.className = "case-view__source-link";
+      source.href = project.href;
+      source.target = "_blank";
+      source.rel = "noreferrer";
+      // The one innerHTML write in the app: a static literal, no injection —
+      // and the finding registry above names it on purpose. Keep it honest.
+      source.innerHTML = "<span>View source</span><span aria-hidden=\"true\">&#8599;</span>";
+      links.append(source);
     }
-    const source = document.createElement("a");
-    source.className = "case-view__source-link";
-    source.href = project.href;
-    source.target = "_blank";
-    source.rel = "noreferrer";
-    source.innerHTML = "<span>View source</span><span aria-hidden=\"true\">&#8599;</span>";
-    this.actions.replaceChildren(source);
+
+    const nextSlug = this.nextSlug(project.slug);
+    const next = document.createElement("a");
+    next.className = "case-view__next-link";
+    next.href = buildProjectUrl(nextSlug).toString();
+    next.dataset.caseTrigger = nextSlug;
+    const nextLabel = document.createElement("span");
+    nextLabel.className = "case-view__next-label";
+    nextLabel.textContent = "Next case";
+    const nextName = document.createElement("span");
+    nextName.className = "case-view__next-name";
+    nextName.textContent = getProject(nextSlug).name;
+    const nextMark = document.createElement("span");
+    nextMark.className = "case-view__next-mark";
+    nextMark.setAttribute("aria-hidden", "true");
+    nextMark.textContent = "→";
+    next.append(nextLabel, nextName, nextMark);
+    links.append(next);
+
+    children.push(links);
+    this.actions.replaceChildren(...children);
+  }
+
+  private nextSlug(slug: ProjectSlug): ProjectSlug {
+    return PROJECTS[(projectIndex(slug) + 1) % PROJECTS.length].slug;
   }
 
   private renderCurtain(project: Project): void {
@@ -589,28 +674,114 @@ export class CaseController {
       return;
     }
 
-    const trace = document.createElement("div");
-    trace.className = "case-view__trace";
-    trace.setAttribute("role", "img");
-    trace.setAttribute("aria-label", `Execution stages for ${project.name}.`);
-    const track = document.createElement("div");
-    track.className = "case-view__trace-track";
-    for (const [index, step] of project.system.entries()) {
-      const node = document.createElement("span");
-      node.className = "case-view__trace-node";
-      node.dataset.traceStep = String(index);
-      const number = document.createElement("i");
-      number.textContent = String(index + 1).padStart(2, "0");
-      const name = document.createElement("b");
-      name.textContent = step.label.split("/").at(-1)?.trim() ?? step.label;
-      node.append(number, name);
-      track.append(node);
+    this.renderSystemMap(project, media.map);
+  }
+
+  private renderSystemMap(project: Project, map: TraceMedia["map"]): void {
+    const NS = "http://www.w3.org/2000/svg";
+    const el = (
+      name: string,
+      attrs: Record<string, string>,
+      text?: string,
+    ): SVGElement => {
+      const node = document.createElementNS(NS, name);
+      for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+    const stepName = (index: number): string => {
+      const step = project.system[index];
+      if (step === undefined) return String(index + 1);
+      return step.label.split("/").at(-1)?.trim() ?? step.label;
+    };
+    const planY = 170;
+    const implY = 380;
+    const x = (index: number): number => 120 + (760 * index) / 5;
+    const laneY = (index: number): number =>
+      map.implementerSteps.includes(index) ? implY : planY;
+
+    const svg = el("svg", {
+      viewBox: "0 0 1000 540",
+      class: "case-view__map",
+      role: "img",
+      preserveAspectRatio: "xMidYMid meet",
+      "aria-label": `System map for ${project.name}: plan, brief, build, validate, retry and review.`,
+    });
+
+    // Escalation loops high above the flow; retry bulges below the build lane.
+    svg.append(
+      el("path", { class: "case-view__map-rail case-view__map-rail--escalate", d: "M728 380 C 728 66 424 66 424 170" }),
+      el("path", { class: "case-view__map-rail case-view__map-rail--retry", d: "M728 380 C 700 476 604 476 576 380" }),
+      el("path", { class: "case-view__map-flow", d: "M120 170 H500 V380 H804 V170 H880" }),
+    );
+
+    // Rails, gates and actor labels — all real tiny-spec vocabulary.
+    svg.append(
+      el("text", { class: "case-view__map-actor", x: "120", y: "70", "text-anchor": "start" }, map.plannerLabel),
+      el("text", { class: "case-view__map-actor", x: "652", y: "452", "text-anchor": "middle" }, map.implementerLabel),
+      el("text", { class: "case-view__map-label case-view__map-label--brief", x: "500", y: "288", "text-anchor": "middle" }, map.brief),
+      el("text", { class: "case-view__map-label", x: "806", y: "280", "text-anchor": "middle" }, map.evidence),
+      el("text", { class: "case-view__map-label case-view__map-label--escalate", x: "576", y: "52", "text-anchor": "middle" }, map.escalate),
+      el("text", { class: "case-view__map-label case-view__map-label--retry", x: "652", y: "500", "text-anchor": "middle" }, map.retry),
+    );
+    map.gates.forEach((gate, gateIndex) => {
+      svg.append(el(
+        "text",
+        { class: "case-view__map-gate", x: "728", y: String(292 + gateIndex * 22), "text-anchor": "middle" },
+        gate,
+      ));
+    });
+
+    project.system.forEach((_step, index) => {
+      const group = el("g", {
+        class: "case-view__map-node",
+        "data-trace-step": String(index),
+        transform: `translate(${x(index)} ${laneY(index)})`,
+      });
+      group.append(
+        el("circle", { class: "case-view__map-node-ring", r: "27" }),
+        el("text", { class: "case-view__map-node-index", y: "5", "text-anchor": "middle" }, String(index + 1).padStart(2, "0")),
+        el(
+          "text",
+          { class: "case-view__map-node-name", y: laneY(index) === planY ? "-42" : "54", "text-anchor": "middle" },
+          stepName(index),
+        ),
+      );
+      svg.append(group);
+    });
+
+    const token = el("g", { class: "case-view__map-token", "aria-hidden": "true" });
+    token.append(
+      el("rect", { class: "case-view__map-token-body", x: "-32", y: "-14", width: "64", height: "28", rx: "3" }),
+      el("text", { class: "case-view__map-token-label", y: "4", "text-anchor": "middle" }, "brief"),
+    );
+    svg.append(token);
+
+    this.mediaStage.replaceChildren(svg);
+    const flow = svg.querySelector<SVGPathElement>(".case-view__map-flow");
+    if (flow !== null) this.startSystemMap(flow, token as SVGGElement);
+  }
+
+  private startSystemMap(flow: SVGPathElement, token: SVGGElement): void {
+    const length = flow.getTotalLength();
+    const place = (fraction: number): void => {
+      const point = flow.getPointAtLength(fraction * length);
+      token.setAttribute("transform", `translate(${point.x} ${point.y})`);
+    };
+    if (this.options.reducedMotion.matches) {
+      place(0);
+      return;
     }
-    const pulse = document.createElement("span");
-    pulse.className = "case-view__trace-pulse";
-    track.append(pulse);
-    trace.append(track);
-    this.mediaStage.replaceChildren(trace);
+    const period = 7_600;
+    let start: number | null = null;
+    let request = 0;
+    const tick = (now: number): void => {
+      start ??= now;
+      place(((now - start) % period) / period);
+      request = requestAnimationFrame(tick);
+    };
+    request = requestAnimationFrame(tick);
+    this.systemMapDispose = (): void => cancelAnimationFrame(request);
   }
 
   private renderSteps(project: Project): void {
@@ -673,6 +844,130 @@ export class CaseController {
     });
   }
 
+  private renderRegistry(project: Project): void {
+    const registry = projectRegistry(project);
+    if (registry === undefined) {
+      this.registrySection.hidden = true;
+      this.registryList.replaceChildren();
+      this.registryFields.replaceChildren();
+      this.registryLocus.textContent = "";
+      this.activeRegistry = [];
+      return;
+    }
+
+    this.registrySection.hidden = false;
+    this.registrySection.dataset.registryKind = registry.kind;
+    this.registryEyebrow.textContent = registry.eyebrow;
+    this.registryTitle.textContent = registry.heading;
+    this.registryCaption.textContent = registry.caption;
+    this.activeRegistry = registry.entries;
+
+    this.registryList.replaceChildren(...registry.entries.map((entry, index) => {
+      const button = document.createElement("button");
+      button.className = "case-view__registry-row";
+      button.type = "button";
+      button.id = `case-registry-row-${index}`;
+      button.dataset.registryRow = String(index);
+      button.setAttribute("role", "tab");
+      button.setAttribute("aria-controls", "case-registry-detail");
+      const tag = document.createElement("span");
+      tag.className = "case-view__registry-tag";
+      tag.textContent = entry.tag;
+      const head = document.createElement("span");
+      head.className = "case-view__registry-head";
+      head.textContent = entry.head;
+      const title = document.createElement("span");
+      title.className = "case-view__registry-title-line";
+      title.textContent = entry.title;
+      const locus = document.createElement("span");
+      locus.className = "case-view__registry-loc";
+      locus.textContent = entry.locus;
+      button.append(tag, head, title, locus);
+      return button;
+    }));
+
+    this.activateRegistryEntry(0, true);
+  }
+
+  private activateRegistryEntry(index: number, initial: boolean): void {
+    const entry = this.activeRegistry[index];
+    if (entry === undefined) return;
+    const buttons = Array.from(
+      this.registryList.querySelectorAll<HTMLButtonElement>("[data-registry-row]"),
+    );
+    for (const [buttonIndex, button] of buttons.entries()) {
+      const selected = buttonIndex === index;
+      button.setAttribute("aria-selected", String(selected));
+      button.tabIndex = selected ? 0 : -1;
+    }
+    this.registryDetail.setAttribute("aria-labelledby", `case-registry-row-${index}`);
+    this.registryLocus.textContent = entry.locus;
+    this.registryFields.replaceChildren(...entry.fields.map((field) => {
+      const block = document.createElement("div");
+      block.className = "case-view__registry-field";
+      const label = document.createElement("p");
+      label.className = "case-view__registry-field-label";
+      label.textContent = field.label;
+      const body = document.createElement("p");
+      body.className = "case-view__registry-field-body";
+      body.textContent = field.body;
+      block.append(label, body);
+      return block;
+    }));
+
+    if (initial || this.options.reducedMotion.matches) return;
+    const content = [this.registryLocus, this.registryFields];
+    gsap.killTweensOf(content);
+    gsap.fromTo(content, {
+      autoAlpha: 0,
+      y: 12,
+    }, {
+      autoAlpha: 1,
+      y: 0,
+      duration: 0.42,
+      stagger: 0.05,
+      ease: "power3.out",
+      overwrite: true,
+    });
+  }
+
+  private readonly handleRegistryClick = (event: MouseEvent): void => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const button = target.closest<HTMLButtonElement>("[data-registry-row]");
+    if (button === null) return;
+    const index = Number(button.dataset.registryRow);
+    if (!Number.isInteger(index)) return;
+    this.activateRegistryEntry(index, false);
+  };
+
+  private readonly handleRegistryKeydown = (event: KeyboardEvent): void => {
+    const target = event.target;
+    if (!(target instanceof HTMLButtonElement) || target.dataset.registryRow === undefined) return;
+    const buttons = Array.from(
+      this.registryList.querySelectorAll<HTMLButtonElement>("[data-registry-row]"),
+    );
+    if (buttons.length === 0) return;
+    const current = buttons.indexOf(target);
+    let next = current;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (current + 1) % buttons.length;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (current - 1 + buttons.length) % buttons.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = buttons.length - 1;
+    else return;
+
+    event.preventDefault();
+    buttons[next]?.focus();
+    this.activateRegistryEntry(next, false);
+  };
+
+  private readonly handleViewScroll = (): void => {
+    const scrolled = this.view.scrollTop > 24;
+    if (scrolled === this.scrolled) return;
+    this.scrolled = scrolled;
+    this.view.dataset.caseScrolled = scrolled ? "true" : "false";
+  };
+
   private startMedia(): void {
     const video = this.activeVideo;
     if (video === null || this.options.reducedMotion.matches) return;
@@ -682,6 +977,8 @@ export class CaseController {
   }
 
   private releaseMedia(): void {
+    this.systemMapDispose?.();
+    this.systemMapDispose = null;
     const video = this.activeVideo;
     if (video !== null) {
       video.pause();

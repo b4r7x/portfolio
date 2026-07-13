@@ -1124,7 +1124,11 @@ export class ThreadOrganism {
   private lastCameraFov = -1;
   private materialPreview: MaterialPreviewMode | null = null;
   private previewMix = 0;
-  private previewProfile: MaterialProfile = { ...MATERIAL_PREVIEW_PROFILES.wire };
+  // Mutated in place each frame (contract 6): a fresh object per frame here was
+  // a per-frame allocation in the render path.
+  private readonly previewProfile: { -readonly [K in keyof MaterialProfile]: MaterialProfile[K] } = {
+    ...MATERIAL_PREVIEW_PROFILES.wire,
+  };
   private lastPreviewTime = 0;
 
   constructor(
@@ -1404,13 +1408,11 @@ export class ThreadOrganism {
       ? this.previewProfile
       : MATERIAL_PREVIEW_PROFILES[this.materialPreview];
     const previewMixTarget = this.materialPreview === null ? 0 : 1;
-    this.previewProfile = {
-      surface: lerp(this.previewProfile.surface, previewTarget.surface, previewEase),
-      wire: lerp(this.previewProfile.wire, previewTarget.wire, previewEase),
-      points: lerp(this.previewProfile.points, previewTarget.points, previewEase),
-      glyphs: lerp(this.previewProfile.glyphs, previewTarget.glyphs, previewEase),
-      dissolve: lerp(this.previewProfile.dissolve, previewTarget.dissolve, previewEase),
-    };
+    this.previewProfile.surface = lerp(this.previewProfile.surface, previewTarget.surface, previewEase);
+    this.previewProfile.wire = lerp(this.previewProfile.wire, previewTarget.wire, previewEase);
+    this.previewProfile.points = lerp(this.previewProfile.points, previewTarget.points, previewEase);
+    this.previewProfile.glyphs = lerp(this.previewProfile.glyphs, previewTarget.glyphs, previewEase);
+    this.previewProfile.dissolve = lerp(this.previewProfile.dissolve, previewTarget.dissolve, previewEase);
     this.previewMix = lerp(
       this.previewMix,
       previewMixTarget,

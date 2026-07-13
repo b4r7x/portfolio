@@ -215,11 +215,15 @@ class MenuField implements MenuFieldController {
     const fontSize = width < 720 ? 8 : 9;
     const pointerX = this.pointerX * width;
     const pointerY = this.pointerY * height;
-    const positions = this.sources.map((source, index) => ({
-      x: fract(source.position + time * source.speed) * width,
-      y: height * (source.lane + Math.sin(time * (0.16 + index * 0.013) + source.phase) * 0.05),
-      radius: source.radius * height * 1.15,
-    }));
+    const positions = this.sources.map((source, index) => {
+      const radius = source.radius * height * 1.15;
+      return {
+        x: fract(source.position + time * source.speed) * width,
+        y: height * (source.lane + Math.sin(time * (0.16 + index * 0.013) + source.phase) * 0.05),
+        // radius squared, hoisted out of the per-cell field loop below.
+        radiusSq: radius ** 2,
+      };
+    });
 
     context.font = `${fontSize}px "Fragment Mono", ui-monospace, monospace`;
     context.textAlign = "center";
@@ -244,7 +248,7 @@ class MenuField implements MenuFieldController {
         for (const source of positions) {
           const dx = wrappedDistance(x - source.x, width);
           const dy = y - source.y;
-          field += source.radius ** 2 / (dx * dx + dy * dy + source.radius ** 2 * 0.18);
+          field += source.radiusSq / (dx * dx + dy * dy + source.radiusSq * 0.18);
         }
         field += interaction * 0.9;
         const body = smoothstep(0.85, 1.7, field);

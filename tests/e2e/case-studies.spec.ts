@@ -192,3 +192,83 @@ test("reduced-motion material previews finish without enabling idle scene motion
 
   await expectMaterialPreviewToSettle(page);
 });
+
+// 2026-07-13 (phase 3.1 case-study depth): the media slot became an authored
+// instrument. The following pin the new contracts — Diffgazer's findings
+// registry, the tiny-spec system map, next-case routing, and the dialog focus
+// contracts the Tester lens flagged as previously unasserted.
+
+test("diffgazer findings registry is keyboard operable and reveals evidence", async ({ page }) => {
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+
+  const rows = page.locator("#case-registry-list [data-registry-row]");
+  await expect(rows).toHaveCount(5);
+  await expect(page.locator("#case-registry-locus")).toContainText("case-controller.ts");
+
+  await rows.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(1)).toBeFocused();
+  await expect(rows.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#case-registry-fields")).toContainText("innerHTML");
+
+  await page.keyboard.press("End");
+  await expect(rows.nth(4)).toBeFocused();
+  await expect(page.locator("#case-registry-locus")).toContainText("case-studies.spec.ts");
+
+  await rows.nth(2).click();
+  await expect(page.locator("#case-registry-fields")).toContainText("per-frame allocations");
+});
+
+test("tiny-spec renders a live system map and hides the findings registry", async ({ page }) => {
+  await page.goto("/?project=tiny-spec");
+  await waitForExperience(page);
+
+  await expect(page.locator("#case-media-stage .case-view__map")).toBeVisible();
+  await expect(page.locator("#case-media-stage [data-trace-step]")).toHaveCount(6);
+  await expect(page.locator("#case-registry")).toBeHidden();
+});
+
+test("nuke-skills shows the skill registry and the install line", async ({ page }) => {
+  await page.goto("/?project=nuke-skills");
+  await waitForExperience(page);
+
+  await expect(page.locator("#case-registry-list [data-registry-row]")).toHaveCount(10);
+  await expect(page.locator(".case-view__install-code")).toHaveText("npx skills add b4r7x/nuke-skills");
+});
+
+test("the next-case link advances through the existing routing", async ({ page }) => {
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+
+  await page.locator(".case-view__next-link").click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("tiny-spec");
+  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+});
+
+test("closing a case returns focus to the opening trigger", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/");
+  await waitForExperience(page);
+
+  const trigger = page.locator('[data-case-trigger="diffgazer"]');
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.click();
+  await expect(page.locator("#case-view")).toBeVisible();
+
+  await page.locator("[data-case-close]").click();
+  await expect(page.locator("#case-view")).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+test("the open case dialog traps Tab focus", async ({ page }) => {
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+
+  await page.locator("[data-case-close]").focus();
+  await page.keyboard.press("Shift+Tab");
+  const trapped = await page.evaluate(() =>
+    document.getElementById("case-view")?.contains(document.activeElement) ?? false,
+  );
+  expect(trapped).toBe(true);
+});

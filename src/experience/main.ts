@@ -25,8 +25,8 @@ import {
   type TrailMode,
 } from "./trail-mode";
 import { WebGLCopy } from "./webgl-copy";
-import { createGlyphBlockDeer, type GlyphBlockDeer } from "./glyph-block-deer";
-import { createHeroAmbientField, type HeroAmbientField } from "./hero-ambient-field";
+import { createGlyphBlockDeer, type GlyphBlockDeer, type GlyphBlockDeerState } from "./glyph-block-deer";
+import { createHeroAmbientField, type HeroAmbientField, type HeroAmbientFieldState } from "./hero-ambient-field";
 import {
   ThreadOrganism,
   type MaterialPreviewMode,
@@ -54,6 +54,11 @@ const WEBGL_COPY_SELECTOR = [
   ".project__actions > .project__link",
   ".contact-links > .text-link",
 ].join(",");
+
+// Paper-panel base colour; the page background is this scaled by inversion.
+const PAGE_PAPER_R = 241;
+const PAGE_PAPER_G = 240;
+const PAGE_PAPER_B = 235;
 
 type PortfolioDiagnostics = {
   freezeMotion(value: boolean): void;
@@ -150,6 +155,37 @@ class Experience {
   private diagnosticToneOverride: 0 | 1 | null = null;
   private caseView: ThreadCaseView = { kind: "index" };
   private trailMode: TrailMode = { kind: "direct" };
+  // Reused per-frame carriers: render() mutates these instead of allocating a
+  // fresh object each frame (contract 6). The consumers read them synchronously
+  // and never retain the reference.
+  private readonly frameState = {
+    statePosition: 0,
+    pointer: this.pointer,
+    mobile: false,
+    time: 0,
+    motionEnabled: false,
+    caseView: this.caseView,
+  };
+  private readonly deerState: GlyphBlockDeerState = {
+    time: 0,
+    intro: 0,
+    scatter: 0,
+    morph: 0,
+    morphOn: 0,
+    morphMatrix: this.morphMatrix,
+    morphFade: 0,
+    paper: 0,
+    prism: 0,
+    splitX: 0,
+  };
+  private readonly ambientState: HeroAmbientFieldState = {
+    time: 0,
+    intro: 0,
+    fade: 0,
+    paper: 0,
+    splitX: 0,
+  };
+  private readonly contourState = { tone: 0, energy: 0, direction: 1 };
 
   private constructor(
     private readonly journeyNodes: readonly HTMLElement[],
@@ -421,7 +457,11 @@ class Experience {
       return;
     }
     this.journeyCopies.forEach((copy, index) => {
-      const { opacity, offsetY } = resolveJourneyCopyMotion(position, index);
+      // The final moment (contact) is anchored at max scroll; its copy resolves
+      // on a wider window so it reaches full contrast while still framed
+      // (see journey-copy-motion.ts).
+      const isFinal = index === this.journeyCopies.length - 1;
+      const { opacity, offsetY } = resolveJourneyCopyMotion(position, index, isFinal);
       const hidden = opacity < 0.08;
       copy.style.opacity = opacity.toFixed(3);
       copy.style.transform = `translate3d(0, ${offsetY.toFixed(2)}px, 0)`;
@@ -496,28 +536,26 @@ class Experience {
     // gated clock, frozen alongside the organism's motion so freezeMotion
     // probes read bit-identical frames.
     if (motionEnabled) this.motionTime += delta;
-    const threadUpdate = this.organism.update({
-      statePosition,
-      pointer: this.pointer,
-      mobile: this.mobile,
-      time: timestamp / 1_000,
-      motionEnabled,
-      caseView: this.caseView,
-    });
+    this.frameState.statePosition = statePosition;
+    this.frameState.mobile = this.mobile;
+    this.frameState.time = timestamp / 1_000;
+    this.frameState.motionEnabled = motionEnabled;
+    this.frameState.caseView = this.caseView;
+    const threadUpdate = this.organism.update(this.frameState);
     const inversion = this.diagnosticToneOverride ?? threadUpdate.inversion;
     if (this.diagnosticToneOverride !== null) this.organism.setForegroundTone(inversion);
 
-    const paper = [241, 240, 235] as const;
-    const background = paper.map((channel) => Math.round(inversion * channel));
+    const backgroundR = Math.round(inversion * PAGE_PAPER_R);
+    const backgroundG = Math.round(inversion * PAGE_PAPER_G);
+    const backgroundB = Math.round(inversion * PAGE_PAPER_B);
     const onDark = inversion < 0.5;
-    const foreground = onDark ? [255, 255, 255] as const : [35, 35, 35] as const;
     document.documentElement.style.setProperty(
       "--page-bg",
-      `rgb(${background[0]} ${background[1]} ${background[2]})`,
+      `rgb(${backgroundR} ${backgroundG} ${backgroundB})`,
     );
     document.documentElement.style.setProperty(
       "--page-fg",
-      `rgb(${foreground[0]} ${foreground[1]} ${foreground[2]})`,
+      onDark ? "rgb(255 255 255)" : "rgb(35 35 35)",
     );
     // The split line must land full-bleed when the inversion stage (0.44-0.56
     // in thread-organism) finishes, so the panel never fades over black.
@@ -538,11 +576,10 @@ class Experience {
     if (document.documentElement.dataset.heroBlend !== heroBlend) {
       document.documentElement.dataset.heroBlend = heroBlend;
     }
-    this.glyphContour.setState({
-      tone: inversion,
-      energy: this.scrollPrismEnergy,
-      direction: this.scrollPrismDirection,
-    });
+    this.contourState.tone = inversion;
+    this.contourState.energy = this.scrollPrismEnergy;
+    this.contourState.direction = this.scrollPrismDirection;
+    this.glyphContour.setState(this.contourState);
     if (this.trailMode.kind === "interactive") {
       this.webglCopy?.setPalette(onDark ? 1 : 0);
       this.webglCopy?.setJourneyOpacity(statePosition);
@@ -581,30 +618,27 @@ class Experience {
     const morphFade = clamp((statePosition - 1.02) / 0.3);
     this.glyphDeer.root.visible = this.caseView.kind !== "case"
       && (deerScatter < 0.98 || (morphOn === 1 && morphFade < 1));
-    this.glyphDeer.update({
-      time: this.motionTime,
-      intro: this.intro.value,
-      scatter: deerScatter,
-      morph: smooth((deerScatter - 0.34) / 0.46),
-      morphOn,
-      morphMatrix: this.morphMatrix,
-      morphFade,
-      paper: inversion,
-      prism: this.trailMode.kind === "interactive" ? 1 : 0,
-      splitX,
-    });
+    this.deerState.time = this.motionTime;
+    this.deerState.intro = this.intro.value;
+    this.deerState.scatter = deerScatter;
+    this.deerState.morph = smooth((deerScatter - 0.34) / 0.46);
+    this.deerState.morphOn = morphOn;
+    this.deerState.morphFade = morphFade;
+    this.deerState.paper = inversion;
+    this.deerState.prism = this.trailMode.kind === "interactive" ? 1 : 0;
+    this.deerState.splitX = splitX;
+    this.glyphDeer.update(this.deerState);
 
     // The hero's air thins out as the metamorphosis takes the stage and is
     // fully gone before the paper transition probes the canvas (~0.55).
     const ambientFade = 1 - smooth((statePosition - 0.2) / 0.3);
     this.ambientField.root.visible = this.caseView.kind !== "case" && ambientFade > 0.001;
-    this.ambientField.update({
-      time: this.motionTime,
-      intro: this.intro.value,
-      fade: ambientFade,
-      paper: inversion,
-      splitX,
-    });
+    this.ambientState.time = this.motionTime;
+    this.ambientState.intro = this.intro.value;
+    this.ambientState.fade = ambientFade;
+    this.ambientState.paper = inversion;
+    this.ambientState.splitX = splitX;
+    this.ambientField.update(this.ambientState);
 
     this.pixelTrail.setTone(inversion);
     this.pixelTrail.render(delta);

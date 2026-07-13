@@ -135,16 +135,19 @@
         <div class="chapter-copy chapter-copy--profile" data-journey-copy>
           <p class="meta">Bartosz Wojtczak / software engineer</p>
           <h2 id="about-title">Interfaces, engines, open source.</h2>
-          <p>
+          <p class="profile-summary">
             Frontend first. I build interfaces, Node.js systems and open-source tools.
             After hours, I keep turning small side projects into larger side projects.
           </p>
-          <dl class="profile-facts" aria-label="Profile facts">
-            <div><dt>Based</dt><dd>Łódź, Poland</dd></div>
-            <div><dt>Primary</dt><dd>TypeScript / React</dd></div>
-            <div><dt>Also</dt><dd>Node.js / backend systems</dd></div>
-            <div><dt>Independent</dt><dd>Tools, experiments, bad jokes</dd></div>
-          </dl>
+          <div class="profile-record">
+            <p class="profile-record__ref" aria-hidden="true">record / b4r7x</p>
+            <dl class="profile-facts" aria-label="Profile facts">
+              <div><dt>based</dt><dd>Łódź, Poland</dd></div>
+              <div><dt>primary</dt><dd>TypeScript / React</dd></div>
+              <div><dt>also</dt><dd>Node.js / backend systems</dd></div>
+              <div><dt>independent</dt><dd>Tools, experiments, bad jokes</dd></div>
+            </dl>
+          </div>
         </div>
       </section>
 
@@ -171,6 +174,10 @@
             <p class="meta">index / selected work</p>
             <h2 id="work-title">Current work.</h2>
             <nav class="work-directory" id="work-directory" aria-label="Selected projects"></nav>
+            <p class="work-readout" data-work-readout aria-hidden="true">
+              <span class="work-readout__glyphs" data-work-glyphs></span>
+              <span class="work-readout__caption" data-work-caption></span>
+            </p>
           </div>
         </header>
         <div class="project-index" id="project-index"></div>
@@ -178,32 +185,42 @@
 
       <section class="chapter chapter--contact" id="contact" aria-labelledby="contact-title" data-journey>
         <div class="contact-glyph-field" data-contact-glyph-field aria-hidden="true">
-          <span data-contact-glyph style="--glyph-x: 7%; --glyph-y: 18%; --glyph-opacity: .28">{</span>
-          <span data-contact-glyph style="--glyph-x: 15%; --glyph-y: 67%; --glyph-opacity: .42">2</span>
-          <span data-contact-glyph style="--glyph-x: 23%; --glyph-y: 81%; --glyph-opacity: .34">/</span>
-          <span data-contact-glyph style="--glyph-x: 31%; --glyph-y: 24%; --glyph-opacity: .22">&amp;</span>
-          <span data-contact-glyph style="--glyph-x: 39%; --glyph-y: 56%; --glyph-opacity: .52">+</span>
-          <span data-contact-glyph style="--glyph-x: 47%; --glyph-y: 33%; --glyph-opacity: .31">W</span>
-          <span data-contact-glyph style="--glyph-x: 54%; --glyph-y: 73%; --glyph-opacity: .58">]</span>
-          <span data-contact-glyph style="--glyph-x: 61%; --glyph-y: 15%; --glyph-opacity: .2">1</span>
-          <span data-contact-glyph style="--glyph-x: 68%; --glyph-y: 48%; --glyph-opacity: .46">_</span>
-          <span data-contact-glyph style="--glyph-x: 75%; --glyph-y: 65%; --glyph-opacity: .38">#</span>
-          <span data-contact-glyph style="--glyph-x: 82%; --glyph-y: 27%; --glyph-opacity: .3">}</span>
-          <span data-contact-glyph style="--glyph-x: 89%; --glyph-y: 55%; --glyph-opacity: .54">0</span>
-          <span data-contact-glyph style="--glyph-x: 95%; --glyph-y: 76%; --glyph-opacity: .26">7</span>
-          <span data-contact-glyph style="--glyph-x: 12%; --glyph-y: 43%; --glyph-opacity: .2">:</span>
-          <span data-contact-glyph style="--glyph-x: 28%; --glyph-y: 74%; --glyph-opacity: .5">*</span>
-          <span data-contact-glyph style="--glyph-x: 44%; --glyph-y: 82%; --glyph-opacity: .28">A</span>
-          <span data-contact-glyph style="--glyph-x: 58%; --glyph-y: 46%; --glyph-opacity: .36">\</span>
-          <span data-contact-glyph style="--glyph-x: 72%; --glyph-y: 84%; --glyph-opacity: .48">4</span>
-          <span data-contact-glyph style="--glyph-x: 86%; --glyph-y: 86%; --glyph-opacity: .35">x</span>
-          <span data-contact-glyph style="--glyph-x: 92%; --glyph-y: 38%; --glyph-opacity: .25">=</span>
+          <span data-contact-glyph style="--glyph-x: 58%; --glyph-y: 11%; --glyph-opacity: .16">/</span>
+          <span data-contact-glyph style="--glyph-x: 79%; --glyph-y: 14%; --glyph-opacity: .18">-</span>
+          <span data-contact-glyph style="--glyph-x: 40%; --glyph-y: 23%; --glyph-opacity: .22">{</span>
+          <span data-contact-glyph style="--glyph-x: 66%; --glyph-y: 27%; --glyph-opacity: .24">+</span>
+          <span data-contact-glyph style="--glyph-x: 89%; --glyph-y: 22%; --glyph-opacity: .2">\</span>
+          <span data-contact-glyph style="--glyph-x: 34%; --glyph-y: 37%; --glyph-opacity: .28">#</span>
+          <span data-contact-glyph style="--glyph-x: 52%; --glyph-y: 33%; --glyph-opacity: .3">1</span>
+          <span data-contact-glyph style="--glyph-x: 72%; --glyph-y: 40%; --glyph-opacity: .3">]</span>
+          <span data-contact-glyph style="--glyph-x: 93%; --glyph-y: 35%; --glyph-opacity: .24">=</span>
+          <span data-contact-glyph style="--glyph-x: 38%; --glyph-y: 49%; --glyph-opacity: .36">0</span>
+          <span data-contact-glyph style="--glyph-x: 55%; --glyph-y: 46%; --glyph-opacity: .4">*</span>
+          <span data-contact-glyph style="--glyph-x: 69%; --glyph-y: 53%; --glyph-opacity: .42">/</span>
+          <span data-contact-glyph style="--glyph-x: 84%; --glyph-y: 48%; --glyph-opacity: .34">_</span>
+          <span data-contact-glyph style="--glyph-x: 44%; --glyph-y: 61%; --glyph-opacity: .46">b</span>
+          <span data-contact-glyph style="--glyph-x: 56%; --glyph-y: 64%; --glyph-opacity: .5">{</span>
+          <span data-contact-glyph style="--glyph-x: 64%; --glyph-y: 59%; --glyph-opacity: .48">4</span>
+          <span data-contact-glyph style="--glyph-x: 76%; --glyph-y: 65%; --glyph-opacity: .42">}</span>
+          <span data-contact-glyph style="--glyph-x: 88%; --glyph-y: 62%; --glyph-opacity: .36">+</span>
+          <span data-contact-glyph style="--glyph-x: 41%; --glyph-y: 73%; --glyph-opacity: .52">r</span>
+          <span data-contact-glyph style="--glyph-x: 50%; --glyph-y: 71%; --glyph-opacity: .54">[</span>
+          <span data-contact-glyph style="--glyph-x: 59%; --glyph-y: 75%; --glyph-opacity: .58">2</span>
+          <span data-contact-glyph style="--glyph-x: 68%; --glyph-y: 72%; --glyph-opacity: .54">7</span>
+          <span data-contact-glyph style="--glyph-x: 78%; --glyph-y: 76%; --glyph-opacity: .48">/</span>
+          <span data-contact-glyph style="--glyph-x: 87%; --glyph-y: 73%; --glyph-opacity: .4">x</span>
+          <span data-contact-glyph style="--glyph-x: 46%; --glyph-y: 84%; --glyph-opacity: .54">0</span>
+          <span data-contact-glyph style="--glyph-x: 55%; --glyph-y: 87%; --glyph-opacity: .6">#</span>
+          <span data-contact-glyph style="--glyph-x: 63%; --glyph-y: 85%; --glyph-opacity: .62">*</span>
+          <span data-contact-glyph style="--glyph-x: 72%; --glyph-y: 88%; --glyph-opacity: .54">]</span>
+          <span data-contact-glyph style="--glyph-x: 81%; --glyph-y: 85%; --glyph-opacity: .46">_</span>
           <pre class="contact-glyph-basin">
-                 .  :  2  /   +     {  }  _  W  7   *   .
-            _  /  0  {  =  +  b  4  r  7  x  ]  [  /  :
-        { 1 / /  # _  B A R T E K  * + 0 1  ] {  &amp;  =  _
-     _ / { 2 2  &amp; #  / /  b 4 r 7 x  + *  W 0 1  } ]  : _
-  { W 7 * 0 / { ] 2 # &amp; A 4 _ x + 1 : / } [ = b 4 r 7 x }
+                .   :   /       +       {   }       _       *   .
+            /  0  {  =   +   b 4 r 7 x   ]  [   /  :   \
+         { 1  / #  _  B A R T E K  * + 0 1  ]  {  &amp;  = _
+       _ / { 2 2 &amp; # / / b 4 r 7 x + * W 0 1 } ] : _ /
+     { W 7 * 0 / { ] 2 # &amp; A 4 _ x + 1 : / } [ = b 4 r }
+    / ] [ 2 0 2 6 { + / c o m m i t / p a t c h / + } ] [ /
 _/_/_[_{_2_0_2_6_/_E_M_A_I_L_/_G_I_T_H_U_B_}_]_/_/_/_/_</pre>
         </div>
         <div class="chapter-copy chapter-copy--contact" data-journey-copy>
@@ -260,10 +277,12 @@ _/_/_[_{_2_0_2_6_/_E_M_A_I_L_/_G_I_T_H_U_B_}_]_/_/_/_/_</pre>
       </div>
       <article class="case-view__content" aria-labelledby="case-title">
         <button class="case-view__close case-view__reveal" type="button" data-case-close>
-          <span aria-hidden="true">←</span> Back to work
+          <span class="case-view__close-mark" aria-hidden="true">←</span>
+          <span class="case-view__close-label">Back to work</span>
         </button>
         <header class="case-view__hero">
           <div class="case-view__heading">
+            <p class="case-view__rail case-view__reveal" id="case-rail" aria-hidden="true"></p>
             <p class="case-view__meta case-view__reveal" id="case-meta"></p>
             <h2 id="case-title" tabindex="-1"></h2>
             <p class="case-view__intro case-view__reveal" id="case-intro"></p>
@@ -275,6 +294,36 @@ _/_/_[_{_2_0_2_6_/_E_M_A_I_L_/_G_I_T_H_U_B_}_]_/_/_/_/_</pre>
           <div class="case-view__media-stage" id="case-media-stage"></div>
           <figcaption id="case-media-caption"></figcaption>
         </figure>
+
+        <section
+          class="case-view__registry case-view__reveal"
+          id="case-registry"
+          aria-labelledby="case-registry-title"
+          hidden
+        >
+          <header class="case-view__section-heading">
+            <p id="case-registry-eyebrow"></p>
+            <h3 id="case-registry-title"></h3>
+          </header>
+          <div class="case-view__registry-body">
+            <div
+              class="case-view__registry-list"
+              id="case-registry-list"
+              role="tablist"
+              aria-label="Registry entries"
+            ></div>
+            <article
+              class="case-view__registry-detail"
+              id="case-registry-detail"
+              role="tabpanel"
+              tabindex="0"
+            >
+              <p class="case-view__registry-locus" id="case-registry-locus"></p>
+              <div class="case-view__registry-fields" id="case-registry-fields"></div>
+            </article>
+          </div>
+          <p class="case-view__registry-caption" id="case-registry-caption"></p>
+        </section>
 
         <section class="case-view__system case-view__reveal" aria-labelledby="case-system-title">
           <header class="case-view__section-heading">
@@ -304,7 +353,7 @@ _/_/_[_{_2_0_2_6_/_E_M_A_I_L_/_G_I_T_H_U_B_}_]_/_/_/_/_</pre>
           <p id="case-limits"></p>
         </aside>
 
-        <div class="case-view__actions case-view__reveal" id="case-actions"></div>
+        <footer class="case-view__footer case-view__reveal" id="case-actions"></footer>
       </article>
     </div>
 

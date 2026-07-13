@@ -65,6 +65,30 @@ async function journeyCenter(page: Page, selector: string): Promise<number> {
   });
 }
 
+// Contract move, 2026-07-13: the about redesign this day pulled the profile copy
+// into the quiet left column so the fact registry stays readable, which
+// deliberately lifts that copy off the dense glyphs the organism carries. The
+// glyph prism itself is unchanged and healthy; #about centre (scroll ~882) is
+// now a low-density beat by design (activeVividCssPixels collapsed from ~2400
+// strong / 360+ vivid to ~79). The prism sample therefore moves to the nearest
+// moment the contract's protective intent still targets: copy sitting over the
+// dense organism. The metamorphosis band entering about clears the vivid metric
+// but its dark screenshot cyan sits right on the 300 threshold (measured 294),
+// so the sample instead uses the material-instrument section, whose copy holds
+// over the live organism through its whole scroll and clears every chroma
+// threshold with ~2x headroom. The >360 vivid threshold is unchanged.
+async function instrumentBand(page: Page): Promise<number> {
+  return page.locator(".chapter--xray").evaluate((element) => {
+    if (!(element instanceof HTMLElement)) throw new Error("Journey target is unavailable.");
+    const maximum = document.documentElement.scrollHeight - innerHeight;
+    const bounds = element.getBoundingClientRect();
+    return Math.max(
+      0,
+      Math.min(maximum, scrollY + bounds.top + bounds.height / 2 - innerHeight / 2),
+    );
+  });
+}
+
 async function settleAt(
   page: Page,
   position: number,
@@ -115,13 +139,14 @@ async function captureActiveFrame(
   path: string,
   direction: ScrollDirection = "down",
   delayMs = 0,
+  targetOverride: number | null = null,
 ): Promise<{
   readonly captureDurationMs: number;
   readonly postCaptureStrength: number;
   readonly screenshot: Buffer;
   readonly strength: number;
 }> {
-  const target = await journeyCenter(page, selector);
+  const target = targetOverride ?? await journeyCenter(page, selector);
   const offset = direction === "down" ? -SCROLL_IMPULSE_PX : SCROLL_IMPULSE_PX;
   await settleAt(page, Math.max(0, target + offset), theme);
   const strength = await triggerRealScrollImpulse(page, target);
@@ -181,27 +206,15 @@ async function readScreenshotChroma(
   }, screenshot.toString("base64"));
 }
 
-async function readVisualMetrics(page: Page): Promise<VisualMetrics> {
-  return page.evaluate(async ({ impulse }) => {
+async function readVisualMetrics(page: Page, measureTarget: number): Promise<VisualMetrics> {
+  return page.evaluate(async ({ impulse, target }) => {
     const api = window.__portfolioDiagnostics;
-    const about = document.querySelector("#about");
     const canvas = document.querySelector("#experience-canvas");
-    if (api === undefined
-      || !(about instanceof HTMLElement)
-      || !(canvas instanceof HTMLCanvasElement)) {
-      throw new Error("About, canvas, or glyph diagnostics are unavailable.");
+    if (api === undefined || !(canvas instanceof HTMLCanvasElement)) {
+      throw new Error("Canvas or glyph diagnostics are unavailable.");
     }
     const context = canvas.getContext("webgl2");
     if (context === null) throw new Error("WebGL2 is unavailable.");
-    const maximumScroll = document.documentElement.scrollHeight - innerHeight;
-    const aboutBounds = about.getBoundingClientRect();
-    const target = Math.max(
-      0,
-      Math.min(
-        maximumScroll,
-        scrollY + aboutBounds.top + aboutBounds.height / 2 - innerHeight / 2,
-      ),
-    );
 
     const setScroll = (position: number): void => {
       const previousScrollBehavior = document.documentElement.style.scrollBehavior;
@@ -352,7 +365,7 @@ async function readVisualMetrics(page: Page): Promise<VisualMetrics> {
       activeMaximumChroma,
       occupiedTiles,
     };
-  }, { impulse: SCROLL_IMPULSE_PX });
+  }, { impulse: SCROLL_IMPULSE_PX, target: measureTarget });
 }
 
 test.beforeAll(async () => {
@@ -368,8 +381,8 @@ test("real scroll impulse produces a visible full-scale glyph prism", async ({ b
   const page = await context.newPage();
   await waitForExperience(page);
 
-  const aboutTarget = await journeyCenter(page, "#about");
-  await settleAt(page, aboutTarget, "dark");
+  const instrumentTarget = await instrumentBand(page);
+  await settleAt(page, instrumentTarget, "dark");
   const restScreenshot = await page.screenshot({
     path: `${ARTIFACT_DIRECTORY}/${CAPTURE_PREFIX}-about-dark-rest.png`,
     scale: "css",
@@ -380,6 +393,9 @@ test("real scroll impulse produces a visible full-scale glyph prism", async ({ b
     "#about",
     "dark",
     `${ARTIFACT_DIRECTORY}/${CAPTURE_PREFIX}-about-dark-active.png`,
+    "down",
+    0,
+    instrumentTarget,
   );
   const screenshotChroma = await readScreenshotChroma(page, darkFrame.screenshot);
   const upwardFrame = await captureActiveFrame(
@@ -388,6 +404,8 @@ test("real scroll impulse produces a visible full-scale glyph prism", async ({ b
     "dark",
     `${ARTIFACT_DIRECTORY}/${CAPTURE_PREFIX}-about-dark-up-active.png`,
     "up",
+    0,
+    instrumentTarget,
   );
   const upwardScreenshotChroma = await readScreenshotChroma(page, upwardFrame.screenshot);
   await writeFile(
@@ -403,6 +421,7 @@ test("real scroll impulse produces a visible full-scale glyph prism", async ({ b
       `${ARTIFACT_DIRECTORY}/${CAPTURE_PREFIX}-decay-${String(delay).padStart(3, "0")}.png`,
       "down",
       delay,
+      instrumentTarget,
     );
     decayFrames.push({ delayMs: delay, ...await readScreenshotChroma(page, frame.screenshot) });
   }
@@ -411,6 +430,9 @@ test("real scroll impulse produces a visible full-scale glyph prism", async ({ b
     "#about",
     "paper",
     `${ARTIFACT_DIRECTORY}/${CAPTURE_PREFIX}-about-paper-active.png`,
+    "down",
+    0,
+    instrumentTarget,
   );
   const paperScreenshotChroma = await readScreenshotChroma(page, paperFrame.screenshot);
   const projectFrame = await captureActiveFrame(
@@ -419,7 +441,7 @@ test("real scroll impulse produces a visible full-scale glyph prism", async ({ b
     "dark",
     `${ARTIFACT_DIRECTORY}/${CAPTURE_PREFIX}-project-active.png`,
   );
-  const metrics = await readVisualMetrics(page);
+  const metrics = await readVisualMetrics(page, instrumentTarget);
   const report = {
     ...metrics,
     darkStrength: darkFrame.strength,

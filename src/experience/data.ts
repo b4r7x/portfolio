@@ -33,12 +33,52 @@ type MarkMedia = {
   readonly caption: string;
 };
 
+// The tiny-spec media is a live system map, not a screenshot. `map` carries the
+// real plan -> brief -> build -> validate -> retry topology so the instrument is
+// driven by data, not hardcoded in the renderer. Station labels come from the
+// project's own `system` steps; only the lane split, gates and rails live here.
 type TraceMedia = {
   readonly kind: "trace";
   readonly caption: string;
+  readonly map: {
+    readonly plannerSteps: readonly number[];
+    readonly implementerSteps: readonly number[];
+    readonly gates: readonly string[];
+    readonly brief: string;
+    readonly evidence: string;
+    readonly retry: string;
+    readonly escalate: string;
+    readonly plannerLabel: string;
+    readonly implementerLabel: string;
+  };
 };
 
 type ProjectMedia = VideoMedia | MarkMedia | TraceMedia;
+
+// A selectable registry rendered beneath the media: Diffgazer's five findings on
+// this repo, or the nuke-skills kit. One interaction (roving tablist + detail
+// panel) drives both shapes; the renderer only reads `kind` for its labels.
+type RegistryField = {
+  readonly label: string;
+  readonly body: string;
+};
+
+type RegistryEntry = {
+  readonly tag: string;
+  readonly head: string;
+  readonly title: string;
+  readonly locus: string;
+  readonly fields: readonly RegistryField[];
+};
+
+type CaseRegistry = {
+  readonly kind: "findings" | "skills";
+  readonly eyebrow: string;
+  readonly heading: string;
+  readonly caption: string;
+  readonly entries: readonly RegistryEntry[];
+  readonly note?: string;
+};
 
 export type ProjectVisualKind = "diffraction" | "relay" | "reactor";
 
@@ -60,6 +100,7 @@ type Project = {
   readonly intro: string;
   readonly facts: readonly ProjectFact[];
   readonly media: ProjectMedia;
+  readonly registry?: CaseRegistry;
   readonly system: readonly ProjectStep[];
   readonly decisions: readonly ProjectDecision[];
   readonly limits: string;
@@ -94,6 +135,96 @@ export const PROJECTS = [
       ],
       alt: "Diffgazer reviewing a Git diff and opening a finding in its local interface.",
       caption: "Current build / real review session / 18 seconds",
+    },
+    // Real findings from pointing Diffgazer's five lenses at this repository.
+    // Every locus is verified at file:line in this codebase; keep them honest.
+    registry: {
+      kind: "findings",
+      eyebrow: "Findings / five lenses, one repo",
+      heading: "So I ran it on this.",
+      caption: "The five lenses, pointed at this site",
+      entries: [
+        {
+          tag: "DET",
+          head: "Detective",
+          title: "Case close restores a hardcoded page title.",
+          locus: "src/experience/case-controller.ts:442",
+          fields: [
+            {
+              label: "Evidence",
+              body: "close() writes document.title = \"b4r7x — Bartek Wojtczak\", a literal copy of the <title> in index.html:35. Edit the real title and the restored one drifts out of sync with nothing to catch it.",
+            },
+            {
+              label: "Suggested fix",
+              body: "Snapshot document.title when the case opens and restore that snapshot on close instead of a second copy of the string.",
+            },
+          ],
+        },
+        {
+          tag: "SEC",
+          head: "Guardian",
+          title: "The only innerHTML write in the build.",
+          locus: "src/experience/case-controller.ts:572",
+          fields: [
+            {
+              label: "Evidence",
+              body: "The source link assembles its arrow glyph with innerHTML. The string is a static literal, so there is nothing to inject — but it is the one unescaped DOM sink in a file that uses createElement and textContent everywhere else.",
+            },
+            {
+              label: "Suggested fix",
+              body: "Build the arrow span with createElement and textContent so the file, and the app, hold zero innerHTML sinks.",
+            },
+          ],
+        },
+        {
+          tag: "PERF",
+          head: "Optimizer",
+          title: "Two throwaway arrays per animation frame.",
+          locus: "src/experience/main.ts:548",
+          fields: [
+            {
+              label: "Evidence",
+              body: "The render loop rebuilt the paper constant and a .map() result on every frame — against this codebase's own \"no per-frame allocations in render paths\" rule, stated two files over.",
+            },
+            {
+              label: "Suggested fix",
+              body: "Hoist paper to a module constant and compute the three channels inline, so the hot path allocates nothing. Fixed in place: paper is now module constants and the channels compute inline, and the per-frame state objects handed to the organism, deer and ambient field are pooled and mutated instead of reallocated.",
+            },
+          ],
+        },
+        {
+          tag: "SIM",
+          head: "Simplifier",
+          title: "Four private copies of requiredElement.",
+          locus: "case-controller · material-instrument · project-index · site-chrome",
+          fields: [
+            {
+              label: "Evidence",
+              body: "Four modules each define their own requiredElement guard, and they do not agree: three take a CSS selector, project-index takes an element id. Same name, two contracts.",
+            },
+            {
+              label: "Suggested fix",
+              body: "Extract one shared DOM helper — requiredById plus requiredBySelector — and delete the four private versions.",
+            },
+          ],
+        },
+        {
+          tag: "TEST",
+          head: "Tester",
+          title: "The dialog's focus contracts were unasserted.",
+          locus: "tests/e2e/case-studies.spec.ts",
+          fields: [
+            {
+              label: "Evidence",
+              body: "The case view is a modal dialog that must trap Tab and return focus to its trigger on close. Both are stated contracts; the e2e suite covered neither before this pass.",
+            },
+            {
+              label: "Suggested fix",
+              body: "Add Playwright checks that Tab wraps inside the open dialog and that closing returns focus to the opening trigger. Done in this pass.",
+            },
+          ],
+        },
+      ],
     },
     system: [
       {
@@ -160,6 +291,17 @@ export const PROJECTS = [
     media: {
       kind: "trace",
       caption: "Execution trace / live system map / working build",
+      map: {
+        plannerSteps: [0, 1, 2, 5],
+        implementerSteps: [3, 4],
+        gates: ["typecheck", "lint", "tests"],
+        brief: "tasks.md",
+        evidence: "evidence.json",
+        retry: "retry ≤ 3",
+        escalate: "escalate → planner",
+        plannerLabel: "planner / thinks",
+        implementerLabel: "implementer / builds",
+      },
     },
     system: [
       {
@@ -234,6 +376,87 @@ export const PROJECTS = [
       alt: "Nuke-skills radiation trefoil built from ASCII characters.",
       caption: "Repository mark / generated from the same visual system",
     },
+    // The real kit: nine skills plus one constitution, each with its own
+    // one-line contract in registry voice. The mark stays the hero of the slot.
+    registry: {
+      kind: "skills",
+      eyebrow: "Registry / nine skills, one constitution",
+      heading: "The kit.",
+      caption: "Repository skills / one-line contracts",
+      note: "npx skills add b4r7x/nuke-skills",
+      entries: [
+        {
+          tag: "01",
+          head: "nuke-audit",
+          title: "Deep multi-agent audit; emits a findings ledger and a phased fix spec, then stops.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Inspects a codebase or scope across parallel auditors and returns a findings ledger plus a self-contained fix spec. Never edits source." }],
+        },
+        {
+          tag: "02",
+          head: "nuke-code",
+          title: "The discipline under every ceremony: think, build, ship.",
+          locus: "loop",
+          fields: [{ label: "Contract", body: "THINK sets done-criteria and at least two shapes; BUILD follows the house idiom; SHIP runs the gates and a fresh validator. Nothing leaves the session unreviewed." }],
+        },
+        {
+          tag: "03",
+          head: "nuke-debug",
+          title: "One bug, with evidence: reproduce, localize, fix, verify.",
+          locus: "writes",
+          fields: [{ label: "Contract", body: "No phase begins until the previous one produced evidence, so a fix cannot ship before a failing reproduction exists." }],
+        },
+        {
+          tag: "04",
+          head: "nuke-fix",
+          title: "Executes a fix spec phase by phase to its recorded quality bar.",
+          locus: "writes",
+          fields: [{ label: "Contract", body: "The writing counterpart to audit and review. Validators always sit one tier above the implementers they check." }],
+        },
+        {
+          tag: "05",
+          head: "nuke-review",
+          title: "Reviews a diff or branch: four charter auditors plus a skeptic.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "One wave of charter auditors and a session-tier skeptic produce a verdict-first report. Never edits source." }],
+        },
+        {
+          tag: "06",
+          head: "nuke-spec",
+          title: "Turns a rough idea into a self-contained, testable build spec.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Numbered requirements with mechanically checkable acceptance criteria, then it stops — it never implements." }],
+        },
+        {
+          tag: "07",
+          head: "nuke-test",
+          title: "Writes behaviour tests proven by mutating the source until they fail.",
+          locus: "writes",
+          fields: [{ label: "Contract", body: "Judged by the bugs the tests catch, not by the coverage number they print." }],
+        },
+        {
+          tag: "08",
+          head: "nuke-think",
+          title: "Turns every reasoning dial to maximum for hard, irreversible calls.",
+          locus: "reasoning",
+          fields: [{ label: "Contract", body: "Enforces a reasoning protocol and is loadable as a judgment role — skeptic, spec-architect, reconciler — inside the other skills." }],
+        },
+        {
+          tag: "09",
+          head: "nuke-verify",
+          title: "Confirms a cheaper model's work against intent, then repairs it.",
+          locus: "writes",
+          fields: [{ label: "Contract", body: "Not just a review: it checks an implementation matches its intent and quality bar, and fixes it until clean." }],
+        },
+        {
+          tag: "00",
+          head: "constitution",
+          title: "Everyday discipline: countable triggers route the work.",
+          locus: "always on",
+          fields: [{ label: "Contract", body: "Routing is by observable size and risk, never a judgment call, and nothing is \"done\" without shown evidence and a validator's verdict." }],
+        },
+      ],
+    },
     system: [
       {
         label: "01 / route",
@@ -281,3 +504,4 @@ export const PROJECTS = [
 
 export type ProjectSlug = (typeof PROJECTS)[number]["slug"];
 export type PortfolioProject = (typeof PROJECTS)[number];
+export type { CaseRegistry, RegistryEntry, RegistryField, TraceMedia };

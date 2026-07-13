@@ -752,9 +752,18 @@ html[data-hero-blend="difference"] .hero-panel {
   opacity: 0.55;
 }
 
+/* The organism ribbon sweeps the centre-right and passes through the vertical
+   read line, so every profile line is held inside the quiet left column
+   (< ~24vw) where the sheet never reaches. Copy stays crisp; geometry stays
+   intact behind it — no carved hole. */
 .chapter-copy--profile {
   grid-column: 1 / span 6;
-  max-width: 48rem;
+  align-self: center;
+  max-width: 33rem;
+}
+
+#about .profile-summary {
+  max-width: 20rem;
 }
 
 .chapter-copy--instrument {
@@ -817,20 +826,45 @@ h2 {
   max-width: 12ch;
 }
 
+/* The facts read as a git-style profile record: a ref line, a hairline, then
+   diff `+` rows aligning marker / key / value. Same diff-registry voice as the
+   hero spec, one column so it stays in the quiet left band. Muting is opacity,
+   not colour, so it composites the same as the difference-blended copy. */
+.profile-record {
+  max-width: 20rem;
+  margin-top: clamp(2.75rem, 6vw, 4.75rem);
+}
+
+.profile-record__ref {
+  margin: 0 0 0.7rem;
+  font: 0.6rem / 1.45 var(--mono);
+  letter-spacing: 0.055em;
+  opacity: 0.46;
+}
+
 .profile-facts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 var(--edge);
-  max-width: 46rem;
-  margin: clamp(3.5rem, 8vw, 7rem) 0 0;
+  grid-template-columns: 1fr;
+  gap: 0;
+  max-width: none;
+  margin: 0;
+  border-top: 1px solid rgb(255 255 255 / 22%);
 }
 
 .profile-facts > div {
   display: grid;
-  grid-template-columns: 5.6rem 1fr;
-  gap: 1rem;
-  padding: 1rem 0;
-  border-top: 1px solid rgb(35 35 35 / 24%);
+  grid-template-columns: 1.1rem 4.6rem 1fr;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+
+.profile-facts > div::before {
+  content: "+";
+  grid-column: 1;
+  font: 0.68rem / 1.5 var(--mono);
+  opacity: 0.4;
 }
 
 .profile-facts dt,
@@ -839,15 +873,16 @@ h2 {
 }
 
 .profile-facts dt {
-  font: 0.59rem / 1.4 var(--mono);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  grid-column: 2;
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.03em;
   opacity: 0.5;
 }
 
 .profile-facts dd {
-  font-size: 0.88rem;
-  line-height: 1.4;
+  grid-column: 3;
+  font: 0.73rem / 1.5 var(--mono);
+  letter-spacing: 0.005em;
 }
 
 .material-switcher {
@@ -980,42 +1015,135 @@ html[data-experience-ready="true"] .scroll-cue {
 }
 
 .work-directory {
-  grid-column: 1 / span 4;
+  position: relative;
+  grid-column: 1 / span 5;
   display: grid;
-  margin-top: clamp(2.75rem, 6vw, 5rem);
+  /* Capped so the hairlines and the sliding ink bar always end clear of the
+     organism on the right — no rule or rectangle edge may meet the object. */
+  max-width: 28rem;
+  margin-top: clamp(2.5rem, 5vw, 4.25rem);
   border-top: 1px solid currentColor;
 }
 
+/* The active-row highlight. Inside the difference-blended copy group a #fff
+   fill reads as ink on paper and stays white on dark; the active row's text
+   flips to #000 so it inverts to paper on the bar. One shared bar slides
+   between rows via --active-y/--active-h set on hover/focus. */
+.work-directory__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 0;
+  height: var(--active-h, 0px);
+  transform: translateY(var(--active-y, 0px));
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 460ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 240ms ease;
+}
+
+.work-directory[data-active="true"] .work-directory__bar {
+  opacity: 1;
+}
+
 .work-directory a {
+  position: relative;
+  z-index: 1;
   display: grid;
-  grid-template-columns: 2.5rem 1fr auto;
-  gap: 1rem;
-  align-items: baseline;
-  min-height: 2.9rem;
+  grid-template-columns: clamp(2.1rem, 2.8vw, 2.9rem) 1fr;
+  column-gap: clamp(0.85rem, 1.5vw, 1.35rem);
+  align-items: start;
+  padding: clamp(0.9rem, 1.55vw, 1.45rem) clamp(0.55rem, 1vw, 0.9rem);
   border-bottom: 1px solid currentColor;
   color: inherit;
   text-decoration: none;
 }
 
-.work-directory a > span:first-child,
-.work-directory a > span:last-child {
-  font: 0.58rem / 1.4 var(--mono);
+.work-directory__index {
+  font: 0.62rem / 1 var(--mono);
+  letter-spacing: 0.06em;
+  opacity: 0.5;
+  transform: translateY(0.35em);
+}
+
+.work-directory__entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.work-directory__name {
+  font-weight: 480;
+  font-size: clamp(2.05rem, 3.5vw, 3.3rem);
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+
+.work-directory__status {
+  font: 0.6rem / 1.3 var(--mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  opacity: 0.48;
+  opacity: 0.5;
 }
 
-.work-directory strong {
-  font-size: clamp(0.98rem, 1.3vw, 1.2rem);
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+/* Active row sits on the ink bar: flip text to #000 so difference inverts it
+   back to paper (paper theme) / black (dark theme). Driven only by .is-active,
+   which JS pairs with the visible bar and never sets on a coarse pointer, so a
+   tap can't invert row text with no bar behind it. */
+.work-directory a.is-active .work-directory__name {
+  color: #000;
 }
 
-.work-directory a:hover strong,
-.work-directory a:focus-visible strong {
-  transform: translateX(0.35rem);
+.work-directory a.is-active .work-directory__index,
+.work-directory a.is-active .work-directory__status {
+  color: #000;
+  opacity: 0.62;
+}
+
+/* The inverted ink bar is the focus indicator (rows are script-rendered, so it
+   is always present when a row can be focused). */
+.work-directory a:focus-visible {
+  outline: none;
+}
+
+.work-readout {
+  grid-column: 1 / span 6;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-height: 3.4rem;
+  margin: clamp(1.5rem, 3vw, 2.6rem) 0 0;
+}
+
+.work-readout__glyphs {
+  font: 0.82rem / 1.3 var(--mono);
+  letter-spacing: 0.14em;
+  opacity: 0.4;
+  transition: opacity 320ms ease;
+}
+
+.work-readout[data-active="true"] .work-readout__glyphs {
+  opacity: 0.9;
+}
+
+.work-readout__caption {
+  max-width: 26rem;
+  font: 0.78rem / 1.5 var(--mono);
+  letter-spacing: 0.015em;
+  opacity: 0;
+  transform: translateY(0.4rem);
+  transition:
+    opacity 340ms ease,
+    transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.work-readout[data-active="true"] .work-readout__caption {
+  opacity: 0.55;
+  transform: none;
 }
 
 .project-index {
@@ -1140,6 +1268,54 @@ html[data-experience-ready="true"] .scroll-cue {
   flex-wrap: wrap;
   gap: 1rem 1.4rem;
   margin-top: 2.25rem;
+}
+
+/* Menu-tier hover: the rule rests quiet, then a full-contrast underline wipes
+   in from the left while the label lifts — the composed reveal the index rows
+   use, not a flat colour swap. */
+.contact-links .text-link {
+  position: relative;
+  border-bottom-color: rgb(255 255 255 / 26%);
+  transition:
+    border-color 200ms ease,
+    transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.contact-links .text-link::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.contact-links .text-link:hover,
+.contact-links .text-link:focus-visible {
+  transform: translateY(-2px);
+  border-bottom-color: transparent;
+}
+
+.contact-links .text-link:hover::after,
+.contact-links .text-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contact-links .text-link,
+  .contact-links .text-link::after {
+    transition: none;
+  }
+
+  .contact-links .text-link:hover,
+  .contact-links .text-link:focus-visible {
+    transform: none;
+    border-bottom-color: var(--page-fg);
+  }
 }
 
 .chapter--contact {
@@ -1269,25 +1445,76 @@ html[data-experience-ready="true"] .scroll-cue {
   top: 1.2rem;
   left: var(--edge);
   z-index: 3;
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
   min-height: 2.75rem;
-  padding: 0.7rem 0.9rem;
+  padding: 0.7rem 0.95rem;
   color: #fff;
-  border: 0;
-  background: #080808;
+  border: 1px solid rgb(255 255 255 / 16%);
+  background: rgb(8 8 8 / 82%);
   font: 0.65rem / 1 var(--mono);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition:
+    background 260ms ease,
+    border-color 260ms ease,
+    padding 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.case-view__close-mark {
+  display: inline-block;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.case-view__close-label {
+  display: inline-block;
+  max-width: 12rem;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    max-width 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    margin 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 200ms ease;
+}
+
+/* Scrolled past the hero, the button collapses to just the mark and darkens,
+   so it stops sitting on top of the decision titles and end-of-file rails. */
+.case-view[data-case-scrolled="true"] .case-view__close {
+  padding: 0.7rem 0.82rem;
+  background: rgb(5 5 5 / 92%);
+  border-color: rgb(255 255 255 / 30%);
+  box-shadow: 0 0.5rem 1.6rem rgb(0 0 0 / 58%);
+}
+
+.case-view[data-case-scrolled="true"] .case-view__close-label {
+  max-width: 0;
+  margin-left: -0.5rem;
+  opacity: 0;
+}
+
+.case-view[data-case-scrolled="true"] .case-view__close-mark {
+  transform: translateX(-1px);
 }
 
 .case-view__close:hover {
   color: #000;
   background: #fff;
+  border-color: #fff;
 }
 
 .case-view__close:focus-visible {
   outline: 1px solid #fff;
   outline-offset: 0.35rem;
+}
+
+.case-view__rail {
+  margin: 0 0 0.9rem;
+  font: 0.6rem / 1.4 var(--mono);
+  letter-spacing: 0.14em;
+  opacity: 0.42;
 }
 
 .case-view__hero {
@@ -1447,122 +1674,256 @@ html[data-experience-ready="true"] .scroll-cue {
   height: min(64vw, 44rem);
 }
 
-.case-view__trace {
+/* tiny-spec live system map: the plan -> brief -> build -> validate -> retry
+   loop drawn as two actor lanes, with a brief token travelling the flow. */
+.case-view__map {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  padding: clamp(2rem, 6vw, 6rem);
+  display: block;
+  width: 100%;
+  height: 100%;
   background:
     repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), rgb(255 255 255 / 3%) 10%),
     #060606;
-}
-
-.case-view__trace::before,
-.case-view__trace::after {
-  position: absolute;
-  color: rgb(255 255 255 / 24%);
-  font: clamp(0.52rem, 0.8vw, 0.68rem) / 1.5 var(--mono);
-  letter-spacing: 0.08em;
-  content: "SESSION / ACTIVE / WRITING ARTIFACTS";
-}
-
-.case-view__trace::before {
-  top: 1.25rem;
-  left: 1.25rem;
-}
-
-.case-view__trace::after {
-  right: 1.25rem;
-  bottom: 1.25rem;
-  content: "VALIDATION / EVIDENCE / RESUME";
-}
-
-.case-view__trace-track {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(var(--step-count), minmax(0, 1fr));
-  width: 100%;
-}
-
-.case-view__trace-track::before {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: rgb(255 255 255 / 25%);
-  content: "";
-}
-
-.case-view__trace-node {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: 1rem;
-  justify-items: center;
-  color: rgb(255 255 255 / 35%);
   font-family: var(--mono);
-  text-align: center;
+}
+
+.case-view__map-flow {
+  fill: none;
+  stroke: rgb(255 255 255 / 42%);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 7;
+  animation: case-map-flow 1.7s linear infinite;
+}
+
+@keyframes case-map-flow {
+  to { stroke-dashoffset: -24; }
+}
+
+.case-view__map-rail {
+  fill: none;
+  stroke: rgb(255 255 255 / 22%);
+  stroke-width: 1;
+  stroke-dasharray: 2 5;
+}
+
+.case-view__map-rail--escalate {
+  stroke: rgb(255 255 255 / 15%);
+}
+
+.case-view__map-node-ring {
+  fill: #060606;
+  stroke: rgb(255 255 255 / 34%);
+  stroke-width: 1.4;
+  transition: fill 320ms ease, stroke 320ms ease;
+}
+
+.case-view__map-node-index {
+  fill: rgb(255 255 255 / 58%);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  transition: fill 320ms ease;
+}
+
+.case-view__map-node-name {
+  fill: rgb(255 255 255 / 44%);
+  font-size: 15px;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  transition: color 320ms ease, transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: fill 320ms ease;
 }
 
-.case-view__trace-node i {
-  display: grid;
-  width: clamp(2.7rem, 4.2vw, 4rem);
-  height: clamp(2.7rem, 4.2vw, 4rem);
-  place-items: center;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  background: #060606;
-  font-size: 0.58rem;
-  font-style: normal;
+.case-view__map-node.is-active .case-view__map-node-ring {
+  fill: #fff;
+  stroke: #fff;
 }
 
-.case-view__trace-node b {
-  font-size: clamp(0.48rem, 0.72vw, 0.63rem);
-  font-weight: 400;
+.case-view__map-node.is-active .case-view__map-node-index {
+  fill: #060606;
+}
+
+.case-view__map-node.is-active .case-view__map-node-name {
+  fill: #fff;
+}
+
+.case-view__map-actor {
+  fill: rgb(255 255 255 / 32%);
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.case-view__map-label {
+  fill: rgb(255 255 255 / 40%);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.case-view__map-label--brief {
+  fill: rgb(255 255 255 / 66%);
+}
+
+.case-view__map-gate {
+  fill: rgb(255 255 255 / 36%);
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 
-.case-view__trace-node.is-active {
+.case-view__map-token-body {
+  fill: #fff;
+}
+
+.case-view__map-token-label {
+  fill: #060606;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+}
+
+/* Findings / skill registry: one interaction (roving tablist + detail panel)
+   for Diffgazer's five lenses on this repo and the nuke-skills kit. */
+.case-view__registry {
+  padding-bottom: clamp(10rem, 17vw, 17rem);
+}
+
+.case-view__registry[hidden] {
+  display: none;
+}
+
+.case-view__registry-body {
+  display: grid;
+  grid-template-columns: minmax(20rem, 7fr) minmax(19rem, 5fr);
+  gap: clamp(2.5rem, 6vw, 6rem);
+}
+
+.case-view__registry-list {
+  align-self: start;
+  border-top: 1px solid rgb(255 255 255 / 24%);
+}
+
+.case-view__registry-row {
+  display: grid;
+  grid-template-columns: 3.2rem 8rem 1fr;
+  grid-template-areas:
+    "tag head loc"
+    "tag title title";
+  gap: 0.35rem 1rem;
+  align-items: baseline;
+  width: 100%;
+  padding: 1.05rem 0.4rem 1.05rem 0;
+  color: rgb(255 255 255 / 48%);
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 16%);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 240ms ease, background 240ms ease, padding-left 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.case-view__registry-tag {
+  grid-area: tag;
+  font: 0.56rem / 1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.case-view__registry-head {
+  grid-area: head;
+  font: 0.74rem / 1.2 var(--mono);
+  letter-spacing: 0.02em;
+}
+
+.case-view__registry-title-line {
+  grid-area: title;
+  font-size: 0.94rem;
+  line-height: 1.32;
+  letter-spacing: -0.01em;
+}
+
+.case-view__registry-loc {
+  grid-area: loc;
+  font: 0.55rem / 1.3 var(--mono);
+  letter-spacing: 0.01em;
+  text-align: right;
+  opacity: 0.5;
+}
+
+.case-view__registry-row:hover,
+.case-view__registry-row:focus-visible,
+.case-view__registry-row[aria-selected="true"] {
   color: #fff;
-  transform: translateY(-0.65rem);
 }
 
-.case-view__trace-pulse {
-  position: absolute;
-  top: 50%;
-  left: var(--active-position, 0%);
-  width: clamp(5rem, 11vw, 10rem);
-  height: clamp(5rem, 11vw, 10rem);
-  border: 1px solid rgb(255 255 255 / 34%);
-  border-radius: 50%;
-  box-shadow: 0 0 4rem rgb(255 255 255 / 12%);
-  transform: translate(-50%, -50%);
-  transition: left 720ms cubic-bezier(0.16, 1, 0.3, 1);
+.case-view__registry-row[aria-selected="true"] {
+  padding-left: 0.85rem;
+  background: rgb(255 255 255 / 4%);
+  box-shadow: inset 2px 0 #fff;
 }
 
-.case-view__trace-pulse::before,
-.case-view__trace-pulse::after {
-  position: absolute;
-  inset: 16%;
-  border: 1px dashed rgb(255 255 255 / 28%);
-  border-radius: 50%;
-  content: "";
-  animation: case-orbit 12s linear infinite;
+.case-view__registry-row:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: -1px;
 }
 
-.case-view__trace-pulse::after {
-  inset: 35%;
-  border-style: solid;
-  animation-direction: reverse;
-  animation-duration: 7s;
+.case-view__registry-detail {
+  align-self: start;
+  padding-top: 1.2rem;
+  border-top: 1px solid rgb(255 255 255 / 58%);
 }
 
-@keyframes case-orbit {
-  to { transform: rotate(1turn); }
+.case-view__registry-locus {
+  margin: 0 0 2rem;
+  color: rgb(255 255 255 / 68%);
+  font: 0.62rem / 1.4 var(--mono);
+  letter-spacing: 0.03em;
+  word-break: break-word;
+}
+
+.case-view__registry-field + .case-view__registry-field {
+  margin-top: 1.8rem;
+}
+
+.case-view__registry-field-label {
+  margin: 0 0 0.6rem;
+  font: 0.55rem / 1.4 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.5;
+}
+
+.case-view__registry-field-body {
+  margin: 0;
+  color: rgb(255 255 255 / 84%);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.case-view__registry-caption {
+  margin: clamp(2.5rem, 5vw, 4rem) 0 0;
+  font: 0.6rem / 1.4 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.45;
+}
+
+@media (max-width: 48rem) {
+  .case-view__registry-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+
+  .case-view__registry-row {
+    grid-template-columns: 3rem 1fr;
+    grid-template-areas:
+      "tag head"
+      "tag title"
+      "tag loc";
+  }
+
+  .case-view__registry-loc {
+    text-align: left;
+  }
 }
 
 .case-view__system,
@@ -1739,19 +2100,60 @@ html[data-experience-ready="true"] .scroll-cue {
   line-height: 1.55;
 }
 
-.case-view__actions {
-  display: flex;
-  justify-content: flex-end;
+.case-view__footer {
+  display: grid;
+  gap: 1.7rem;
   padding-top: clamp(4rem, 8vw, 8rem);
+  border-top: 1px solid rgb(255 255 255 / 22%);
+}
+
+.case-view__footer-rail {
+  margin: 0;
+  font: 0.58rem / 1.4 var(--mono);
+  letter-spacing: 0.1em;
+  opacity: 0.4;
+}
+
+.case-view__install {
+  display: inline-flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-self: start;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: rgb(255 255 255 / 3%);
+}
+
+.case-view__install-label {
+  font: 0.55rem / 1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.5;
+}
+
+.case-view__install-code {
+  color: #fff;
+  font: 0.8rem / 1 var(--mono);
+  letter-spacing: 0.01em;
+}
+
+.case-view__footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem 3rem;
+  align-items: end;
+  justify-content: space-between;
 }
 
 .case-view__source-link {
   display: inline-flex;
-  gap: clamp(3rem, 8vw, 8rem);
+  gap: clamp(2rem, 6vw, 6rem);
   align-items: center;
   justify-content: space-between;
-  min-width: min(100%, 24rem);
+  min-width: min(100%, 22rem);
   padding: 1.2rem 0;
+  color: #fff;
   border-bottom: 1px solid #fff;
   font: 0.68rem / 1 var(--mono);
   letter-spacing: 0.05em;
@@ -1765,6 +2167,44 @@ html[data-experience-ready="true"] .scroll-cue {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   opacity: 0.48;
+}
+
+.case-view__next-link {
+  display: inline-flex;
+  gap: 0.9rem;
+  align-items: baseline;
+  padding: 1.2rem 0;
+  color: #fff;
+  border-bottom: 1px solid rgb(255 255 255 / 40%);
+  font: 0.68rem / 1 var(--mono);
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: border-color 240ms ease, gap 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.case-view__next-link:hover,
+.case-view__next-link:focus-visible {
+  gap: 1.5rem;
+  border-color: #fff;
+}
+
+.case-view__next-link:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: 0.35rem;
+}
+
+.case-view__next-label {
+  opacity: 0.5;
+}
+
+.case-view__next-mark {
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.case-view__next-link:hover .case-view__next-mark,
+.case-view__next-link:focus-visible .case-view__next-mark {
+  transform: translateX(0.3rem);
 }
 
 .case-view[hidden] {
@@ -1792,7 +2232,7 @@ html[data-case-open="true"] body {
   position: absolute;
   top: var(--glyph-y);
   left: var(--glyph-x);
-  font-size: clamp(0.68rem, 1vw, 0.92rem);
+  font-size: clamp(0.78rem, 1.12vw, 1.04rem);
   opacity: 0;
   will-change: transform, opacity;
 }
@@ -1800,22 +2240,22 @@ html[data-case-open="true"] body {
 .contact-glyph-basin {
   position: absolute;
   right: -7%;
-  bottom: 4.8rem;
+  bottom: 3.2rem;
   left: -7%;
   z-index: 1;
   margin: 0;
   overflow: hidden;
-  color: #eee;
-  font: clamp(0.46rem, 1.1vw, 0.74rem) / 0.94 var(--mono);
-  letter-spacing: 0.02em;
+  color: #f3f3f3;
+  font: clamp(0.47rem, 1.12vw, 0.76rem) / 1.02 var(--mono);
+  letter-spacing: 0.05em;
   text-align: center;
   white-space: pre;
   opacity: 0;
   clip-path: polygon(0 28%, 10% 18%, 20% 31%, 31% 13%, 42% 27%, 52% 5%, 63% 23%, 74% 10%, 85% 29%, 93% 17%, 100% 25%, 100% 100%, 0 100%);
   transform-origin: bottom;
   will-change: transform, opacity;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
 }
 
 .site-footer {
@@ -2091,7 +2531,6 @@ noscript {
 
   .work-intro {
     position: relative;
-    z-index: 3;
     min-height: 82svh;
   }
 
@@ -2101,20 +2540,33 @@ noscript {
     grid-column: 1 / -1;
   }
 
+  /* The z-index that lifts the copy above the fixed canvas must live on the
+     difference-blended group itself (2026-07-13, mobile pass). Putting it on
+     the .work-intro parent made that parent a stacking context, isolating the
+     child's mix-blend-mode so it composited against black and rendered every
+     name white-on-paper. On .work-intro__copy the blend reaches the page
+     backdrop again — dark on paper, inverted white over the organism — the
+     same way .chapter-copy carries its own z-index. */
   .work-intro__copy {
+    position: relative;
+    z-index: 3;
     display: block;
   }
 
   .work-directory {
-    margin-top: 4rem;
+    margin-top: 3rem;
   }
 
   .work-directory a {
-    grid-template-columns: 2rem 1fr;
-    min-height: 3.2rem;
+    grid-template-columns: 1.75rem 1fr;
+    padding: 1.1rem 0.3rem;
   }
 
-  .work-directory a > span:last-child {
+  .work-directory__name {
+    font-size: clamp(1.85rem, 9vw, 2.6rem);
+  }
+
+  .work-readout {
     display: none;
   }
 
@@ -2180,24 +2632,15 @@ noscript {
     height: min(78vw, 25rem);
   }
 
-  .case-view__trace {
-    padding: 2rem 0.75rem;
+  .case-view__map-node-index,
+  .case-view__map-node-name {
+    font-size: 19px;
   }
 
-  .case-view__trace-node {
-    gap: 0.7rem;
-  }
-
-  .case-view__trace-node i {
-    width: 2.4rem;
-    height: 2.4rem;
-  }
-
-  .case-view__trace-node b {
-    max-width: 7ch;
-    overflow: hidden;
-    font-size: 0.43rem;
-    text-overflow: ellipsis;
+  .case-view__map-actor,
+  .case-view__map-label,
+  .case-view__map-gate {
+    font-size: 17px;
   }
 
   .case-view__section-heading {
@@ -2281,8 +2724,10 @@ noscript {
     margin-top: 2rem;
   }
 
-  .case-view__actions {
-    justify-content: flex-start;
+  .case-view__footer-links {
+    flex-direction: column;
+    align-items: start;
+    gap: 2rem;
   }
 
   .site-footer {
@@ -2312,9 +2757,6 @@ noscript {
   .site-footer__actions {
     grid-row: 5;
     justify-content: flex-start;
-  }
-
-  .contact-glyph-field {
   }
 
   .contact-glyph-basin {
@@ -2362,8 +2804,7 @@ noscript {
 
   .loader i,
   .scroll-cue i,
-  .case-view__trace-pulse::before,
-  .case-view__trace-pulse::after {
+  .case-view__map-flow {
     animation: none;
   }
 
@@ -2380,20 +2821,29 @@ noscript {
   .site-mark__name,
   .site-index__mark,
   .case-view__video,
-  .case-view__trace-node,
-  .case-view__trace-pulse,
+  .case-view__close,
+  .case-view__close-label,
+  .case-view__close-mark,
+  .case-view__map-node-ring,
+  .case-view__map-node-index,
+  .case-view__map-node-name,
+  .case-view__registry-row,
+  .case-view__next-link,
+  .case-view__next-mark,
   .site-footer__actions a {
     transition: none;
   }
 
-  .work-directory a:hover strong,
-  .work-directory a:focus-visible strong {
-    transform: none;
+  .work-directory__bar,
+  .work-readout__glyphs,
+  .work-readout__caption {
+    transition: none;
   }
 
   .case-view__step:hover,
   .case-view__step:focus-visible,
-  .case-view__step[aria-selected="true"] {
+  .case-view__step[aria-selected="true"],
+  .case-view__registry-row[aria-selected="true"] {
     padding-left: 0;
   }
 

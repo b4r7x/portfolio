@@ -23,8 +23,11 @@ const CASE_REFERENCE_STATE = {
 } as const satisfies Readonly<Record<ProjectVisualKind, number>>;
 
 const CONTACT_REFERENCE_STATE = 7;
-const REFERENCE_MOBILE_SCALES = [0.84, 0.52, 0.52, 0.5, 0.5, 0.36, 0.48, 0.8, 0.52, 0.4, 0.5] as const;
-const REFERENCE_MOBILE_Y_OFFSETS = [0, -1.55, -1.82, -1.98, -1.25, -2, -2.1, 0, 0, 0, 0] as const;
+// 2026-07-13: diffraction journey (index 4) lowered 0.5/-1.25 -> 0.44/-1.72 —
+// at 500x844 the aperture's top arc grazed the SHAPE/BUILT WITH preview facts;
+// nuke-skills' clearance (-2.1) is the mobile bar (real-Chrome verified).
+const REFERENCE_MOBILE_SCALES = [0.84, 0.52, 0.52, 0.5, 0.44, 0.36, 0.48, 0.8, 0.52, 0.4, 0.5] as const;
+const REFERENCE_MOBILE_Y_OFFSETS = [0, -1.55, -1.82, -1.98, -1.72, -2, -2.1, 0, 0, 0, 0] as const;
 const BASE_TRANSITION_STRENGTHS = [0.34, 1, 0.72] as const;
 const PROJECT_TRANSITION_STRENGTHS = [0.82, 0.9, 0.76] as const;
 
