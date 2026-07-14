@@ -331,14 +331,38 @@ organism.
 
 - “Still here?” is acceptable because it is small and self-aware, not a sales
   billboard.
-- Letters/glyphs may fall into an ASCII basin as the contact section resolves.
-- Footer should feel like a final scene/reveal, not a default row of links.
-- The footer signature is **Patch Current**: a seeded ASCII field shaped by
-  merging implicit flows, using source-control glyphs and quiet `diff`,
-  `commit`, `patch`, `fix`, and `feat` vocabulary. At rest it is temporally
-  calm; a fine pointer bends the current and exposes a restrained CMYK fringe.
-  Reduced-motion and touch profiles receive one deterministic static frame.
-- Email and GitHub remain obvious and keyboard accessible.
+- The footer signature is **THE DIFF** (it replaces the old Patch Current
+  canvas field, which is gone along with the contact DOM glyph field and its
+  ASCII basin). It runs entirely on the fixed WebGL canvas: as the final section
+  scrolls in, the scattered organism glyph cloud fades out and the 3000-glyph
+  **deer** reassembles crown-first — the exact reverse of its scroll-out erosion
+  — right-of-center on black.
+- Footer-reveal progress then rewrites the deer into a **wolf head**, framed as a
+  git patch. The glyph set is partitioned once from a seeded stream into three
+  diff roles: travelers flow deer→wolf, deletions dim and sink away, additions
+  ignite fresh at the wolf. A single restrained CMY snap peaks at the apply
+  instant (~0.82); once the wolf holds it breathes almost imperceptibly.
+- Every driver is a closed-form function of scroll (no accumulated state), so the
+  scrub is exactly reversible: scrolling back up re-forms the deer, returns the
+  cloud, fades the diff header, and unscrambles the caption along the identical
+  path.
+- A viewport-pinned diff header reveals with `--ending-progress`:
+  `--- a/deer` / `+++ b/wolf` / `you're looking at unstaged changes.` It sits in
+  the empty left column (top-left on mobile) so it stays legible against the wolf
+  rather than scrolling out of the section before the change lands.
+- The status caption scrambles from **"unstaged changes / deer -> wolf"** to
+  **"patch applied cleanly"** above progress 0.82 (with hysteresis so it does not
+  flap), and the identity signs off as a git patch trailer
+  (`--` / `b4r7x / bartek wojtczak / łódź, pl / 2026`).
+- The wolf head loads as an **uncompressed** GLB and is sampled with the same
+  plain `GLTFLoader` as the deer — no Draco decoder is wired into the app, so the
+  asset must ship without `KHR_draco_mesh_compression` or the morph silently
+  no-ops and the deer just holds.
+- Reduced-motion and touch profiles receive the deterministic, already-resolved
+  static wolf (no storm, no breath, no CMY), never the animated scrub; the
+  caption settles straight to its resolved line.
+- Email, GitHub, and “Back to top” stay real DOM links in the footer — the
+  single canonical set — obvious, keyboard accessible, with a glyph-roll hover.
 - No autoplay sound.
 
 ## Header and navigation

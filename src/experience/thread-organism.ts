@@ -1121,6 +1121,7 @@ export class ThreadOrganism {
   private readonly strands: number;
   private readonly samples: number;
   private intro = 0;
+  private contactResolve = 0;
   private lastCameraFov = -1;
   private materialPreview: MaterialPreviewMode | null = null;
   private previewMix = 0;
@@ -1261,6 +1262,15 @@ export class ThreadOrganism {
       this.deerField.wireMaterial.color.setScalar(foreground);
       this.deerField.pointMaterial.color.setScalar(foreground);
     }
+  }
+
+  // The DIFF ending: main.ts fades the scattered contact cloud out as the deer
+  // re-forms. Stored as a factor and folded into materialPresence in update(),
+  // so update() stays the single writer of uMaterialOpacity and scrubbing back
+  // (resolve -> 0) restores the cloud along the same path. 0 = cloud present,
+  // 1 = fully gone.
+  setContactResolve(resolve: number): void {
+    this.contactResolve = clamp(resolve);
   }
 
   // The strand centerlines of one visual state (midpoint of the two ribbon
@@ -1437,7 +1447,8 @@ export class ThreadOrganism {
     // way the old sculptures did instead of fighting the text.
     const machineWeight = Math.max(diffWeight, relayWeight, nukeWeight);
     const materialPresence = caseMaterialPresence
-      * (frame.mobile && !caseActive ? 1 - machineWeight * 0.45 : 1);
+      * (frame.mobile && !caseActive ? 1 - machineWeight * 0.45 : 1)
+      * (1 - this.contactResolve);
 
     this.uniforms.uFromLayer.value = fromIndex;
     this.uniforms.uToLayer.value = toIndex;

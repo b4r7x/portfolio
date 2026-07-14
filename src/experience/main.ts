@@ -52,7 +52,6 @@ const WEBGL_COPY_SELECTOR = [
   ".project__preview-facts dd",
   ".project__open-label",
   ".project__actions > .project__link",
-  ".contact-links > .text-link",
 ].join(",");
 
 // Paper-panel base colour; the page background is this scaled by inversion.
@@ -145,6 +144,10 @@ class Experience {
   private deerY = 0.05;
   private readonly morphMatrix = new Matrix4();
   private readonly journeyCopies: readonly HTMLElement[];
+  // Footer reveal progress ("0.00".."1.00"), published every scroll frame by
+  // site-chrome.ts; drives the deer->wolf morph at the ending. Cached once,
+  // parsed per frame (cheap), fallback 0 if the footer is ever absent.
+  private readonly footer = document.querySelector<HTMLElement>(".site-footer");
   private journeyAnchors: readonly number[] = [];
   private scrollPosition = 0;
   private scrollTarget = 0;
@@ -677,6 +680,17 @@ class Experience {
       : rawStatePosition;
     this.updateCopy(statePosition);
 
+    // "THE DIFF" ending: across the final journey segment the scattered contact
+    // cloud re-converges into the deer, then the deer morphs to the wolf. Every
+    // driver here is a closed-form function of scroll (statePosition, and the
+    // footer progress read in the deer block below) with no accumulated state,
+    // so scrubbing down and back up traces the identical path. endingApproach
+    // is the last segment mapped 0..1; setContactResolve fades the organism's
+    // cloud out (fully gone by 0.85, before the deer finishes reassembling) and
+    // is applied before organism.update() so its opacity has no frame lag.
+    const endingApproach = clamp(statePosition - (this.journeyNodes.length - 2));
+    this.organism.setContactResolve(smooth(endingApproach / 0.85));
+
     const motionEnabled = !this.mobile
       && !this.reducedMotion.matches
       && !this.diagnosticsFrozen
@@ -790,8 +804,20 @@ class Experience {
       .multiply(this.organism.root.matrix);
     const morphOn = this.mobile || this.reducedMotion.matches ? 0 : 1;
     const morphFade = clamp((statePosition - 1.02) / 0.3);
+    // Reassembly: over the final segment the deer's exit channels (scatter,
+    // morph, survivor fade — all saturated to "streamed away" by now) are wound
+    // back to their assembled-pose values, so the shed glyphs fly back into the
+    // silhouette instead of popping. reassemble is a pure function of
+    // endingApproach, so scrolling up scatters them again along the same path;
+    // reassembleGate multiplies each saturated channel down to 0 as it arrives.
+    const reassemble = smooth(endingApproach);
+    const reassembleGate = 1 - reassemble;
+    const wolfProgress = this.footer !== null
+      ? clamp(Number.parseFloat(this.footer.dataset.progress ?? "") || 0)
+      : 0;
     this.glyphDeer.root.visible = this.caseView.kind !== "case"
-      && (deerScatter < 0.98 || (morphOn === 1 && morphFade < 1));
+      && (deerScatter < 0.98 || (morphOn === 1 && morphFade < 1)
+        || endingApproach > 0 || wolfProgress > 0);
     this.deerState.time = this.motionTime;
     this.deerState.intro = this.introChannels.assemble;
     this.deerState.storm = this.introChannels.storm;
@@ -800,13 +826,19 @@ class Experience {
     // uPrism which is already 0 in those modes.
     this.deerState.stormOn = this.mobile || this.reducedMotion.matches ? 0 : 1;
     this.deerState.pulse = this.introChannels.pulse;
-    this.deerState.scatter = deerScatter;
-    this.deerState.morph = smooth((deerScatter - 0.34) / 0.46);
+    this.deerState.scatter = deerScatter * reassembleGate;
+    this.deerState.morph = smooth((deerScatter - 0.34) / 0.46) * reassembleGate;
     this.deerState.morphOn = morphOn;
-    this.deerState.morphFade = morphFade;
+    this.deerState.morphFade = morphFade * reassembleGate;
     this.deerState.paper = inversion;
     this.deerState.prism = this.trailMode.kind === "interactive" ? 1 : 0;
     this.deerState.splitX = splitX;
+    // Wolf morph rides the footer reveal, gated so it only engages once the
+    // deer has finished reassembling (smoothstep 0.85..1 of endingApproach); on
+    // short viewports where the contact approach and footer reveal overlap the
+    // gate keeps deer assembly dominant. setWolfMorph is a safe no-op until the
+    // wolf GLB loads (contract with glyph-block-deer.ts).
+    this.glyphDeer.setWolfMorph(wolfProgress * smooth((endingApproach - 0.85) / 0.15));
     this.glyphDeer.update(this.deerState);
 
     // The hero's air thins out as the metamorphosis takes the stage and is

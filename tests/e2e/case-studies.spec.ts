@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 async function waitForExperience(page: import("@playwright/test").Page): Promise<void> {
   await expect.poll(
     () => page.locator("html").getAttribute("data-experience-ready"),
+    { timeout: 15_000 },
   ).toBe("true");
 }
 

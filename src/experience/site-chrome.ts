@@ -45,15 +45,6 @@ const TITLE_GLYPH_PATHS = [
 
 const ROLL_GLYPHS = "B4R7X{}[]<>/\\01_+*";
 
-type FieldGlyph = {
-  readonly element: HTMLElement;
-  readonly opacity: number;
-  readonly distance: number;
-  readonly drift: number;
-  readonly rotation: number;
-  readonly delay: number;
-};
-
 function clamp(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
@@ -128,54 +119,6 @@ function createContactGlyphTitle(element: HTMLHeadingElement) {
 
   resize();
   return { resize, setProgress };
-}
-
-function createFieldGlyphs(field: HTMLElement): readonly FieldGlyph[] {
-  return Array.from(field.querySelectorAll<HTMLElement>("[data-contact-glyph]"), (element, index) => {
-    const parsedOpacity = Number.parseFloat(element.style.getPropertyValue("--glyph-opacity"));
-    return {
-      element,
-      opacity: Number.isFinite(parsedOpacity) ? parsedOpacity : 0.4,
-      distance: 230 + (index % 7) * 38,
-      drift: Math.sin((index + 1) * 2.17) * (22 + (index % 5) * 9),
-      rotation: (index % 2 === 0 ? -1 : 1) * (24 + (index % 6) * 7),
-      delay: (index % 6) * 0.035,
-    };
-  });
-}
-
-function setContactFieldProgress(
-  glyphs: readonly FieldGlyph[],
-  basin: HTMLElement,
-  progress: number,
-  staticMotion: boolean,
-): void {
-  const resolved = staticMotion ? 1 : clamp(progress);
-  glyphs.forEach((glyph) => {
-    const local = clamp((resolved - glyph.delay) / (1 - glyph.delay));
-    const eased = easeOutCubic(local);
-    if (local >= 0.999) {
-      glyph.element.style.opacity = glyph.opacity.toFixed(3);
-      glyph.element.style.transform = "none";
-      glyph.element.style.willChange = "auto";
-      return;
-    }
-    glyph.element.style.opacity = (glyph.opacity * clamp(local / 0.24)).toFixed(3);
-    glyph.element.style.transform = `translate3d(${(glyph.drift * (1 - eased)).toFixed(2)}px, ${(-glyph.distance * (1 - eased)).toFixed(2)}px, 0) rotate(${(glyph.rotation * (1 - eased)).toFixed(2)}deg)`;
-    glyph.element.style.willChange = "transform, opacity";
-  });
-
-  const basinProgress = clamp((resolved - 0.18) / 0.82);
-  if (basinProgress >= 0.999) {
-    basin.style.opacity = "0.78";
-    basin.style.transform = "none";
-    basin.style.willChange = "auto";
-    return;
-  }
-  const easedBasin = easeOutCubic(basinProgress);
-  basin.style.opacity = (basinProgress * 0.78).toFixed(3);
-  basin.style.transform = `translate3d(0, ${(-150 * (1 - easedBasin)).toFixed(2)}px, 0)`;
-  basin.style.willChange = "transform, opacity";
 }
 
 function requiredElement<T extends Element>(
@@ -313,6 +256,55 @@ function createIndexReveal(index: HTMLDetailsElement, reducedMotion: MediaQueryL
   return { play, stop };
 }
 
+const STATUS_RESOLVED = "patch applied cleanly";
+
+function createStatusDecode(element: HTMLElement, reducedMotion: MediaQueryList) {
+  const resting = element.textContent ?? "";
+  let applied = false;
+  let frame: number | null = null;
+
+  const settle = (text: string): void => {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    element.textContent = text;
+  };
+
+  const decodeTo = (text: string): void => {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    if (reducedMotion.matches) {
+      settle(text);
+      return;
+    }
+    const started = performance.now();
+    const draw = (timestamp: number): void => {
+      const elapsed = timestamp - started;
+      element.textContent = Array.from(text, (character, position) => {
+        if (character === " ") return character;
+        if (elapsed >= 90 + position * 24) return character;
+        const glyphIndex = position * 7 + Math.floor(elapsed / 48) * 3;
+        return DECODE_GLYPHS[glyphIndex % DECODE_GLYPHS.length] ?? character;
+      }).join("");
+      if (elapsed < 90 + (text.length - 1) * 24) frame = requestAnimationFrame(draw);
+      else settle(text);
+    };
+    frame = requestAnimationFrame(draw);
+  };
+
+  return {
+    // Hysteresis so the caption doesn't flap at the threshold.
+    update(progress: number): void {
+      if (!applied && progress > 0.82) {
+        applied = true;
+        decodeTo(STATUS_RESOLVED);
+      } else if (applied && progress < 0.62) {
+        applied = false;
+        decodeTo(resting);
+      }
+    },
+  };
+}
+
 export function startSiteChrome(): void {
   const root = document.documentElement;
   const section = requiredElement("[data-chrome-section]", HTMLElement);
@@ -325,20 +317,19 @@ export function startSiteChrome(): void {
   const indexNote = requiredElement("[data-index-note-line]", HTMLElement);
   const contact = requiredElement("#contact", HTMLElement);
   const contactTitle = requiredElement("#contact-title", HTMLHeadingElement);
-  const contactField = requiredElement("[data-contact-glyph-field]", HTMLElement);
-  const contactBasin = requiredElement(".contact-glyph-basin", HTMLElement);
   const footer = requiredElement(".site-footer", HTMLElement);
   const skipLink = requiredElement(".skip-link", HTMLAnchorElement);
   const main = requiredElement("#content", HTMLElement);
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const glyphTitle = createContactGlyphTitle(contactTitle);
-  const fieldGlyphs = createFieldGlyphs(contactField);
   const indexLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>("[data-index-target]"));
   const journeyNodes = Array.from(document.querySelectorAll<HTMLElement>("[data-journey]"));
   if (journeyNodes.length !== JOURNEY_STATES.length) return;
 
   startMenuField();
   const indexReveal = createIndexReveal(index, reducedMotion);
+  const footerStatus = requiredElement("[data-footer-status]", HTMLElement);
+  const statusDecode = createStatusDecode(footerStatus, reducedMotion);
 
   let anchors = measureJourney(journeyNodes);
   let activeIndex = -1;
@@ -346,6 +337,8 @@ export function startSiteChrome(): void {
   let frameRequest: number | null = null;
 
   document.querySelectorAll<HTMLElement>(".site-index__nav a > span:last-child")
+    .forEach((label) => bindGlyphRoll(label, reducedMotion));
+  document.querySelectorAll<HTMLElement>(".site-footer__actions a > span:first-child")
     .forEach((label) => bindGlyphRoll(label, reducedMotion));
 
   // Closing collapses the overlay back toward the toggle before the details
@@ -403,18 +396,30 @@ export function startSiteChrome(): void {
       (window.innerHeight - contactBounds.top) / Math.max(1, window.innerHeight * 0.95),
     );
     glyphTitle.setProgress(contactProgress * 1.08, reducedMotion.matches);
-    setContactFieldProgress(fieldGlyphs, contactBasin, contactProgress, reducedMotion.matches);
 
     const maximum = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    const footerVisible = window.scrollY >= maximum - footer.offsetHeight * 0.78;
-    footer.inert = root.dataset.caseOpen === "true" || !footerVisible;
-    footer.dataset.revealed = String(footerVisible);
+    const reveal = Math.max(1, footer.offsetHeight);
+    const footerProgress = clamp((window.scrollY - (maximum - reveal)) / reveal);
+    footer.inert = root.dataset.caseOpen === "true" || footerProgress <= 0.02;
+    footer.dataset.revealed = String(footerProgress > 0.02);
+    footer.dataset.progress = footerProgress.toFixed(2);
+    footer.style.setProperty("--footer-progress", footerProgress.toFixed(3));
+    root.style.setProperty("--ending-progress", footerProgress.toFixed(3));
+    statusDecode.update(footerProgress);
   };
 
   const requestUpdate = (): void => {
     if (frameRequest !== null) return;
     frameRequest = requestAnimationFrame(update);
   };
+
+  const footerResize = new ResizeObserver(() => {
+    const measured = Math.round(footer.getBoundingClientRect().height);
+    root.style.setProperty("--footer-reveal", `${measured}px`);
+    anchors = measureJourney(journeyNodes);
+    requestUpdate();
+  });
+  footerResize.observe(footer);
 
   window.addEventListener("scroll", requestUpdate, { passive: true });
   window.addEventListener("resize", () => {
@@ -492,7 +497,6 @@ export function startSiteChrome(): void {
   if (canvas instanceof HTMLCanvasElement) {
     canvas.addEventListener("webglcontextlost", () => {
       glyphTitle.setProgress(1, true);
-      setContactFieldProgress(fieldGlyphs, contactBasin, 1, true);
     });
   }
 

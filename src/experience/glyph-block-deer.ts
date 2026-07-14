@@ -18,9 +18,11 @@ import {
   ShaderMaterial,
   Vector2,
   Vector3,
-  type BufferGeometry,
+  BufferGeometry,
 } from "three";
 import { MeshSurfaceSampler } from "three/addons/math/MeshSurfaceSampler.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const ATLAS_GRID = 8;
 const ATLAS_CELL = 96;
@@ -31,6 +33,24 @@ const ATLAS_FONT_LOAD = '700 72px "Fragment Mono"';
 // GLB surface, normalized to height 1.0. Three size classes give the texture
 // typographic rhythm — sparse large anchors over a body of small glyphs.
 const GLYPH_COUNT = 3000;
+
+// THE DIFF ending. At the end of the scroll the settled deer is rewritten into
+// a wolf head, framed as a git patch. The deer instances are partitioned once
+// (from a seeded stream, so it is identical every load and reversible with the
+// morph) into three diff roles: travelers flow deer -> wolf, deletions are
+// struck out and sink away, additions ignite fresh at the wolf. Travel stays
+// the majority so the metamorphosis dominates; deletions and additions are the
+// diff's accents.
+const END_DELETION_FRACTION = 0.22;
+const END_ADDITION_FRACTION = 0.16;
+const END_CLASS_TRAVEL = 0;
+const END_CLASS_DELETION = 1;
+const END_CLASS_ADDITION = 2;
+// 225 deg yaw. In pure profile the low-poly wolf reads as an arrow; the
+// three-quarter view gives a clear muzzle and ear and aims the snout left,
+// back toward where the deer stood. (Prototype iteration 2.)
+const WOLF_YAW = 3.93;
+const WOLF_MODEL_URL = "3d/wolf_head.glb";
 
 export type GlyphBlockDeerState = {
   time: number;
@@ -60,7 +80,12 @@ export type StrandTargets = {
 
 export type GlyphBlockDeer = {
   readonly root: Group;
+  readonly wolfReady: boolean;
   update(state: GlyphBlockDeerState): void;
+  // Scrubs the ending deer -> wolf diff. A pure function of progress (0..1),
+  // reversible both ways. A safe no-op until the wolf GLB has loaded (or if it
+  // failed to load), so the deer simply holds.
+  setWolfMorph(progress: number): void;
   dispose(): void;
 };
 
@@ -99,6 +124,8 @@ const vertexShader = /* glsl */ `
   attribute float aFall;
   attribute float aAnatomy;
   attribute float aPrintX;
+  attribute vec3 aWolfTarget;
+  attribute vec2 aEnd; // x: diff role (0 travel, 1 delete, 2 add), y: stagger hash
 
   uniform float uTime;
   uniform float uIntro;
@@ -112,6 +139,8 @@ const vertexShader = /* glsl */ `
   uniform vec2 uMorphGrid;
   uniform mat4 uMorphMatrix;
   uniform float uMorphFade;
+  uniform float uWolfMorph;
+  uniform vec3 uWolfCenter;
 
   varying vec2 vUv;
   varying vec2 vCell;
@@ -119,6 +148,8 @@ const vertexShader = /* glsl */ `
   varying float vFringe;
   varying float vFade;
   varying float vLock;
+  varying float vEndBright;
+  varying float vEndBurst;
 
   void main() {
     vUv = uv;
@@ -306,6 +337,87 @@ const vertexShader = /* glsl */ `
     // dies mid-fall, so the long transit stays monochrome. At rest the deer
     // is pure monochrome too.
     vFringe = smoothstep(0.04, 0.25, r) * (1.0 - smoothstep(0.45, 0.8, r));
+
+    // --------------------------------------------------------------------
+    //  THE DIFF ending. The settled deer is rewritten into a wolf head,
+    //  formatted as a git patch. Everything here is a pure function of
+    //  uWolfMorph, so scrolling runs it forward (deer -> wolf) and back
+    //  (wolf -> deer) with no stored state. Guarded so uWolfMorph == 0 leaves
+    //  the frame above bit-identical: this is the final stage, and once it
+    //  engages it wins over storm / fall / metamorphosis.
+    // --------------------------------------------------------------------
+    vEndBright = 1.0;
+    vEndBurst = 0.0;
+    if (uWolfMorph > 0.0) {
+      // Hash-staggered local progress so the field streams instead of snapping
+      // across as one sheet.
+      float lp = smoothstep(aEnd.y * 0.45, aEnd.y * 0.45 + 0.55, uWolfMorph);
+      vec3 endPos = center;
+      float endFade = 0.0;
+      float endBright = 1.0;
+      float endScale = 1.0;
+      float flightStretch = 1.0;
+
+      if (aEnd.x < 0.5) {
+        // TRAVELER — deer point flows to its wolf target on a gently arced,
+        // staggered path. The vertical bow stays shallow so the field reads as
+        // a horizontal current; a depth pop separates the strands.
+        float et = lp * lp * lp * (lp * (lp * 6.0 - 15.0) + 10.0);
+        vec3 base = mix(center, aWolfTarget, et);
+        float lift = sin(et * 3.14159265);
+        float bow = fract(aEnd.y * 7.0) < 0.5 ? 1.0 : -1.0;
+        base.y += lift * (0.03 + fract(aEnd.y * 13.0) * 0.07) * bow;
+        base.x += lift * 0.015 * bow;
+        base.z += lift * (0.11 + fract(aEnd.y * 3.7) * 0.16);
+        endPos = base;
+        flightStretch = 1.0 + lift * 0.55;
+        // The CMY snap rides the arriving / streaming travelers only.
+        vEndBurst = smoothstep(0.45, 0.95, lp);
+      } else if (aEnd.x < 1.5) {
+        // DELETION — a deer-only line, struck out. It never travels: it dims
+        // and sinks on an accelerating drop, gone before the travelers land.
+        float df = smoothstep(0.05, 0.6, lp);
+        endPos = center;
+        endPos.y -= df * df * (0.16 + fract(aEnd.y * 13.0) * 0.23);
+        endPos.x -= df * 0.04;
+        endPos.z -= df * 0.09;
+        endFade = df;
+        endBright = 1.0 - 0.45 * df;
+        endScale = 1.0 - 0.3 * df;
+      } else {
+        // ADDITION — a wolf-only line. The old deer glyph erodes in place
+        // first, the point relocates to the wolf while invisible, then it
+        // ignites fresh with a brief brightness / size overshoot.
+        float fadeOut = smoothstep(0.02, 0.18, lp);
+        float fadeIn = smoothstep(0.5, 0.72, lp);
+        endPos = mix(center, aWolfTarget, smoothstep(0.15, 0.5, lp));
+        endFade = fadeOut * (1.0 - fadeIn);
+        float ignite = smoothstep(0.5, 0.68, lp) * (1.0 - smoothstep(0.68, 0.9, lp));
+        endBright = 1.0 + ignite * 0.3;
+        endScale = 1.0 + ignite * 0.4;
+      }
+
+      // Subtle breath once the wolf holds — a tiny oscillation about the wolf
+      // centroid plus a slow bob, small enough never to break the stillness.
+      // Only lines that live on the wolf (travelers + additions) breathe.
+      float alive = step(aEnd.x, 0.5) + step(1.5, aEnd.x);
+      float settled = smoothstep(0.9, 1.0, uWolfMorph) * alive;
+      float breath = sin(uTime * 1.05) * 0.011 + sin(uTime * 0.52 + 1.3) * 0.006;
+      endPos += (endPos - uWolfCenter) * breath * settled;
+      endPos.y += sin(uTime * 0.9) * 0.006 * settled;
+
+      // Hand over from the settled deer to the wolf channel. endPos already
+      // equals the deer at uWolfMorph -> 0, so this short ramp is seamless;
+      // past it the wolf channel fully governs position, size, ink and glyph.
+      float wm = smoothstep(0.0, 0.06, uWolfMorph);
+      pos = mix(pos, endPos, wm);
+      corner *= mix(1.0, endScale, wm);
+      corner.x *= mix(1.0, flightStretch, wm);
+      vFade = mix(vFade, endFade, wm);
+      vCell = mix(vCell, aCell, wm);
+      vEndBright = mix(1.0, endBright, wm);
+      vEndBurst *= wm;
+    }
     gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(pos + corner, 1.0);
   }
 `;
@@ -318,6 +430,7 @@ const fragmentShader = /* glsl */ `
   uniform float uPulse;
   uniform float uStormOn;
   uniform float uSplitX;
+  uniform float uEndPulse;
 
   varying vec2 vUv;
   varying vec2 vCell;
@@ -325,6 +438,8 @@ const fragmentShader = /* glsl */ `
   varying float vFringe;
   varying float vFade;
   varying float vLock;
+  varying float vEndBright;
+  varying float vEndBurst;
 
   void main() {
     // The press impression: a glyph flares bright as the print-head locks it
@@ -337,7 +452,10 @@ const fragmentShader = /* glsl */ `
     // riding the lock wavefront and snapping to mono. uPrism gates the whole
     // effect off outside interactive mode: no CMY/RGB interaction on mobile,
     // coarse pointer, or reduced motion.
-    float fringe = max(max(vFringe, uPulse), vLock * 0.7) * uPrism;
+    // The ending's CMY snap rides the arriving travelers only (vEndBurst), a
+    // restrained bell in time (uEndPulse). Folded in before the uPrism gate so
+    // mobile / coarse pointer / reduced motion never see the chroma.
+    float fringe = max(max(vFringe, uPulse), max(vLock * 0.7, uEndPulse * vEndBurst)) * uPrism;
 
     vec2 guv = (vCell + vUv) * uCell;
     vec2 off = vec2(uCell * 0.05 * fringe, 0.0);
@@ -381,6 +499,11 @@ const fragmentShader = /* glsl */ `
     // so the specimen reads as struck by the plate, not merely faded in.
     ink = mix(ink, mix(vec3(1.0), vec3(0.04), paper), clamp(impression, 0.0, 1.0) * 0.5);
 
+    // Ending diff: additions ignite brighter, deletions dim as they are struck
+    // out. vEndBright is exactly 1.0 until the wolf morph engages, so the
+    // resting deer is untouched.
+    ink *= vEndBright;
+
     gl_FragColor = vec4(ink, 1.0);
   }
 `;
@@ -404,6 +527,9 @@ type GlyphUniforms = {
   uPaper: { value: number };
   uPrism: { value: number };
   uSplitX: { value: number };
+  uWolfMorph: { value: number };
+  uWolfCenter: { value: Vector3 };
+  uEndPulse: { value: number };
 };
 
 function createTargetTexture(targets: StrandTargets): DataTexture {
@@ -524,10 +650,17 @@ function sampleSurface(source: Group): SurfaceSamples {
   return { positions, normals };
 }
 
+type GlyphBuild = {
+  readonly mesh: InstancedMesh;
+  readonly endClasses: Float32Array;
+  readonly wolfTargets: Float32Array;
+  readonly wolfTargetAttr: InstancedBufferAttribute;
+};
+
 function buildGlyphs(
   material: ShaderMaterial,
   { positions, normals }: SurfaceSamples,
-): InstancedMesh {
+): GlyphBuild {
   const count = positions.length;
   const geometry = new PlaneGeometry(1, 1);
   const mesh = new InstancedMesh(geometry, material, count);
@@ -589,6 +722,35 @@ function buildGlyphs(
     printOrders[i] = Math.min(1, Math.max(0, positions[i].x * 0.8 + 0.5));
   }
 
+  // Ending diff roles, drawn once from seeded streams so the partition and the
+  // per-glyph stagger are identical on every load and reverse exactly with the
+  // morph. aWolfTarget starts at the deer position — a no-op until the wolf GLB
+  // resolves and fills the travelers and additions.
+  // aEnd packs (class, stagger) into one attribute slot. The vertex-attribute
+  // budget is tight — instanceMatrix alone costs four — so the ending adds only
+  // two slots (aWolfTarget + aEnd), staying under the 16-attribute floor.
+  const endClasses = new Float32Array(count);
+  const ends = new Float32Array(count * 2);
+  const wolfTargets = new Float32Array(count * 3);
+  const classRandom = mulberry32(917);
+  const staggerRandom = mulberry32(2311);
+  for (let i = 0; i < count; i += 1) {
+    const roll = classRandom();
+    const endClass =
+      roll < END_DELETION_FRACTION
+        ? END_CLASS_DELETION
+        : roll < END_DELETION_FRACTION + END_ADDITION_FRACTION
+          ? END_CLASS_ADDITION
+          : END_CLASS_TRAVEL;
+    endClasses[i] = endClass;
+    ends[i * 2] = endClass;
+    ends[i * 2 + 1] = staggerRandom();
+    wolfTargets[i * 3] = positions[i].x;
+    wolfTargets[i * 3 + 1] = positions[i].y;
+    wolfTargets[i * 3 + 2] = positions[i].z;
+  }
+  const wolfTargetAttr = new InstancedBufferAttribute(wolfTargets, 3);
+
   geometry.setAttribute("aCell", new InstancedBufferAttribute(cells, 2));
   geometry.setAttribute("aShade", new InstancedBufferAttribute(shades, 1));
   geometry.setAttribute("aFall", new InstancedBufferAttribute(falls, 1));
@@ -596,7 +758,113 @@ function buildGlyphs(
   geometry.setAttribute("aSeed", new InstancedBufferAttribute(seeds, 1));
   geometry.setAttribute("aAnatomy", new InstancedBufferAttribute(anatomies, 1));
   geometry.setAttribute("aPrintX", new InstancedBufferAttribute(printOrders, 1));
-  return mesh;
+  geometry.setAttribute("aWolfTarget", wolfTargetAttr);
+  geometry.setAttribute("aEnd", new InstancedBufferAttribute(ends, 2));
+  return { mesh, endClasses, wolfTargets, wolfTargetAttr };
+}
+
+// Sample the wolf head into the deer's normalized frame: merge its primitives,
+// area-weight `count` surface points, bake the 225 deg three-quarter yaw, then
+// recenter and scale by the larger footprint dimension so its visual mass reads
+// like the deer's (whose own frame is height 1.0). Targets share the deer's
+// local space, so the deer's on-stage transform carries the wolf into the exact
+// region the deer held.
+function sampleWolfTargets(source: Group, count: number): Vector3[] {
+  source.updateMatrixWorld(true);
+  const geometries: BufferGeometry[] = [];
+  source.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    const cloned = object.geometry.clone();
+    cloned.applyMatrix4(object.matrixWorld);
+    const nonIndexed = cloned.getIndex() !== null ? cloned.toNonIndexed() : cloned;
+    const position = nonIndexed.getAttribute("position");
+    if (position !== undefined) {
+      const positionOnly = new BufferGeometry();
+      positionOnly.setAttribute("position", position.clone());
+      geometries.push(positionOnly);
+    }
+    if (nonIndexed !== cloned) nonIndexed.dispose();
+    cloned.dispose();
+  });
+  const merged = geometries.length > 0 ? mergeGeometries(geometries, false) : null;
+  for (const geometry of geometries) geometry.dispose();
+  if (merged === null) throw new Error("Wolf source has no sampleable faces.");
+
+  const sampler = new MeshSurfaceSampler(new Mesh(merged)).build();
+  const raw = new Float32Array(count * 3);
+  const point = new Vector3();
+  const bounds = new Box3();
+  for (let i = 0; i < count; i += 1) {
+    sampler.sample(point);
+    raw[i * 3] = point.x;
+    raw[i * 3 + 1] = point.y;
+    raw[i * 3 + 2] = point.z;
+    bounds.expandByPoint(point);
+  }
+  merged.dispose();
+
+  const size = bounds.getSize(new Vector3());
+  const center = bounds.getCenter(new Vector3());
+  const span = Math.max(size.x, size.y);
+  const scale = span > 0 ? 1 / span : 1;
+  const cos = Math.cos(WOLF_YAW);
+  const sin = Math.sin(WOLF_YAW);
+  const targets: Vector3[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const x = (raw[i * 3] - center.x) * scale;
+    const y = (raw[i * 3 + 1] - center.y) * scale;
+    const z = (raw[i * 3 + 2] - center.z) * scale;
+    targets.push(new Vector3(x * cos + z * sin, y, -x * sin + z * cos));
+  }
+  return targets;
+}
+
+// Pair every traveler's deer point with a wolf target and hand the additions
+// the remaining wolf points. Travelers are matched by a shared (y desc, x) sort
+// so nearby deer maps to nearby wolf — a directed sheet, not crossing soup.
+// Returns the centroid of every point that lands on the wolf, for the breath.
+function assignWolfTargets(
+  wolfTargets: Float32Array,
+  wolfTargetAttr: InstancedBufferAttribute,
+  deerPositions: readonly Vector3[],
+  endClasses: Float32Array,
+  wolfPoints: readonly Vector3[],
+): Vector3 {
+  const travelers: number[] = [];
+  const additions: number[] = [];
+  for (let i = 0; i < endClasses.length; i += 1) {
+    if (endClasses[i] === END_CLASS_TRAVEL) travelers.push(i);
+    else if (endClasses[i] === END_CLASS_ADDITION) additions.push(i);
+  }
+  const deerKey = (i: number): number => deerPositions[i].y * 1000 - deerPositions[i].x;
+  const wolfKey = (p: Vector3): number => p.y * 1000 - p.x;
+  travelers.sort((a, b) => deerKey(b) - deerKey(a));
+  const nTravel = Math.min(travelers.length, wolfPoints.length);
+  const travelWolf = wolfPoints.slice(0, nTravel).sort((a, b) => wolfKey(b) - wolfKey(a));
+  const addWolf = wolfPoints.slice(nTravel);
+
+  const write = (i: number, p: Vector3): void => {
+    wolfTargets[i * 3] = p.x;
+    wolfTargets[i * 3 + 1] = p.y;
+    wolfTargets[i * 3 + 2] = p.z;
+  };
+  for (let k = 0; k < nTravel; k += 1) write(travelers[k], travelWolf[k]);
+  for (let k = 0; k < additions.length; k += 1) {
+    const fallback = nTravel > 0 ? travelWolf[k % nTravel] : undefined;
+    const p = addWolf[k] ?? fallback;
+    if (p !== undefined) write(additions[k], p);
+  }
+  wolfTargetAttr.needsUpdate = true;
+
+  const centroid = new Vector3();
+  const landed = travelers.length + additions.length;
+  for (const i of travelers.concat(additions)) {
+    centroid.x += wolfTargets[i * 3];
+    centroid.y += wolfTargets[i * 3 + 1];
+    centroid.z += wolfTargets[i * 3 + 2];
+  }
+  if (landed > 0) centroid.multiplyScalar(1 / landed);
+  return centroid;
 }
 
 export function createGlyphBlockDeer(source: Group, targets: StrandTargets): GlyphBlockDeer {
@@ -621,6 +889,9 @@ export function createGlyphBlockDeer(source: Group, targets: StrandTargets): Gly
     uPaper: { value: 0 },
     uPrism: { value: 0 },
     uSplitX: { value: 0 },
+    uWolfMorph: { value: 0 },
+    uWolfCenter: { value: new Vector3() },
+    uEndPulse: { value: 0 },
   };
   const material = new ShaderMaterial({
     name: "GlyphBlockDeer",
@@ -630,12 +901,14 @@ export function createGlyphBlockDeer(source: Group, targets: StrandTargets): Gly
     side: DoubleSide,
   });
 
-  const glyphs = buildGlyphs(material, sampleSurface(source));
+  const samples = sampleSurface(source);
+  const { mesh: glyphs, endClasses, wolfTargets, wolfTargetAttr } = buildGlyphs(material, samples);
   const root = new Group();
   root.name = "glyph-block-deer";
   root.add(glyphs);
 
   let disposed = false;
+  let wolfReady = false;
   // The bootstrap normally loads Fragment Mono before the GLB arrives, but the
   // atlas is drawn synchronously so the deer never waits on the font. Re-draw
   // once the face is guaranteed present to avoid a fallback-metrics first frame.
@@ -646,8 +919,35 @@ export function createGlyphBlockDeer(source: Group, targets: StrandTargets): Gly
     })
     .catch(() => {});
 
+  // The ending's wolf target loads asynchronously, the same way main loads the
+  // deer. Until it resolves (or if it fails) setWolfMorph is a safe no-op and
+  // the deer simply holds — no crash, no console spam.
+  new GLTFLoader()
+    .loadAsync(`${import.meta.env.BASE_URL}${WOLF_MODEL_URL}`)
+    .then((gltf) => {
+      if (disposed) return;
+      let wolfNeeded = 0;
+      for (let i = 0; i < endClasses.length; i += 1) {
+        if (endClasses[i] !== END_CLASS_DELETION) wolfNeeded += 1;
+      }
+      const wolfPoints = sampleWolfTargets(gltf.scene, wolfNeeded);
+      const centroid = assignWolfTargets(
+        wolfTargets,
+        wolfTargetAttr,
+        samples.positions,
+        endClasses,
+        wolfPoints,
+      );
+      uniforms.uWolfCenter.value.copy(centroid);
+      wolfReady = true;
+    })
+    .catch(() => {});
+
   return {
     root,
+    get wolfReady() {
+      return wolfReady;
+    },
     update(state) {
       uniforms.uTime.value = state.time;
       uniforms.uIntro.value = state.intro;
@@ -663,6 +963,15 @@ export function createGlyphBlockDeer(source: Group, targets: StrandTargets): Gly
       uniforms.uPaper.value = state.paper;
       uniforms.uPrism.value = state.prism;
       uniforms.uSplitX.value = state.splitX;
+    },
+    setWolfMorph(progress) {
+      if (!wolfReady) return;
+      const p = Math.min(1, Math.max(0, progress));
+      uniforms.uWolfMorph.value = p;
+      // The CMY snap is a restrained bell in time, peaking at the apply instant
+      // (~0.82). A pure function of progress, so scrubbing reproduces it exactly.
+      const t = (p - 0.82) / 0.045;
+      uniforms.uEndPulse.value = Math.exp(-(t * t)) * 0.85;
     },
     dispose() {
       if (disposed) return;

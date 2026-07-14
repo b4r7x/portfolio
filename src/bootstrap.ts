@@ -2,7 +2,6 @@ import "@fontsource-variable/archivo/wght.css";
 import "@fontsource-variable/geist/wght.css";
 import "@fontsource/fragment-mono/400.css";
 import { renderProjectIndex } from "./experience/project-index";
-import { startPatchCurrent } from "./experience/patch-current";
 import { startSiteChrome } from "./experience/site-chrome";
 
 type WebGLExperience = {
@@ -16,7 +15,6 @@ type Disposable = {
 
 let webgl: WebGLExperience | null = null;
 let cases: Disposable | null = null;
-let patchCurrent: Disposable | null = null;
 let disposed = false;
 let latestCaseMotion = { projectIndex: 0, progress: 0 };
 
@@ -58,10 +56,8 @@ window.addEventListener("pagehide", (event) => {
   if (event.persisted) return;
   disposed = true;
   cases?.dispose();
-  patchCurrent?.dispose();
   webgl?.dispose();
   cases = null;
-  patchCurrent = null;
   webgl = null;
 });
 
@@ -88,7 +84,6 @@ try {
   }, 3500);
   renderProjectIndex();
   startSiteChrome();
-  patchCurrent = startPatchCurrent();
   void startCaseRouting().catch((error: unknown) => {
     console.error("Project routing could not start.", error);
   });

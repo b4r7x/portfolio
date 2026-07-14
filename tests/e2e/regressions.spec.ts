@@ -81,7 +81,7 @@ test("root serves the final experience with browseable semantic content", async 
   await expect(page.locator("#experience-canvas")).toBeVisible();
   await expect(page.locator("[data-journey-copy][inert]")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Interfaces, engines, open source." })).toHaveCount(1);
-  await expect(page.getByRole("link", { name: "Email +" })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Email" })).toHaveCount(1);
 });
 
 test("the paper transition clears copy and recolors the deer with the theme", async ({ page }) => {
@@ -302,4 +302,21 @@ test("the WebGL scene survives crossing the responsive breakpoint", async ({ pag
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("html")).toHaveAttribute("data-experience-ready", "true");
   await expect(page.locator("html")).toHaveAttribute("data-trail-mode", "direct");
+});
+
+test("footer links are interactive as soon as the footer is visibly revealed", async ({ page }) => {
+  await page.goto("/");
+  await waitForExperience(page);
+
+  await page.evaluate(() => {
+    document.documentElement.style.scrollBehavior = "auto";
+    const footer = document.querySelector(".site-footer");
+    if (!(footer instanceof HTMLElement)) throw new Error("Missing footer");
+    scrollTo(0, document.documentElement.scrollHeight - innerHeight - footer.offsetHeight * 0.5);
+    dispatchEvent(new Event("scroll"));
+  });
+
+  const footer = page.locator(".site-footer");
+  await expect(footer).toHaveAttribute("data-revealed", "true");
+  await expect.poll(() => footer.evaluate((element) => element.inert)).toBe(false);
 });

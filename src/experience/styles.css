@@ -2,7 +2,11 @@
   --page-bg: rgb(0 0 0);
   --page-fg: rgb(255 255 255);
   --edge: clamp(1.25rem, 4vw, 4rem);
-  --footer-reveal: clamp(22rem, 48svh, 32rem);
+  /* --footer-floor is the design minimum; --footer-reveal is overwritten at
+     runtime with the footer's measured height so the reserved margin under
+     main and the fixed footer can never disagree (no clipped footer top). */
+  --footer-floor: clamp(22rem, 48svh, 32rem);
+  --footer-reveal: var(--footer-floor);
   /* Hero seam: the paper column / black stage split. The panel, the copy
      column, the header divider and the render-loop splitX all read 38vw. */
   --hero-seam: 38vw;
@@ -979,6 +983,7 @@ html[data-intro-state="settled"] .chapter-copy--hero > *:nth-child(5) { transiti
 .chapter-copy--contact {
   z-index: 3;
   grid-column: 1 / span 5;
+  grid-row: 1;
 }
 
 .meta {
@@ -1497,66 +1502,12 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   text-transform: uppercase;
 }
 
-.contact-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 1.4rem;
-  margin-top: 2.25rem;
-}
-
-/* Menu-tier hover: the rule rests quiet, then a full-contrast underline wipes
-   in from the left while the label lifts — the composed reveal the index rows
-   use, not a flat colour swap. */
-.contact-links .text-link {
-  position: relative;
-  border-bottom-color: rgb(255 255 255 / 26%);
-  transition:
-    border-color 200ms ease,
-    transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.contact-links .text-link::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 1px;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.contact-links .text-link:hover,
-.contact-links .text-link:focus-visible {
-  transform: translateY(-2px);
-  border-bottom-color: transparent;
-}
-
-.contact-links .text-link:hover::after,
-.contact-links .text-link:focus-visible::after {
-  transform: scaleX(1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .contact-links .text-link,
-  .contact-links .text-link::after {
-    transition: none;
-  }
-
-  .contact-links .text-link:hover,
-  .contact-links .text-link:focus-visible {
-    transform: none;
-    border-bottom-color: var(--page-fg);
-  }
-}
-
 .chapter--contact {
+  grid-template-rows: 1fr max(4rem, calc(100svh - var(--footer-reveal) + 4rem));
   min-height: 108svh;
   overflow: hidden;
   isolation: isolate;
-  padding-bottom: var(--edge);
+  padding-bottom: 0;
 }
 
 [data-dom-glyphs] {
@@ -2450,46 +2401,42 @@ html[data-case-open="true"] body {
   overflow: hidden;
 }
 
-.contact-glyph-field {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  overflow: hidden;
-  color: #fff;
-  font-family: var(--mono);
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 8%) 30%, #000 56%, #000 100%);
-  mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 8%) 30%, #000 56%, #000 100%);
-}
-
-.contact-glyph-field > span {
-  position: absolute;
-  top: var(--glyph-y);
-  left: var(--glyph-x);
-  font-size: clamp(0.78rem, 1.12vw, 1.04rem);
-  opacity: 0;
-  will-change: transform, opacity;
-}
-
-.contact-glyph-basin {
-  position: absolute;
-  right: -7%;
-  bottom: 3.2rem;
-  left: -7%;
-  z-index: 1;
+/* THE DIFF — the ending's git-diff header, viewport-pinned in the empty left
+   column so it holds against the wolf while the morph plays (an absolute header
+   in #contact scrolls off the top before the footer reveal lands the change).
+   Authentic lowercase git output: the deletion line is dim, the addition line is
+   bright, the note is dim. Opacity is a pure function of --ending-progress
+   (site-chrome mirrors footerProgress to :root), so the reveal scrubs with
+   scroll and reverses for free. */
+.ending-diff {
+  position: fixed;
+  top: clamp(4.5rem, 12svh, 11rem);
+  left: var(--edge);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
   margin: 0;
-  overflow: hidden;
-  color: #f3f3f3;
-  font: clamp(0.47rem, 1.12vw, 0.76rem) / 1.02 var(--mono);
-  letter-spacing: 0.05em;
-  text-align: center;
-  white-space: pre;
-  opacity: 0;
-  clip-path: polygon(0 28%, 10% 18%, 20% 31%, 31% 13%, 42% 27%, 52% 5%, 63% 23%, 74% 10%, 85% 29%, 93% 17%, 100% 25%, 100% 100%, 0 100%);
-  transform-origin: bottom;
-  will-change: transform, opacity;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: none;
+  pointer-events: none;
+  opacity: clamp(0, calc((var(--ending-progress, 0) - 0.05) * 4), 1);
+}
+
+.ending-diff > span:first-child {
+  color: rgb(255 255 255 / 40%);
+}
+
+.ending-diff > span:nth-child(2) {
+  color: #fff;
+}
+
+.ending-diff > span:last-child {
+  color: rgb(255 255 255 / 40%);
 }
 
 .site-footer {
@@ -2499,11 +2446,11 @@ html[data-case-open="true"] body {
   left: 0;
   z-index: 1;
   display: grid;
-  grid-template-columns: 1fr minmax(16rem, 0.8fr) auto;
+  grid-template-columns: minmax(max-content, 1fr) minmax(14rem, 26rem) max-content;
   grid-template-rows: auto 1fr auto;
-  gap: clamp(2rem, 6vw, 6rem);
-  align-items: end;
-  min-height: var(--footer-reveal);
+  gap: clamp(1.5rem, 4vw, 5rem);
+  align-items: last baseline;
+  min-height: var(--footer-floor);
   padding: 1.5rem var(--edge);
   overflow: hidden;
   color: #fff;
@@ -2514,20 +2461,18 @@ html[data-case-open="true"] body {
   text-transform: uppercase;
 }
 
-.site-footer__current-canvas {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
+/* Solid white + difference over whatever passes behind the footer (black, and
+   the wolf's glyphs drawn on the WebGL canvas above main): where a bright glyph
+   crosses a letter the overlap inverts and the letter survives as a silhouette.
+   No alpha dimming here — alpha dilutes the difference blend into gray on both
+   sides (same rule as the header labels). Hierarchy comes from size/spacing. */
 .site-footer__current-status,
-.site-footer__identity {
+.site-footer__identity,
+.site-footer__note {
   position: relative;
   z-index: 1;
+  color: #fff;
+  mix-blend-mode: difference;
 }
 
 .site-footer__current-status {
@@ -2537,33 +2482,22 @@ html[data-case-open="true"] body {
   justify-content: space-between;
   align-self: start;
   margin: 0;
-  color: rgb(255 255 255 / 46%);
 }
 
 .site-footer__identity {
   grid-row: 3;
   display: flex;
-  gap: clamp(1.25rem, 3vw, 3rem);
-  align-items: center;
+  gap: 0.75ch;
+  align-items: baseline;
   margin: 0;
+  text-transform: none;
 }
 
 .site-footer__note {
-  position: relative;
-  z-index: 1;
   grid-row: 3;
   max-width: 28rem;
   margin: 0;
   line-height: 1.6;
-  opacity: 0.38;
-}
-
-.site-footer__identity span:first-child {
-  font-weight: 700;
-}
-
-.site-footer__identity span:last-child {
-  opacity: 0.48;
 }
 
 .site-footer__actions {
@@ -2602,6 +2536,28 @@ html[data-case-open="true"] body {
   outline-offset: 0.2rem;
 }
 
+@media (max-width: 72rem) {
+  .site-footer {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-rows: auto 1fr auto auto;
+  }
+
+  .site-footer__identity {
+    grid-row: 3;
+  }
+
+  .site-footer__note {
+    grid-row: 4;
+    grid-column: 1;
+  }
+
+  .site-footer__actions {
+    grid-row: 3 / 5;
+    grid-column: 2;
+    align-self: end;
+  }
+}
+
 noscript {
   position: fixed;
   right: var(--edge);
@@ -2616,7 +2572,7 @@ noscript {
 
 @media (max-width: 52rem) {
   :root {
-    --footer-reveal: clamp(24rem, 55svh, 30rem);
+    --footer-floor: clamp(24rem, 55svh, 30rem);
   }
 
   .site-header {
@@ -3000,10 +2956,10 @@ noscript {
 
   .site-footer {
     grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto auto auto;
+    grid-template-rows: auto minmax(7rem, 1fr) auto auto auto;
     gap: 1.5rem;
     align-content: end;
-    min-height: var(--footer-reveal);
+    min-height: var(--footer-floor);
     padding-top: 1.5rem;
     padding-bottom: 1.5rem;
   }
@@ -3014,36 +2970,29 @@ noscript {
 
   .site-footer__identity {
     grid-row: 3;
-    justify-content: space-between;
   }
 
   .site-footer__note {
     grid-row: 4;
+    grid-column: 1;
     max-width: 22rem;
   }
 
   .site-footer__actions {
     grid-row: 5;
+    grid-column: 1;
     justify-content: flex-start;
   }
 
-  .contact-glyph-basin {
-    right: -42%;
-    bottom: 2rem;
-    left: -42%;
-    font-size: 0.48rem;
+  /* The diff header stays viewport-pinned on mobile too (top-left, in the empty
+     space above the wolf) so it reads while the morph plays, rather than scrolling
+     out of the contact section before the footer reveal drives the change. */
+  .ending-diff {
+    top: clamp(3.5rem, 9svh, 6rem);
   }
 }
 
 @media (max-width: 27rem) {
-  .site-footer__identity span:last-child {
-    display: none;
-  }
-
-  .site-footer__current-status span:last-child {
-    display: none;
-  }
-
   .site-footer__actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3096,9 +3045,7 @@ noscript {
     transition: none;
   }
 
-  .glyph-title__glyph,
-  .contact-glyph-field > span,
-  .contact-glyph-basin {
+  .glyph-title__glyph {
     transform: none !important;
     will-change: auto;
   }
