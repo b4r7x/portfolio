@@ -333,19 +333,19 @@ organism.
   billboard.
 - The footer signature is **THE DIFF** (it replaces the old Patch Current
   canvas field, which is gone along with the contact DOM glyph field and its
-  ASCII basin). It runs entirely on the fixed WebGL canvas: as the final section
-  scrolls in, the scattered organism glyph cloud fades out and the 3000-glyph
-  **deer** reassembles crown-first — the exact reverse of its scroll-out erosion
-  — right-of-center on black.
-- Footer-reveal progress then rewrites the deer into a **wolf head**, framed as a
-  git patch. The glyph set is partitioned once from a seeded stream into three
-  diff roles: travelers flow deer→wolf, deletions dim and sink away, additions
-  ignite fresh at the wolf. A single restrained CMY snap peaks at the apply
-  instant (~0.82); once the wolf holds it breathes almost imperceptibly.
-- Every driver is a closed-form function of scroll (no accumulated state), so the
-  scrub is exactly reversible: scrolling back up re-forms the deer, returns the
-  cloud, fades the diff header, and unscrambles the caption along the identical
-  path.
+  ASCII basin). It runs on the fixed WebGL canvas: as the final section scrolls
+  in, the scattered organism glyph cloud fades out and the 3000-glyph **deer**
+  reassembles crown-first — the exact reverse of its scroll-out erosion —
+  right-of-center on black.
+- Reaching the actual document bottom starts an explicit ending state machine:
+  `away → waiting → morphing → wolf`. The deer holds for a short beat, then the
+  glyph set is rewritten into a **wolf head** framed as a git patch. Travelers
+  flow deer→wolf, deletions dim and sink away, additions ignite fresh at the
+  wolf, and a restrained CMY snap peaks at the apply instant (~0.82).
+- Scroll no longer needs to scrub through a separate footer reveal to start the
+  morph. Leaving the bottom interrupts autoplay and returns from the current
+  progress through `returning → away`; the ending state is explicit rather than
+  hidden in a scroll-only scalar.
 - A viewport-pinned diff header reveals with `--ending-progress`:
   `--- a/deer` / `+++ b/wolf` / `you're looking at unstaged changes.` It sits in
   the empty left column (top-left on mobile) so it stays legible against the wolf
@@ -358,9 +358,9 @@ organism.
   plain `GLTFLoader` as the deer — no Draco decoder is wired into the app, so the
   asset must ship without `KHR_draco_mesh_compression` or the morph silently
   no-ops and the deer just holds.
-- Reduced-motion and touch profiles receive the deterministic, already-resolved
-  static wolf (no storm, no breath, no CMY), never the animated scrub; the
-  caption settles straight to its resolved line.
+- Reduced-motion and touch profiles stop on the resolved deer (no autoplay, no
+  storm, no breath, no CMY), keeping the contact copy and links readable without
+  an autonomous transition.
 - Email, GitHub, and “Back to top” stay real DOM links in the footer — the
   single canonical set — obvious, keyboard accessible, with a glyph-roll hover.
 - No autoplay sound.

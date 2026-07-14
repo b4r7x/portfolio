@@ -1,6 +1,6 @@
 # b4r7x portfolio
 
-A monochrome, scroll-directed portfolio for Bartek Wojtczak. The site combines semantic HTML with a persistent Three.js scene that moves from a fragmented deer into solid, wire, point, glyph, project-specific, and contact states.
+A monochrome, scroll-directed portfolio for Bartek Wojtczak. The site combines semantic HTML with a persistent Three.js scene that moves from a fragmented deer into solid, wire, point, glyph, project-specific, and contact states before applying a timed deer-to-wolf ending.
 
 The current work index contains [Diffgazer](https://github.com/b4r7x/diffgazer), [tiny-spec](https://github.com/b4r7x/tiny-spec), and [nuke-skills](https://github.com/b4r7x/nuke-skills).
 
@@ -40,8 +40,8 @@ Production assets use a relative base, so the same build works at a domain root 
 | `src/experience/webgl-copy.ts` | Synchronizes semantic DOM copy into a mask-only Troika scene for glyph-local compositing. |
 | `src/experience/glyph-contour-pass.ts` | Builds the glyph-alpha mask and applies the geometry-only CMYK contour treatment. |
 | `src/experience/case-controller.ts` | Project routing, cover/reveal transitions, media lifecycle, focus, and interactive case studies. |
-| `src/experience/site-chrome.ts` | Index navigation, glyph roll, current state, contact glyph fall, and footer reveal. |
-| `src/experience/patch-current.ts` | Seeded 2D ASCII footer current, fine-pointer interaction, motion profiles, and lifecycle cleanup. |
+| `src/experience/site-chrome.ts` | Index navigation, glyph roll, current state, contact title, footer reveal, and ending status. |
+| `src/experience/ending-state.ts` | Testable ending state machine for bottom dwell, autoplay, interruption, and return. |
 | `src/experience/data.ts` | Additive project content and visual-family model. |
 | `src/experience/styles.css` | Desktop/mobile composition, editorial rhythm, sticky footer, and reduced-motion behavior. |
 
@@ -56,7 +56,7 @@ Production assets use a relative base, so the same build works at a domain root 
 - Project routes remain usable if the deer asset or the Three.js chunk fails to load.
 - Project media loads only when its case study opens and is released on close.
 - Case routes use `?project=diffgazer`, `?project=tiny-spec`, and `?project=nuke-skills`.
-- The Patch Current footer runs at 24 fps on fine-pointer desktop, renders one deterministic frame for touch or reduced motion, and pauses while hidden or behind an open case study.
+- Reaching the document bottom resolves the deer, waits briefly, and applies the deer-to-wolf patch automatically on fine-pointer desktop. Leaving the bottom reverses the morph; touch, reduced motion, hidden documents, and open case studies keep the ending deterministic and quiet.
 
 ## Evidence
 

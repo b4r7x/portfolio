@@ -2,12 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 // 2026-07-14 finale rewrite: the footer's ASCII "Patch Current" canvas and the
 // contact DOM glyph field/basin are gone. The ending now lives on the fixed
-// WebGL canvas — scrolling through the contact section re-assembles the deer and
-// the footer reveal progress (`.site-footer[data-progress]`, "0.00".."1.00",
-// republished every scroll frame) morphs it into a wolf. The morph is a pure
-// function of scroll, so reversing the scroll reverses it. These specs pin the
+// WebGL canvas — reaching the document bottom re-assembles the deer, waits for a
+// beat, then automatically applies the deer -> wolf patch. Leaving the bottom
+// interrupts the morph and returns it to the deer. These specs pin the
 // DOM-observable half of that contract; the canvas morph itself is covered by
-// the WebGL suites. See the ending integration notes for the full grammar.
+// the WebGL suites.
 
 async function waitForExperience(page: Page): Promise<void> {
   await expect.poll(
@@ -38,18 +37,31 @@ function endingDiffOpacity(page: Page): Promise<number> {
     .evaluate((element) => Number(getComputedStyle(element).opacity));
 }
 
-test("ending scrubs to the wolf and back", async ({ page }) => {
+test("ending waits at the bottom, auto-morphs, and returns on scroll", async ({ page }) => {
   await page.setViewportSize({ width: 1_440, height: 900 });
   await page.goto("/");
   await waitForExperience(page);
 
-  // Bottom of the run: reveal at 1.00, the caption has scrambled to its applied
-  // line, and the diff overlay is fully inked.
+  // Bottom of the run: the footer is revealed, but the animal first holds on
+  // the resolved deer before autoplay applies the patch.
   await scrollToEnd(page);
   const footer = page.locator(".site-footer");
   await expect(footer).toHaveAttribute("data-progress", "1.00");
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", /^(waiting|morphing)$/);
+  await expect(page.locator("[data-footer-status]")).toHaveText(
+    "unstaged changes / deer -> wolf",
+  );
+
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", "wolf", {
+    timeout: 7_000,
+  });
   await expect(page.locator("[data-footer-status]"))
     .toHaveText("patch applied cleanly", { timeout: 5_000 });
+  await expect(page.locator("html")).toHaveAttribute("data-ending-applied", "true");
+  await expect.poll(() => page.locator("[data-ending-diff] span:first-child")
+    .evaluate((element) => Number(getComputedStyle(element).opacity))).toBeCloseTo(0.4, 1);
+  await expect.poll(() => page.locator("[data-ending-diff] span:nth-child(2)")
+    .evaluate((element) => Number(getComputedStyle(element).opacity))).toBe(1);
   await expect(page.locator("[data-ending-diff]")).toBeVisible();
   await expect(page.locator("[data-ending-diff] span")).toContainText([
     "--- a/deer",
@@ -58,26 +70,75 @@ test("ending scrubs to the wolf and back", async ({ page }) => {
   ]);
   await expect.poll(() => endingDiffOpacity(page)).toBeGreaterThan(0.5);
 
-  // The caption block still composites through difference (walk up from the
-  // status hook rather than pinning a class the finale rewrite may rename).
-  expect(await page.locator("[data-footer-status]").evaluate((status) => {
-    let node: HTMLElement | null = status;
-    while (node !== null) {
-      if (getComputedStyle(node).mixBlendMode === "difference") return true;
-      if (node.classList.contains("site-footer")) break;
-      node = node.parentElement;
-    }
-    return false;
-  })).toBe(true);
-
-  // Reverse to mid-document: the morph is a pure function of scroll, so reveal
-  // drops back to 0.00, the caption unscrambles to its resting line (~1s), and
-  // the diff overlay fades out.
+  // Reverse to mid-document: leaving the bottom interrupts autoplay and the
+  // return tween settles on the deer; the footer reveal and diff fade out.
   await scrollToFraction(page, 0.6);
   await expect(footer).toHaveAttribute("data-progress", "0.00");
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", "away", {
+    timeout: 2_000,
+  });
   await expect(page.locator("[data-footer-status]"))
     .toHaveText("unstaged changes / deer -> wolf", { timeout: 5_000 });
   await expect.poll(() => endingDiffOpacity(page)).toBeLessThan(0.05);
+});
+
+test("ending diff and footer wait until contact copy exits", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/");
+  await waitForExperience(page);
+  await expect.poll(() => page.locator("html").getAttribute("data-intro-state"), {
+    timeout: 10_000,
+  }).toBe("settled");
+
+  await expect(page.locator("html")).not.toHaveAttribute("data-ending-visible", "true");
+  await expect(page.locator("[data-ending-diff]")).toHaveCSS("opacity", "0");
+  await expect(page.locator(".site-footer__current-status")).toHaveCSS("opacity", "0");
+
+  await scrollToFraction(page, 0.94);
+  await expect(page.locator(".chapter-copy--contact")).toHaveCSS("opacity", "1");
+  await expect(page.locator("html")).not.toHaveAttribute("data-ending-visible", "true");
+  await expect(page.locator("[data-ending-diff]")).toHaveCSS("opacity", "0");
+  await expect(page.locator(".site-footer__current-status")).toHaveCSS("opacity", "0");
+
+  await scrollToEnd(page);
+  await expect.poll(() => page.locator(".chapter-copy--contact").evaluate((element) =>
+    element.getBoundingClientRect().bottom,
+  )).toBeLessThanOrEqual(0);
+  await expect(page.locator("html")).toHaveAttribute("data-ending-visible", "true");
+  await expect.poll(() => endingDiffOpacity(page)).toBeGreaterThan(0.9);
+  await expect.poll(() => page.locator(".site-footer__current-status")
+    .evaluate((element) => Number(getComputedStyle(element).opacity))).toBeGreaterThan(0.9);
+  await expect.poll(() => page.locator(".site-footer")
+    .evaluate((element) => ({ inert: element.inert, zIndex: getComputedStyle(element).zIndex })))
+    .toEqual({ inert: false, zIndex: "4" });
+  await expect(page.locator("html")).toHaveAttribute("data-ending-applied", "false");
+  await expect.poll(() => page.locator("[data-ending-diff] span:first-child")
+    .evaluate((element) => Number(getComputedStyle(element).opacity))).toBe(1);
+  await expect.poll(() => page.locator("[data-ending-diff] span:nth-child(2)")
+    .evaluate((element) => Number(getComputedStyle(element).opacity))).toBeCloseTo(0.4, 1);
+});
+
+test("leaving during autoplay reverses from the current progress", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/");
+  await waitForExperience(page);
+  await scrollToEnd(page);
+
+  await expect.poll(async () => {
+    const progress = await page.locator("html").getAttribute("data-ending-progress");
+    return Number(progress ?? "0");
+  }, { timeout: 5_000 }).toBeGreaterThan(0.1);
+
+  const beforeInterrupt = await page.locator("html").getAttribute("data-ending-progress");
+  await scrollToFraction(page, 0.98);
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", "returning");
+  await expect.poll(async () => {
+    const progress = await page.locator("html").getAttribute("data-ending-progress");
+    return Number(progress ?? "0");
+  }).toBeLessThan(Number(beforeInterrupt ?? "1"));
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", "away", {
+    timeout: 2_000,
+  });
 });
 
 test("footer is never clipped and links work at desktop + mobile", async ({ page }) => {
@@ -91,7 +152,7 @@ test("footer is never clipped and links work at desktop + mobile", async ({ page
     await expect(footer).toHaveAttribute("data-revealed", "true");
 
     // Reserved reveal space equals real footer height: the footer's top edge is
-    // on screen and actually hit-testable (not clipped behind main).
+    // on screen and actually hit-testable above the ending canvas.
     expect(await page.evaluate(() => {
       const footerElement = document.querySelector(".site-footer");
       if (footerElement === null) return "missing";
@@ -133,6 +194,21 @@ test("footer is never clipped and links work at desktop + mobile", async ({ page
       "b4r7x / bartek wojtczak / łódź, pl / 2026",
     ]);
   }
+});
+
+test("revealed footer keeps the ending canvas visible behind its text", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/");
+  await waitForExperience(page);
+  await scrollToEnd(page);
+
+  const footerSurface = await page.locator(".site-footer").evaluate((element) => ({
+    background: getComputedStyle(element).backgroundColor,
+    revealed: element.getAttribute("data-revealed"),
+  }));
+
+  expect(footerSurface.revealed).toBe("true");
+  expect(footerSurface.background).toBe("rgba(0, 0, 0, 0)");
 });
 
 test("removed systems stay removed", async ({ page }) => {

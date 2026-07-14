@@ -114,7 +114,7 @@ before rewriting anything.
   `glyph-machines.ts` (organism + three project machines),
   `hero-ambient-field.ts` (type-case dust), `pixel-trail-pass.ts` (pointer
   prism — READ THE CONTRACT BELOW), `glyph-contour-pass.ts`, `site-chrome.ts`
-  (header, INDEX menu), `menu-field.ts`, `patch-current.ts` (footer),
+  (header, INDEX menu), `menu-field.ts`, `ending-state.ts` (footer ending),
   `case-controller.ts` / `case-routing.ts` (project details), `index.html`,
   `styles.css`.
 
@@ -188,7 +188,7 @@ before rewriting anything.
 
 `pnpm check` / `pnpm test:unit` (31/31) / `pnpm build` green; ALL six e2e
 suites green (glyph-contour, glyph-contour-visual, trail-isolation,
-regressions, case-studies, patch-current). Evidence set:
+regressions, case-studies, ending). Evidence set:
 `.nuke/gate-phase1/final/` (hero, exit films, morph films, machines, menu
 films, case deeplink, real-Chrome mobile, prism mid-sweep). Open user
 decisions carried over: (a) the `fig. 00 / deer-particles.glb / 3000 glyphs`

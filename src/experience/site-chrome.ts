@@ -293,7 +293,7 @@ function createStatusDecode(element: HTMLElement, reducedMotion: MediaQueryList)
 
   return {
     // Hysteresis so the caption doesn't flap at the threshold.
-    update(progress: number): void {
+    update(progress: number): boolean {
       if (!applied && progress > 0.82) {
         applied = true;
         decodeTo(STATUS_RESOLVED);
@@ -301,8 +301,20 @@ function createStatusDecode(element: HTMLElement, reducedMotion: MediaQueryList)
         applied = false;
         decodeTo(resting);
       }
+      return applied;
     },
   };
+}
+
+function isEndingProgressEvent(
+  event: Event,
+): event is CustomEvent<Readonly<{ readonly progress: number }>> {
+  if (!(event instanceof CustomEvent)) return false;
+  const detail = event.detail;
+  return typeof detail === "object"
+    && detail !== null
+    && "progress" in detail
+    && typeof detail.progress === "number";
 }
 
 export function startSiteChrome(): void {
@@ -316,6 +328,7 @@ export function startSiteChrome(): void {
   const indexNow = requiredElement("[data-index-now]", HTMLElement);
   const indexNote = requiredElement("[data-index-note-line]", HTMLElement);
   const contact = requiredElement("#contact", HTMLElement);
+  const contactCopy = requiredElement(".chapter-copy--contact", HTMLElement);
   const contactTitle = requiredElement("#contact-title", HTMLHeadingElement);
   const footer = requiredElement(".site-footer", HTMLElement);
   const skipLink = requiredElement(".skip-link", HTMLAnchorElement);
@@ -330,9 +343,17 @@ export function startSiteChrome(): void {
   const indexReveal = createIndexReveal(index, reducedMotion);
   const footerStatus = requiredElement("[data-footer-status]", HTMLElement);
   const statusDecode = createStatusDecode(footerStatus, reducedMotion);
+  const syncStatus = (progress: number): void => {
+    root.dataset.endingApplied = String(statusDecode.update(progress));
+  };
+  window.addEventListener("b4r7x:ending-progress", (event) => {
+    if (!isEndingProgressEvent(event)) return;
+    syncStatus(event.detail.progress);
+  });
 
   let anchors = measureJourney(journeyNodes);
   let activeIndex = -1;
+  let endingVisible = false;
   let materialModeOverride: string | null = null;
   let frameRequest: number | null = null;
 
@@ -395,17 +416,30 @@ export function startSiteChrome(): void {
     const contactProgress = clamp(
       (window.innerHeight - contactBounds.top) / Math.max(1, window.innerHeight * 0.95),
     );
+    const contactCopyBounds = contactCopy.getBoundingClientRect();
+    const contactCopyHasExited = contactCopyBounds.bottom <= 0;
+    const contactCopyHasReentered = contactCopyBounds.bottom > window.innerHeight * 0.08;
+    if (!endingVisible && contactCopyHasExited) {
+      endingVisible = true;
+      root.dataset.endingVisible = "true";
+    } else if (endingVisible && contactCopyHasReentered) {
+      endingVisible = false;
+      delete root.dataset.endingVisible;
+    }
     glyphTitle.setProgress(contactProgress * 1.08, reducedMotion.matches);
 
     const maximum = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
     const reveal = Math.max(1, footer.offsetHeight);
     const footerProgress = clamp((window.scrollY - (maximum - reveal)) / reveal);
-    footer.inert = root.dataset.caseOpen === "true" || footerProgress <= 0.02;
+    footer.inert = root.dataset.caseOpen === "true" || !endingVisible;
     footer.dataset.revealed = String(footerProgress > 0.02);
     footer.dataset.progress = footerProgress.toFixed(2);
     footer.style.setProperty("--footer-progress", footerProgress.toFixed(3));
     root.style.setProperty("--ending-progress", footerProgress.toFixed(3));
-    statusDecode.update(footerProgress);
+    const statusProgress = root.dataset.experienceReady === "fallback"
+      ? footerProgress
+      : Number.parseFloat(root.dataset.endingProgress ?? "0") || 0;
+    syncStatus(statusProgress);
   };
 
   const requestUpdate = (): void => {

@@ -28,6 +28,11 @@ import { WebGLCopy } from "./webgl-copy";
 import { createGlyphBlockDeer, type GlyphBlockDeer, type GlyphBlockDeerState } from "./glyph-block-deer";
 import { createHeroAmbientField, type HeroAmbientField, type HeroAmbientFieldState } from "./hero-ambient-field";
 import {
+  EndingStateMachine,
+  type EndingSnapshot,
+  type EndingStateKind,
+} from "./ending-state";
+import {
   ThreadOrganism,
   type MaterialPreviewMode,
   type ThreadCaseView,
@@ -144,10 +149,13 @@ class Experience {
   private deerY = 0.05;
   private readonly morphMatrix = new Matrix4();
   private readonly journeyCopies: readonly HTMLElement[];
-  // Footer reveal progress ("0.00".."1.00"), published every scroll frame by
-  // site-chrome.ts; drives the deer->wolf morph at the ending. Cached once,
-  // parsed per frame (cheap), fallback 0 if the footer is ever absent.
+  // The footer remains a scroll-revealed DOM rail, while the animal ending has
+  // its own timed state machine. Scroll gets us to the scene; it does not own
+  // the deer -> wolf morph.
   private readonly footer = document.querySelector<HTMLElement>(".site-footer");
+  private readonly ending = new EndingStateMachine();
+  private endingReportedKind: EndingStateKind | null = null;
+  private endingReportedBucket = -1;
   private journeyAnchors: readonly number[] = [];
   private scrollPosition = 0;
   private scrollTarget = 0;
@@ -277,6 +285,7 @@ class Experience {
     if (this.disposed) return;
     this.disposed = true;
     this.active = false;
+    this.ending.reset();
     if (this.frameRequest !== null) cancelAnimationFrame(this.frameRequest);
     this.frameRequest = null;
     if (this.ambientTimer !== null) window.clearTimeout(this.ambientTimer);
@@ -634,6 +643,36 @@ class Experience {
     });
   }
 
+  private isAtDocumentEnd(): boolean {
+    const maximum = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    return this.scrollTarget >= maximum - 2;
+  }
+
+  private publishEnding(snapshot: EndingSnapshot): void {
+    const statusBucket = snapshot.progress >= 0.82
+      ? 2
+      : snapshot.progress < 0.62 ? 0 : 1;
+    if (
+      snapshot.kind === this.endingReportedKind
+      && statusBucket === this.endingReportedBucket
+    ) {
+      return;
+    }
+    this.endingReportedKind = snapshot.kind;
+    this.endingReportedBucket = statusBucket;
+    const progress = snapshot.progress.toFixed(3);
+    document.documentElement.dataset.endingState = snapshot.kind;
+    document.documentElement.dataset.endingProgress = progress;
+    document.documentElement.style.setProperty("--ending-morph", progress);
+    if (this.footer !== null) {
+      this.footer.dataset.endingState = snapshot.kind;
+      this.footer.dataset.endingProgress = progress;
+    }
+    window.dispatchEvent(new CustomEvent("b4r7x:ending-progress", {
+      detail: { kind: snapshot.kind, progress: snapshot.progress },
+    }));
+  }
+
   private requestRender(): void {
     if (!this.active || this.disposed || this.frameRequest !== null) return;
     if (this.ambientTimer !== null) {
@@ -681,14 +720,17 @@ class Experience {
     this.updateCopy(statePosition);
 
     // "THE DIFF" ending: across the final journey segment the scattered contact
-    // cloud re-converges into the deer, then the deer morphs to the wolf. Every
-    // driver here is a closed-form function of scroll (statePosition, and the
-    // footer progress read in the deer block below) with no accumulated state,
-    // so scrubbing down and back up traces the identical path. endingApproach
-    // is the last segment mapped 0..1; setContactResolve fades the organism's
-    // cloud out (fully gone by 0.85, before the deer finishes reassembling) and
-    // is applied before organism.update() so its opacity has no frame lag.
+    // cloud re-converges into the deer. Once the document is actually at its
+    // bottom, a separate timed controller owns the deer -> wolf change so the
+    // user never has to hunt for another few pixels of scroll.
     const endingApproach = clamp(statePosition - (this.journeyNodes.length - 2));
+    const endingEnabled = !this.mobile
+      && !this.reducedMotion.matches
+      && !this.diagnosticsFrozen
+      && this.caseView.kind !== "case";
+    const endingAtBottom = this.isAtDocumentEnd();
+    const endingSnapshot = this.ending.update(timestamp, endingAtBottom, endingEnabled);
+    this.publishEnding(endingSnapshot);
     this.organism.setContactResolve(smooth(endingApproach / 0.85));
 
     const motionEnabled = !this.mobile
@@ -812,12 +854,9 @@ class Experience {
     // reassembleGate multiplies each saturated channel down to 0 as it arrives.
     const reassemble = smooth(endingApproach);
     const reassembleGate = 1 - reassemble;
-    const wolfProgress = this.footer !== null
-      ? clamp(Number.parseFloat(this.footer.dataset.progress ?? "") || 0)
-      : 0;
     this.glyphDeer.root.visible = this.caseView.kind !== "case"
       && (deerScatter < 0.98 || (morphOn === 1 && morphFade < 1)
-        || endingApproach > 0 || wolfProgress > 0);
+        || endingApproach > 0 || endingSnapshot.progress > 0);
     this.deerState.time = this.motionTime;
     this.deerState.intro = this.introChannels.assemble;
     this.deerState.storm = this.introChannels.storm;
@@ -833,12 +872,9 @@ class Experience {
     this.deerState.paper = inversion;
     this.deerState.prism = this.trailMode.kind === "interactive" ? 1 : 0;
     this.deerState.splitX = splitX;
-    // Wolf morph rides the footer reveal, gated so it only engages once the
-    // deer has finished reassembling (smoothstep 0.85..1 of endingApproach); on
-    // short viewports where the contact approach and footer reveal overlap the
-    // gate keeps deer assembly dominant. setWolfMorph is a safe no-op until the
-    // wolf GLB loads (contract with glyph-block-deer.ts).
-    this.glyphDeer.setWolfMorph(wolfProgress * smooth((endingApproach - 0.85) / 0.15));
+    // The timed ending starts only after the deer has landed at the document
+    // bottom. setWolfMorph remains a safe no-op until the wolf GLB loads.
+    this.glyphDeer.setWolfMorph(endingSnapshot.progress);
     this.glyphDeer.update(this.deerState);
 
     // The hero's air thins out as the metamorphosis takes the stage and is
@@ -861,6 +897,7 @@ class Experience {
     const pointerMoving = this.pointer.distanceToSquared(this.pointerTarget) > 0.000_001;
     const needsImmediateFrame = pointerMoving
       || this.introTimeline?.isActive() === true
+      || endingSnapshot.needsFrame
       || this.pixelTrail.hasEnergy()
       || this.scrollPrismEnergy > 0.004;
     if (!this.reducedMotion.matches && needsImmediateFrame) {

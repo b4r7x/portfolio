@@ -2405,9 +2405,9 @@ html[data-case-open="true"] body {
    column so it holds against the wolf while the morph plays (an absolute header
    in #contact scrolls off the top before the footer reveal lands the change).
    Authentic lowercase git output: the deletion line is dim, the addition line is
-   bright, the note is dim. Opacity is a pure function of --ending-progress
-   (site-chrome mirrors footerProgress to :root), so the reveal scrubs with
-   scroll and reverses for free. */
+   bright, and the note is dim. The block waits until the contact copy has left
+   the viewport; line emphasis follows the same applied-state decoder as the
+   footer status. */
 .ending-diff {
   position: fixed;
   top: clamp(4.5rem, 12svh, 11rem);
@@ -2424,15 +2424,37 @@ html[data-case-open="true"] body {
   text-align: left;
   text-transform: none;
   pointer-events: none;
-  opacity: clamp(0, calc((var(--ending-progress, 0) - 0.05) * 4), 1);
+  opacity: 0;
+  transform: translateY(1.1rem);
+  transition:
+    opacity 0.55s ease,
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"] .ending-diff {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ending-diff > span {
+  color: #fff;
+  transition: opacity 0.35s ease;
 }
 
 .ending-diff > span:first-child {
-  color: rgb(255 255 255 / 40%);
+  opacity: 1;
 }
 
 .ending-diff > span:nth-child(2) {
-  color: #fff;
+  opacity: 0.4;
+}
+
+html[data-ending-applied="true"] .ending-diff > span:first-child {
+  opacity: 0.4;
+}
+
+html[data-ending-applied="true"] .ending-diff > span:nth-child(2) {
+  opacity: 1;
 }
 
 .ending-diff > span:last-child {
@@ -2466,6 +2488,16 @@ html[data-case-open="true"] body {
    crosses a letter the overlap inverts and the letter survives as a silhouette.
    No alpha dimming here — alpha dilutes the difference blend into gray on both
    sides (same rule as the header labels). Hierarchy comes from size/spacing. */
+.site-footer[data-revealed="true"] {
+  z-index: 4;
+  background: transparent;
+}
+
+html[data-ending-visible="true"] .site-footer {
+  z-index: 4;
+  background: transparent;
+}
+
 .site-footer__current-status,
 .site-footer__identity,
 .site-footer__note {
@@ -2473,6 +2505,72 @@ html[data-case-open="true"] body {
   z-index: 1;
   color: #fff;
   mix-blend-mode: difference;
+}
+
+.site-footer__current-status,
+.site-footer__identity,
+.site-footer__actions {
+  transition:
+    opacity 0.55s ease,
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.site-footer__note {
+  transition:
+    opacity 0.55s ease,
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-experience-ready="true"]:not([data-ending-visible="true"])
+  .site-footer__current-status,
+html[data-experience-ready="true"]:not([data-ending-visible="true"])
+  .site-footer__identity,
+html[data-experience-ready="true"]:not([data-ending-visible="true"])
+  .site-footer__actions {
+  opacity: 0;
+  transform: translateY(1.1rem);
+}
+
+html[data-experience-ready="true"]:not([data-ending-visible="true"])
+  .site-footer__note {
+  opacity: 0;
+  transform: translate3d(-50%, 1.1rem, 0);
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__current-status,
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__identity,
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__actions {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__note {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__current-status {
+  transition-delay: 0.04s;
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__identity {
+  transition-delay: 0.12s;
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__note {
+  transition-delay: 0.16s;
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__actions {
+  transition-delay: 0.2s;
 }
 
 .site-footer__current-status {
@@ -2494,10 +2592,14 @@ html[data-case-open="true"] body {
 }
 
 .site-footer__note {
-  grid-row: 3;
+  position: absolute;
+  bottom: 1.5rem;
+  left: 50%;
   max-width: 28rem;
   margin: 0;
   line-height: 1.6;
+  text-align: center;
+  transform: translateX(-50%);
 }
 
 .site-footer__actions {
@@ -2973,9 +3075,25 @@ noscript {
   }
 
   .site-footer__note {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    left: auto;
     grid-row: 4;
     grid-column: 1;
     max-width: 22rem;
+    text-align: left;
+    transform: none;
+  }
+
+  html[data-experience-ready="true"]:not([data-ending-visible="true"])
+    .site-footer__note {
+    transform: translateY(1.1rem);
+  }
+
+  html[data-experience-ready="true"][data-ending-visible="true"]
+    .site-footer__note {
+    transform: none;
   }
 
   .site-footer__actions {
@@ -3006,6 +3124,15 @@ noscript {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .ending-diff,
+  .ending-diff > span,
+  .site-footer__current-status,
+  .site-footer__identity,
+  .site-footer__note,
+  .site-footer__actions {
+    transition: none;
   }
 
   html[data-experience-ready="true"] .hero-panel {
