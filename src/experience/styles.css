@@ -11,6 +11,11 @@
      column, the header divider and the render-loop splitX all read 38vw. */
   --hero-seam: 38vw;
   --mono: "Fragment Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* One hover physics, site-wide: ink swaps (color/background/border/opacity)
+     ride --motion-ink; structural moves (transform/padding/gap/size) ride
+     --motion-structural. Interactive elements must not invent other timings. */
+  --motion-ink: 160ms ease;
+  --motion-structural: 300ms cubic-bezier(0.16, 1, 0.3, 1);
   color: var(--page-fg);
   background: var(--page-bg);
   font-family: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
@@ -41,8 +46,149 @@ body {
   background: var(--page-bg);
 }
 
+/* Lenis writes the real scrollTop every animated frame; CSS smooth must not
+   double-animate those writes. The base smooth above stays as the no-JS
+   fallback (reduced motion never constructs Lenis and disables CSS smooth in
+   the media block at the end of this file). */
+html.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+html.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+/* The diff gutter rail (site-chrome.ts) replaces the native scrollbars; the
+   class lands synchronously in bootstrap so the swap never reflows. No-JS
+   keeps the native bars styled by the standard properties above. */
+html.has-rail {
+  scrollbar-width: none;
+}
+
+html.has-rail::-webkit-scrollbar {
+  display: none;
+}
+
+html.has-rail .case-view {
+  scrollbar-width: none;
+}
+
+html.has-rail .case-view::-webkit-scrollbar {
+  display: none;
+}
+
+/* Diff gutter rail: hairline track, journey-anchor ticks, EOF double-tick and
+   a square-ended thumb in a 14px pointer band. White under
+   mix-blend-mode:difference — ink over the paper column, white over the black
+   stage, per-pixel, the same trick the journey copy uses. Decoration only
+   (aria-hidden): keyboard, AT and native scrolling never depend on it. */
+.scroll-rail {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 12;
+  width: 14px;
+  color: #fff;
+  mix-blend-mode: difference;
+  pointer-events: none;
+  font: 10px / 1 var(--mono);
+  letter-spacing: 0.08em;
+}
+
+.scroll-rail::before {
+  content: "";
+  position: absolute;
+  inset: 0 6px 0 auto;
+  width: 1px;
+  background: rgb(255 255 255 / 18%);
+}
+
+.scroll-rail__tick {
+  position: absolute;
+  right: 4px;
+  width: 5px;
+  height: 1px;
+  background: rgb(255 255 255 / 44%);
+}
+
+.scroll-rail__eof {
+  position: absolute;
+  right: 4px;
+  bottom: 0;
+  width: 5px;
+  height: 4px;
+  border-top: 1px solid rgb(255 255 255 / 44%);
+  border-bottom: 1px solid rgb(255 255 255 / 44%);
+}
+
+.scroll-rail__thumb {
+  position: absolute;
+  top: 0;
+  right: 5px;
+  width: 3px;
+  background: currentColor;
+  will-change: transform;
+  transition:
+    width var(--motion-ink),
+    right var(--motion-ink);
+}
+
+.scroll-rail__label {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 0.4rem);
+  padding-top: 0.55rem;
+  color: currentColor;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity var(--motion-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .scroll-rail {
+    pointer-events: auto;
+  }
+
+  .scroll-rail:hover .scroll-rail__thumb,
+  .scroll-rail[data-dragging] .scroll-rail__thumb {
+    right: 4px;
+    width: 5px;
+  }
+
+  .scroll-rail:hover .scroll-rail__label,
+  .scroll-rail[data-dragging] .scroll-rail__label {
+    opacity: 1;
+  }
+}
+
+/* The root rail yields to the case variant (white on #050505 — difference is
+   a no-op there) while a case is open. */
+html[data-case-open="true"] .scroll-rail--root {
+  display: none;
+}
+
+.scroll-rail--case {
+  z-index: 4;
+}
+
 a {
   color: inherit;
+}
+
+/* Selection is the ink/paper swap, not the OS default: white-on-black copy
+   selects black-on-white, and under difference-blended journey copy the
+   painted swap inverts against the backdrop into the same swap on either
+   surface. 99% alpha, not opaque — Chrome force-dims a fully opaque
+   ::selection background to ~50%, which grays the swap out. */
+::selection {
+  color: var(--page-bg);
+  background: color-mix(in srgb, var(--page-fg) 99%, transparent);
+}
+
+/* The hero column paints literal ink on literal paper (no difference blend),
+   so its swap is written literally: ink bar, paper text. */
+.chapter-copy--hero ::selection {
+  color: rgb(241 240 235);
+  background: rgb(35 35 35 / 99%);
 }
 
 a:focus-visible {
@@ -196,7 +342,11 @@ html[data-case-open="true"] .site-header {
   }
 }
 
-html[data-case-open="true"] .scroll-cue {
+/* 2026-07-15 (phase A): the case view is transparent (the dim machine shows
+   through), so the fixed main-page scroll cue leaked into a deep-linked case
+   (main still at scroll 0 → --hero-exit 0 → the ready rule below kept it at
+   opacity 1). Pin both attributes so the intended hide outranks that rule. */
+html[data-case-open="true"][data-experience-ready="true"] .scroll-cue {
   opacity: 0;
 }
 
@@ -218,8 +368,8 @@ html[data-case-open="true"] .scroll-cue {
 .site-mark__name {
   grid-area: 1 / 1;
   transition:
-    opacity 320ms ease,
-    transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity var(--motion-ink),
+    transform var(--motion-structural);
 }
 
 .site-mark__name {
@@ -320,7 +470,7 @@ html[data-chrome-name="human"] .site-mark__name,
   height: 1rem;
   place-items: center;
   font-size: 0.9rem;
-  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform var(--motion-structural);
 }
 
 .site-index[open] .site-index__mark {
@@ -515,7 +665,7 @@ html[data-index-open="true"] #experience-canvas {
   background: #fff;
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform var(--motion-structural);
 }
 
 .site-index__nav a:hover::before,
@@ -527,7 +677,7 @@ html[data-index-open="true"] #experience-canvas {
 /* On open the bar must not precede its row: it sweeps in only once the row's
    decode has resolved (hairline complete), same grammar as the hover slide. */
 .site-index__nav a[aria-current="location"]::before {
-  animation: index-bar-in 240ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: index-bar-in 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   animation-delay: calc(var(--decode-start, 360ms) + var(--decode-run, 240ms));
 }
 
@@ -1102,7 +1252,10 @@ h2 {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
+  transition:
+    color var(--motion-ink),
+    background-color var(--motion-ink),
+    border-color var(--motion-ink);
 }
 
 .material-switcher button:hover,
@@ -1229,16 +1382,23 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 
 .work {
   position: relative;
-  min-height: 440svh;
+  /* 2026-07-15: 440svh -> 564svh. The 4th project (agent-skills, 03) STRETCHES
+     the work budget by one ~124svh project unit; per-project pacing is
+     preserved, never compressed (decided policy, creative-direction addendum). */
+  min-height: 564svh;
   padding: 0 var(--edge);
 }
 
+/* Top-aligned with a top pad that clears the fixed header (~89px): centering
+   this block parked "Current work." inside the header band, where the BARTEK
+   mark bled through it (both are dark ink + difference on paper). Reading now
+   flows heading -> directory downward and the title lands below the header. */
 .work-intro {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  align-content: center;
+  align-content: start;
   min-height: 72svh;
-  padding: 6rem 0;
+  padding: clamp(7rem, 14vh, 9.5rem) 0 6rem;
 }
 
 .work-intro__copy {
@@ -1259,8 +1419,8 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   display: grid;
   /* Capped so the hairlines and the sliding ink bar always end clear of the
      organism on the right — no rule or rectangle edge may meet the object. */
-  max-width: 28rem;
-  margin-top: clamp(2.5rem, 5vw, 4.25rem);
+  max-width: min(36rem, 42vw);
+  margin-top: clamp(2rem, 3.5vw, 3rem);
   border-top: 1px solid currentColor;
 }
 
@@ -1280,8 +1440,8 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   opacity: 0;
   pointer-events: none;
   transition:
-    transform 460ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 240ms ease;
+    transform var(--motion-structural),
+    opacity var(--motion-ink);
 }
 
 .work-directory[data-active="true"] .work-directory__bar {
@@ -1302,17 +1462,52 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 }
 
 .work-directory__index {
+  position: relative;
   font: 0.62rem / 1 var(--mono);
   letter-spacing: 0.06em;
   opacity: 0.5;
   transform: translateY(0.35em);
 }
 
+/* Staged-diff marker: "+" arms the row number on .is-active. Absolutely
+   positioned in the link's padding so the grid columns never move; the empty
+   alt keeps it out of the link's accessible name, which must not flap. */
+.work-directory__index::before {
+  content: "+" / "";
+  position: absolute;
+  right: calc(100% + 0.3em);
+  opacity: 0;
+  transition: opacity var(--motion-ink);
+}
+
+.work-directory a.is-active .work-directory__index::before {
+  opacity: 1;
+}
+
+/* TOC row (C2): name, dotted leader, status on one baseline — the directory
+   reads as a table of contents indexing into the case files below. */
 .work-directory__entry {
   display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
+  /* Wrap only when name + status outgrow the row (832–1000px): the status
+     drops to its own line, still flush right, instead of bleeding past the
+     hairline's end. */
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1rem;
   min-width: 0;
+}
+
+/* Dots live in a background, not a dotted border, so .is-active can march
+   them via background-position (staged-diff arming). Height matches the old
+   1px border box exactly — the row's geometry must not move. */
+.work-directory__leader {
+  --leader-ink: color-mix(in srgb, currentColor 40%, transparent);
+  flex: 1 1 auto;
+  align-self: center;
+  height: 1px;
+  background-image: linear-gradient(90deg, var(--leader-ink) 0 1px, transparent 1px);
+  background-size: 4px 1px;
+  transform: translateY(-0.15em);
 }
 
 .work-directory__name {
@@ -1323,9 +1518,12 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 }
 
 .work-directory__status {
+  flex: none;
+  margin-left: auto;
   font: 0.6rem / 1.3 var(--mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  text-align: right;
   opacity: 0.5;
 }
 
@@ -1343,6 +1541,19 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   opacity: 0.62;
 }
 
+.work-directory a.is-active .work-directory__leader {
+  --leader-ink: color-mix(in srgb, #000 40%, transparent);
+  animation: work-leader-march 600ms linear infinite;
+}
+
+/* One 4px period per cycle — the dots crawl toward the status while the row
+   is armed; seamless loop because the shift equals the pattern period. */
+@keyframes work-leader-march {
+  to {
+    background-position-x: 4px;
+  }
+}
+
 /* The inverted ink bar is the focus indicator (rows are script-rendered, so it
    is always present when a row can be focused). */
 .work-directory a:focus-visible {
@@ -1354,15 +1565,19 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+  /* Footnote band (C3): docks under the TOC at the same measure. Row 04's own
+     border-bottom is the list's single closing rule; the resting glyphs are the
+     single index signature. */
+  max-width: min(36rem, 42vw);
   min-height: 3.4rem;
-  margin: clamp(1.5rem, 3vw, 2.6rem) 0 0;
+  margin: clamp(1.6rem, 2.6vw, 2.4rem) 0 0;
 }
 
 .work-readout__glyphs {
   font: 0.82rem / 1.3 var(--mono);
   letter-spacing: 0.14em;
   opacity: 0.4;
-  transition: opacity 320ms ease;
+  transition: opacity var(--motion-ink);
 }
 
 .work-readout[data-active="true"] .work-readout__glyphs {
@@ -1376,8 +1591,8 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   opacity: 0;
   transform: translateY(0.4rem);
   transition:
-    opacity 340ms ease,
-    transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity var(--motion-ink),
+    transform var(--motion-structural);
 }
 
 .work-readout[data-active="true"] .work-readout__caption {
@@ -1400,8 +1615,12 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 
 .project__body {
   grid-column: 1 / span 5;
+  /* Page-hang (PATCHBAY PROOF, B1): all four projects hang at one height
+     (~18svh) instead of floating centered; the machine stays centered. */
+  align-self: start;
   width: 100%;
   max-width: 37rem;
+  padding-top: clamp(7rem, 18svh, 13rem);
 }
 
 .project__open {
@@ -1412,17 +1631,31 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 
 .project:nth-child(even) .project__body {
   grid-column: 8 / span 5;
+  justify-self: end;
+  max-width: 28rem;
 }
 
+/* Folio top line (B2): serial left, year+status pushed right; the rule spans
+   only the 28rem copy measure — no rule may meet the object. */
 .project__meta {
   display: flex;
   gap: 1.2rem;
+  max-width: 28rem;
   margin: 0 0 1.2rem;
+  padding-top: 0.95rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
   font-family: var(--mono);
   font-size: 0.62rem;
-  letter-spacing: 0.06em;
+  /* Readability floor over live machine glyphs (Phase A addendum): wider
+     tracking + more ink than the old 0.58, still quieter than the 0.85
+     facts floor. */
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.58;
+  opacity: 0.72;
+}
+
+.project__meta > span:nth-child(2) {
+  margin-left: auto;
 }
 
 .project h3 {
@@ -1435,7 +1668,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 
 .project__description {
   max-width: 28rem;
-  margin: 1.35rem 0 2rem;
+  margin: 1.1rem 0 0;
   font-size: clamp(1.06rem, 1.42vw, 1.28rem);
   line-height: 1.45;
 }
@@ -1443,15 +1676,22 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 .project__preview-facts {
   display: grid;
   gap: 0;
-  margin: 0 0 2rem;
+  /* Facts adopt the lede's measure; the column reads as three strata with two
+     equal breaks (meta+title+lede / facts / actions). */
+  max-width: 28rem;
+  margin: clamp(2.25rem, 3.2vw, 3rem) 0 0;
 }
 
 .project__preview-facts > div {
   display: grid;
-  grid-template-columns: 6rem 1fr;
+  grid-template-columns: 7rem 1fr;
   gap: 1rem;
   padding: 0.72rem 0;
-  opacity: 0.54;
+  border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  /* Near-black ink floor (jury 74-settled-nuke): 0.54 washed to ~4:1 gray on
+     the paper theme; 0.85 reads dark charcoal there (~11.7:1) and near-white
+     on black. Hierarchy vs the lede is carried by size, not alpha. */
+  opacity: 0.85;
 }
 
 .project__preview-facts dt,
@@ -1466,7 +1706,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 }
 
 .project__preview-facts dd {
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   line-height: 1.4;
 }
 
@@ -1478,15 +1718,29 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   border-bottom: 1px solid var(--page-fg);
   font-family: var(--mono);
   font-size: 0.68rem;
+  text-decoration: none;
   text-transform: uppercase;
 }
 
 .project__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem 1.4rem;
+  gap: 1rem 1.75rem;
   align-items: center;
-  margin-top: 2.25rem;
+  max-width: 28rem;
+  margin-top: clamp(2.25rem, 3.2vw, 3rem);
+}
+
+/* Hierarchy on the terminal row by ink, not size: the case link carries full
+   ink, the source link rests lighter and rises on intent. */
+.project__actions .project__link {
+  opacity: 0.66;
+  transition: opacity var(--motion-ink);
+}
+
+.project__actions .project__link:hover,
+.project__actions .project__link:focus-visible {
+  opacity: 1;
 }
 
 .text-link,
@@ -1506,7 +1760,6 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   grid-template-rows: 1fr max(4rem, calc(100svh - var(--footer-reveal) + 4rem));
   min-height: 108svh;
   overflow: hidden;
-  isolation: isolate;
   padding-bottom: 0;
 }
 
@@ -1562,67 +1815,90 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   background: transparent;
   overscroll-behavior: contain;
   scrollbar-color: rgb(255 255 255 / 52%) #050505;
+  /* Chrome exclusion zone: any anchored / programmatic scroll (deep links,
+     keyboard focus pulling a row into view) lands content below the docked
+     close control instead of under it. */
+  scroll-padding-top: 4.5rem;
 }
 
-.case-view__curtain {
+/* The paper→black theme drain (case-drain.ts): a cell-quantized glyph wipe that
+   emanates from the clicked row, replacing the opaque curtain. It sits inside
+   .case-view (z 0, below the content) so the title's mix-blend-mode:difference
+   composites against it and resolves ink-on-paper / white-on-black. The
+   whole-canvas opacity is driven from the controller (renderDrainFrame) so the
+   drain fades out at settle and the black page + the fig.01 machine show
+   through. A 2D canvas, so it survives WebGL context loss. */
+.case-view__drain {
   position: fixed;
   inset: 0;
   z-index: 0;
-  overflow: hidden;
-  background: rgb(3 3 3 / 94%);
-  clip-path: inset(var(--case-top, 50%) var(--case-right, 50%) var(--case-bottom, 50%) var(--case-left, 50%));
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
-.case-view__curtain::before {
-  position: absolute;
-  inset: -12%;
-  background:
-    radial-gradient(circle at 36% 46%, rgb(0 200 220 / 11%), transparent 24%),
-    radial-gradient(circle at 62% 48%, rgb(235 0 145 / 10%), transparent 26%),
-    radial-gradient(circle at 52% 64%, rgb(255 205 0 / 8%), transparent 22%);
-  filter: blur(3rem);
+/* The case's 2D ambient dust (case-ambient.ts), under the drain so the wipe
+   paints over it. Materializes as the drain lifts (--case-ambient follows the
+   DRAIN_FADE window) and stays on for the whole case scroll — the docked
+   machine leaves with the hero; this layer is the case's background. */
+.case-view__ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: var(--case-ambient, 0);
+}
+
+/* ≤52rem the mobile machine backdrop (thread-organism caseMobilePose) is the
+   case's background — the 2D dust never coexists with it (M4, 2026-07-16). */
+@media (max-width: 52rem) {
+  .case-view__ambient {
+    display: none;
+  }
+}
+
+/* PATCHBAY chassis (awwwards pass, 2026-07-16): one master grid for the whole
+   case file — a 5.5rem punched-margin rail (col 1, hunk numbers live there)
+   plus 11 field columns, with THE ONE SEAM between the text field (c2–8) and
+   the instrument bay (c9–12). Every section repeats the identical template, so
+   nested tracks coincide without subgrid. */
+.case-view__content {
+  --case-rail: 5.5rem;
+  --case-gap: clamp(1rem, 1.6vw, 1.5rem);
+  --case-slot: 9rem;
+  --case-hair: rgb(255 255 255 / 16%);
+  --case-rule: rgb(255 255 255 / 24%);
+
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
+  min-height: 100svh;
+  padding: 0 var(--edge) 8rem;
+}
+
+.case-view__content > * {
+  grid-column: 1 / -1;
+}
+
+/* Rail ticks: 1px marks every 6rem down the punched margin — a ruler, not
+   copy. Pre-agreed fallback: delete if screenshots read it as texture. */
+.case-view__content::before {
   content: "";
-  opacity: var(--curtain-spectrum, 0);
-}
-
-.case-view__curtain-glyphs {
-  position: absolute;
-  inset: -5vh -4vw;
-  margin: 0;
-  overflow: hidden;
-  color: rgb(255 255 255 / 18%);
-  font: clamp(0.52rem, 0.82vw, 0.72rem) / 1.25 var(--mono);
-  letter-spacing: 0.16em;
-  text-align: justify;
-  white-space: pre-wrap;
-  opacity: 0;
-  text-shadow:
-    -1px 0 rgb(0 200 220 / 30%),
-    1px 0 rgb(235 0 145 / 25%),
-    0 1px rgb(255 205 0 / 18%);
-  transform: translateY(4vh) scale(1.04);
-  transform-origin: center;
-}
-
-.case-view__curtain-scan {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 50%;
-  width: 1px;
-  background: rgb(255 255 255 / 68%);
-  box-shadow:
-    -2px 0 rgb(0 200 220 / 44%),
-    2px 0 rgb(235 0 145 / 38%);
-  opacity: 0;
-  transform: scaleY(0.2);
-}
-
-.case-view__content {
-  position: relative;
-  z-index: 1;
-  min-height: 100svh;
-  padding: 0 var(--edge) 8rem;
+  left: var(--edge);
+  width: 0.9rem;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 5.94rem,
+    rgb(255 255 255 / 20%) 5.94rem 6rem
+  );
+  pointer-events: none;
 }
 
 .case-view__close {
@@ -1644,14 +1920,16 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   cursor: pointer;
   backdrop-filter: blur(6px);
   transition:
-    background 260ms ease,
-    border-color 260ms ease,
-    padding 320ms cubic-bezier(0.16, 1, 0.3, 1);
+    background var(--motion-ink),
+    border-color var(--motion-ink),
+    top var(--motion-structural),
+    left var(--motion-structural),
+    padding var(--motion-structural);
 }
 
 .case-view__close-mark {
   display: inline-block;
-  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform var(--motion-structural);
 }
 
 .case-view__close-label {
@@ -1660,18 +1938,25 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   overflow: hidden;
   white-space: nowrap;
   transition:
-    max-width 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    margin 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 200ms ease;
+    max-width var(--motion-structural),
+    margin var(--motion-structural),
+    opacity var(--motion-ink);
 }
 
-/* Scrolled past the hero, the button collapses to just the mark and darkens,
-   so it stops sitting on top of the decision titles and end-of-file rails. */
+/* Scrolled past the hero, the button collapses to just the mark and docks
+   flush into the corner gutter, off the text column (--edge clears it on
+   desktop widths). No opaque plate: difference blending inverts whatever
+   residual copy passes beneath, so overlap stays legible instead of buried
+   (jury 53-case-seg01: the 'S' of a headline sat under the old boxed dock). */
 .case-view[data-case-scrolled="true"] .case-view__close {
+  top: 0.55rem;
+  left: 0.55rem;
   padding: 0.7rem 0.82rem;
-  background: rgb(5 5 5 / 92%);
-  border-color: rgb(255 255 255 / 30%);
-  box-shadow: 0 0.5rem 1.6rem rgb(0 0 0 / 58%);
+  background: transparent;
+  border-color: transparent;
+  backdrop-filter: none;
+  font-size: 0.85rem;
+  mix-blend-mode: difference;
 }
 
 .case-view[data-case-scrolled="true"] .case-view__close-label {
@@ -1690,66 +1975,236 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   border-color: #fff;
 }
 
+/* Designed focus: a tight mono-accent ring plus the site's inset ink-bar
+   underline — not the wide default rectangle. Deliberately does not invert the
+   background so it stays legible in the scrolled/collapsed state too. */
 .case-view__close:focus-visible {
   outline: 1px solid #fff;
-  outline-offset: 0.35rem;
+  outline-offset: 2px;
+  box-shadow: inset 0 -2px 0 #fff;
 }
 
-.case-view__rail {
-  margin: 0 0 0.9rem;
-  font: 0.6rem / 1.4 var(--mono);
-  letter-spacing: 0.14em;
-  opacity: 0.42;
+/* Collapsed hover/focus unfolds the label; never the ink swap — a black
+   source under difference paints nothing (F3, 2026-07-16). */
+.case-view[data-case-scrolled="true"] .case-view__close:hover,
+.case-view[data-case-scrolled="true"] .case-view__close:focus-visible {
+  color: #fff;
+  background: transparent;
+  border-color: transparent;
 }
 
+.case-view[data-case-scrolled="true"] .case-view__close:hover .case-view__close-label,
+.case-view[data-case-scrolled="true"] .case-view__close:focus-visible .case-view__close-label {
+  max-width: 12rem;
+  margin-left: 0;
+  opacity: 1;
+}
+
+.case-view[data-case-scrolled="true"] .case-view__close:hover .case-view__close-mark,
+.case-view[data-case-scrolled="true"] .case-view__close:focus-visible .case-view__close-mark {
+  transform: translateX(-3px);
+}
+
+/* Hunk-header dividers — the case reads as an ordered patch. Mono label plus a
+   hairline running to the edge, one per present section. Replaces the giant
+   floating section headings that used to half-cut at the viewport edges. */
+.case-view__hunk {
+  /* Full chassis width: the number starts in the rail (col 1) while all field
+     content starts at col 2 — the rail-stop read. */
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0 0 clamp(2.2rem, 4.5vh, 3.6rem);
+  font: 0.62rem / 1 var(--mono);
+  letter-spacing: 0.1em;
+  color: rgb(255 255 255 / 60%);
+  white-space: nowrap;
+}
+
+.case-view__hunk::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: rgb(255 255 255 / 16%);
+}
+
+/* Hunk typeset (#7): until the one-shot IO stamps data-hunk-live the hairline
+   waits at zero width; on stamp it draws out to meet its decoding label.
+   Reduced motion never enters the 0-state — dividers are simply static. */
+@media (prefers-reduced-motion: no-preference) {
+  .case-view__hunk::after {
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform var(--motion-structural);
+  }
+
+  .case-view__hunk[data-hunk-live]::after {
+    transform: scaleX(1);
+  }
+}
+
+/* The collapsed close now docks in the corner gutter (left 0.55rem), clear of
+   the column at desktop --edge widths, and difference-blends over anything it
+   still crosses — the old 3.4rem hunk indent that dodged the boxed dock is
+   gone with the box. */
+
+/* Hero faceplate: heading in the field (c2–8), fig.01 dock in the bay (c9–12),
+   and the facts spec bar as the faceplate's shared bottom edge — the old
+   ~45vh void under the dock is structurally deleted. */
 .case-view__hero {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 0 var(--edge);
-  align-items: end;
-  min-height: 100svh;
-  padding: 10rem 0 9svh;
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
+  align-items: start;
+  padding: clamp(5.5rem, 10vh, 7rem) 0 0;
 }
 
 .case-view__heading {
-  grid-column: 1 / span 6;
-  max-width: 47rem;
-  mix-blend-mode: difference;
+  grid-column: 2 / 9;
+  max-width: none;
+  /* cqi source for the fit-the-field title rule below. */
+  container-type: inline-size;
 }
 
 .case-view__meta {
-  margin: 0 0 1.25rem;
-  font: 0.64rem / 1.4 var(--mono);
+  margin: 0 0 1.2rem;
+  font: 0.62rem / 1.5 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.58;
+  color: rgb(255 255 255 / 62%);
 }
 
 .case-view h2 {
   max-width: none;
-  font-size: clamp(4.4rem, 10.5vw, 10rem);
-  line-height: 0.75;
+  margin: 1.2rem 0 0;
+  /* Fit-the-field (#3): sized per name from the controller-measured advance
+     (--title-em, em units) so every project name terminates at the bay seam
+     instead of a fixed clamp leaving a dead band right of short names. The
+     fallback ≈ a 12ch name until the controller stamps the real measure.
+     26rem clears the largest measured seam-fit in the supported range
+     (Diffgazer, 25.5rem at 2560) — the cap only guards a degenerate stamp. */
+  font-size: clamp(2.75rem, calc(100cqi / var(--title-em, 4.8)), 26rem);
+  line-height: 0.88;
+  letter-spacing: -0.045em;
+  /* The title ink is driven from the drain coverage at its (FLIP-moving) centre
+     (case-controller renderDrainFrame): ink on paper where the wipe hasn't
+     arrived, white once it has. This replaces mix-blend-mode:difference, which
+     reads light-on-paper wherever the drain canvas is still transparent (§6). */
+}
+
+/* The title receives focus as the dialog's initial focus (the FLIP's landing).
+   Pointer opens show no ring on the programmatic focus; keyboard opens keep a
+   designed indicator in the close button's language (tight ring + inset ink
+   bar). The Tab trap + Escape + restore-to-trigger contracts stay intact. */
+#case-title:focus {
+  outline: none;
+}
+
+#case-title:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: 6px;
+  box-shadow: inset 0 -2px 0 #fff;
+}
+
+/* Deep-link opens (2026-07-15): the initial-load programmatic focus is an
+   announcement, not a keyboard gesture — no ring on that one path. Keyboard-
+   driven opens keep the designed indicator above. */
+#case-title.case-view__title-focus-quiet:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .case-view__intro {
-  max-width: 39rem;
-  margin: 2.2rem 0 0;
-  font-size: clamp(1.1rem, 1.7vw, 1.45rem);
-  line-height: 1.38;
-  letter-spacing: -0.025em;
+  max-width: 52ch;
+  margin: 1.8rem 0 0;
+  font-size: clamp(1.05rem, 1.5vw, 1.32rem);
+  line-height: 1.5;
+  letter-spacing: -0.018em;
+  color: rgb(255 255 255 / 90%);
 }
 
-.case-view__facts {
-  grid-column: 8 / -1;
-  margin: 0;
-  mix-blend-mode: difference;
+/* The why line (#2): one authored mono line in diff-add grammar under the
+   intro, mined from the project's own repo (data.ts cites each source). */
+.case-view__why {
+  max-width: none;
+  margin: 1.6rem 0 0;
+  font: 0.68rem / 1.6 var(--mono);
+  letter-spacing: 0.04em;
+  color: rgb(255 255 255 / 62%);
+}
+
+.case-view__aside {
+  grid-column: 9 / -1;
+  display: grid;
+  align-content: start;
+  gap: clamp(2rem, 4vw, 3.2rem);
+}
+
+/* Reserved fig.01 instrument slot: a hairline frame with box-drawing
+   registration corners over the live (dim) machine. Phase C brightens and
+   reparents the machine into this region; Phase A reserves and captions it. */
+.case-view__fig {
+  display: grid;
+  gap: 0;
+  /* Right-rail alignment: the fig's right edge sits on the shared vertical
+     rail with the media frame and the hunk hairlines. */
+  width: min(100%, 40vh, 22rem);
+  margin: 0 0 0 auto;
+}
+
+.case-view__fig-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border: 1px solid rgb(255 255 255 / 14%);
+}
+
+.case-view__fig-corner {
+  position: absolute;
+  font: 0.85rem / 1 var(--mono);
+  color: rgb(255 255 255 / 52%);
+}
+
+.case-view__fig-corner--tl { top: -0.62rem; left: -0.28rem; }
+.case-view__fig-corner--tr { top: -0.62rem; right: -0.28rem; }
+.case-view__fig-corner--bl { bottom: -0.58rem; left: -0.28rem; }
+.case-view__fig-corner--br { bottom: -0.58rem; right: -0.28rem; }
+
+/* Sealed as the dock's attached status bar: the device reads as one closed
+   instrument while the frame interior stays clear of text. */
+.case-view__fig-caption {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--case-hair);
+  border-top: 0;
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 55%);
+}
+
+/* The spec bar: the facts leave the heading column and run the full field
+   width under both the headline and the fig.01 dock — the faceplate's shared
+   bottom edge (equal-width cells, hairline verticals between them). */
+#case-facts {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  max-width: none;
+  margin: clamp(2.5rem, 5vh, 3.5rem) 0 0;
+  border-top: 1px solid var(--case-rule);
 }
 
 .case-view__fact {
-  display: grid;
-  grid-template-columns: 7rem 1fr;
-  gap: 1rem;
-  padding: 1rem 0;
+  display: block;
+  padding: 1.05rem 1.4rem 1.05rem 0;
+  border-top: 0;
+}
+
+.case-view__fact + .case-view__fact {
+  padding-left: 1.4rem;
+  border-left: 1px solid var(--case-hair);
 }
 
 .case-view__fact dt,
@@ -1758,36 +2213,99 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 }
 
 .case-view__fact dt {
-  font: 0.61rem / 1.4 var(--mono);
-  text-transform: uppercase;
-  opacity: 0.52;
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.02em;
+  color: rgb(255 255 255 / 62%);
+  font-variant-numeric: tabular-nums;
 }
+
+.case-view__fact dt::before { content: "["; opacity: 0.55; }
+.case-view__fact dt::after { content: "]"; opacity: 0.55; }
 
 .case-view__fact dd {
-  font-size: 0.95rem;
-  line-height: 1.4;
+  /* Two-value-line reservation: cells share one bottom edge per project even
+     when a sibling's value wraps. */
+  min-height: 2.9em;
+  margin-top: 0.5rem;
+  font-size: 0.96rem;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 92%);
+  font-variant-numeric: tabular-nums;
 }
 
+/* The demo instrument mounts one fixed slot below the faceplate: air is
+   authored per-slot (--case-slot), not per-viewport. */
 .case-view__media {
-  margin: 0 0 clamp(9rem, 16vw, 15rem);
+  display: grid;
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
+  margin: var(--case-slot) 0 0;
 }
+
+/* The demo plays at full contrast inside an instrument frame: hairline ring,
+   box-drawing corner marks and a mono caption bar attached beneath. */
+.case-view__media-frame {
+  grid-column: 2 / -1;
+  position: relative;
+  border: 1px solid rgb(255 255 255 / 16%);
+}
+
+.case-view__frame-corner {
+  position: absolute;
+  z-index: 3;
+  font: 0.95rem / 1 var(--mono);
+  color: rgb(255 255 255 / 55%);
+  pointer-events: none;
+}
+
+.case-view__frame-corner--tl { top: -0.66rem; left: -0.3rem; }
+.case-view__frame-corner--tr { top: -0.66rem; right: -0.3rem; }
+.case-view__frame-corner--bl { bottom: -0.62rem; left: -0.3rem; }
+.case-view__frame-corner--br { bottom: -0.62rem; right: -0.3rem; }
 
 .case-view__media-stage {
   position: relative;
-  min-height: min(76vw, 52rem);
+  min-height: min(56vw, 38rem);
   overflow: hidden;
-  background: #070707;
+  background: #060606;
   isolation: isolate;
 }
 
 .case-view__media figcaption {
+  grid-column: 2 / -1;
   display: flex;
-  justify-content: space-between;
-  margin-top: 0.85rem;
-  color: rgb(255 255 255 / 54%);
-  font: 0.61rem / 1.4 var(--mono);
+  gap: 0.8rem;
+  align-items: center;
+  margin: 0;
+  padding: 0.7rem 0.95rem;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-top: 0;
+  color: rgb(255 255 255 / 66%);
+  font: 0.62rem / 1.5 var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.case-view__media figcaption[data-media-kind="video"]::before {
+  content: "\25CF rec";
+  flex: none;
+  color: rgb(255 255 255 / 82%);
+  letter-spacing: 0.14em;
+}
+
+/* Live caption readout (#8): the running tape behind the ●REC dot. */
+.case-view__media-timecode {
+  margin-left: auto;
+  color: rgb(255 255 255 / 78%);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The lens affordance rides the caption's own slash grammar; appended only on
+   fine-pointer, motion-on sessions where the hover lens actually works.
+   0.52 is the ≥4.5:1 contrast-floor tier (see the ending-diff dim tier). */
+.case-view__media-lens {
+  color: rgb(255 255 255 / 52%);
 }
 
 .case-view__video-frame,
@@ -1798,54 +2316,44 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   place-items: center;
 }
 
-.case-view__video-frame::after {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border: 1px solid rgb(255 255 255 / 10%);
-  box-shadow: inset 0 0 8rem rgb(0 0 0 / 48%);
-  content: "";
-  pointer-events: none;
-}
-
 .case-view__video {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: grayscale(1) contrast(1.08) brightness(0.9);
-  transition: filter 600ms ease;
-}
-
-.case-view__video-frame:hover .case-view__video,
-.case-view__video-frame:focus-within .case-view__video {
-  filter: grayscale(0.25) contrast(1.05) brightness(0.94);
 }
 
 .case-view__media-toggle {
   position: absolute;
-  right: 1rem;
-  bottom: 1rem;
-  z-index: 2;
-  min-height: 2.75rem;
-  padding: 0.7rem 0.9rem;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 4;
+  min-height: 2.5rem;
+  padding: 0.55rem 0.85rem;
   color: #fff;
-  border: 0;
-  background: rgb(0 0 0 / 88%);
-  font: 0.61rem / 1 var(--mono);
-  letter-spacing: 0.05em;
+  border: 1px solid rgb(255 255 255 / 28%);
+  background: rgb(6 6 6 / 78%);
+  /* 0.6rem is the case mono floor (A11 law) — 0.58 sat under it. */
+  font: 0.6rem / 1 var(--mono);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition:
+    color var(--motion-ink),
+    background-color var(--motion-ink),
+    border-color var(--motion-ink);
 }
 
 .case-view__media-toggle:hover,
 .case-view__media-toggle:focus-visible {
   color: #000;
   background: #fff;
+  border-color: #fff;
 }
 
 .case-view__media-toggle:focus-visible {
   outline: 1px solid #fff;
-  outline-offset: 0.3rem;
+  outline-offset: 2px;
 }
 
 .case-view__mark-frame {
@@ -1854,9 +2362,33 @@ html[data-intro-state="printing"] .stage-tag--pointer {
     #050505;
 }
 
+/* Shrink-wrapped mount for the develop canvas: covers exactly the mark's box,
+   not the full-bleed frame around it. */
+.case-view__mark-wrap {
+  position: relative;
+  line-height: 0;
+}
+
 .case-view__mark {
   width: min(64vw, 44rem);
   height: min(64vw, 44rem);
+}
+
+/* Chart instrument (#9b, agent-skills cluster map): the mark's develop grammar
+   with height-fit sizing, so the map's edge labels always clear the stage
+   (min-height min(56vw, 38rem)) instead of cropping against it. */
+.case-view__chart-frame {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #050505;
+}
+
+.case-view__chart {
+  width: auto;
+  max-width: 100%;
+  height: min(52vw, 36rem);
 }
 
 /* tiny-spec live system map: the plan -> brief -> build -> validate -> retry
@@ -1900,14 +2432,14 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   fill: #060606;
   stroke: rgb(255 255 255 / 34%);
   stroke-width: 1.4;
-  transition: fill 320ms ease, stroke 320ms ease;
+  transition: fill var(--motion-ink), stroke var(--motion-ink);
 }
 
 .case-view__map-node-index {
   fill: rgb(255 255 255 / 58%);
   font-size: 15px;
   letter-spacing: 0.06em;
-  transition: fill 320ms ease;
+  transition: fill var(--motion-ink);
 }
 
 .case-view__map-node-name {
@@ -1915,7 +2447,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   font-size: 15px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  transition: fill 320ms ease;
+  transition: fill var(--motion-ink);
 }
 
 .case-view__map-node.is-active .case-view__map-node-ring {
@@ -1964,23 +2496,34 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   letter-spacing: 0.1em;
 }
 
-/* Findings / skill registry: one interaction (roving tablist + detail panel)
-   for Diffgazer's five lenses on this repo and the nuke-skills kit. */
-.case-view__registry {
-  padding-bottom: clamp(10rem, 17vw, 17rem);
+/* Section rhythm: one fixed 9rem slot gap between devices (--case-slot) —
+   air is authored per-slot, replacing the old viewport-relative accidents.
+   Each section repeats the master template so its tracks coincide. */
+.case-view__registry,
+.case-view__system,
+.case-view__decisions {
+  display: grid;
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
+  margin-top: var(--case-slot);
 }
 
+/* Findings / skill registry: one interaction (roving tablist + detail panel)
+   for Diffgazer's five lenses on this repo and the nuke-skills kit. */
 .case-view__registry[hidden] {
   display: none;
 }
 
 .case-view__registry-body {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(20rem, 7fr) minmax(19rem, 5fr);
-  gap: clamp(2.5rem, 6vw, 6rem);
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
+  row-gap: 0;
 }
 
 .case-view__registry-list {
+  grid-column: 2 / 9;
   align-self: start;
   border-top: 1px solid rgb(255 255 255 / 24%);
 }
@@ -1995,19 +2538,22 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   align-items: baseline;
   width: 100%;
   padding: 1.05rem 0.4rem 1.05rem 0;
-  color: rgb(255 255 255 / 48%);
+  color: rgb(255 255 255 / 66%);
   border: 0;
   border-bottom: 1px solid rgb(255 255 255 / 16%);
   background: transparent;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: color 240ms ease, background 240ms ease, padding-left 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    color var(--motion-ink),
+    background var(--motion-ink),
+    padding-left var(--motion-structural);
 }
 
 .case-view__registry-tag {
   grid-area: tag;
-  font: 0.56rem / 1 var(--mono);
+  font: 0.6rem / 1.3 var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   opacity: 0.85;
@@ -2021,6 +2567,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 
 .case-view__registry-title-line {
   grid-area: title;
+  max-width: 68ch;
   font-size: 0.94rem;
   line-height: 1.32;
   letter-spacing: -0.01em;
@@ -2028,10 +2575,13 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 
 .case-view__registry-loc {
   grid-area: loc;
-  font: 0.55rem / 1.3 var(--mono);
+  overflow: hidden;
+  font: 0.6rem / 1.3 var(--mono);
   letter-spacing: 0.01em;
   text-align: right;
-  opacity: 0.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.62;
 }
 
 .case-view__registry-row:hover,
@@ -2051,17 +2601,95 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   outline-offset: -1px;
 }
 
-.case-view__registry-detail {
-  align-self: start;
-  padding-top: 1.2rem;
-  border-top: 1px solid rgb(255 255 255 / 58%);
+/* The skills registry's mono heads (react-hook-authoring-fix) wrap to three
+   lines in the findings kind's 8rem column — give them a wider one. */
+#case-registry[data-registry-kind="skills"] .case-view__registry-row {
+  grid-template-columns: 3.2rem 12rem 1fr;
 }
 
+/* Pinned against the .case-view scrollport while the long list column scrolls:
+   the containing grid row ends with the list, so the panel parks at the body's
+   bottom edge and can never intrude into the system section. Framed as a bay
+   device (hairline ring + corner marks); the scroll lives on the inner fields
+   block so the corner marks are never clipped by an overflow box — the sticky
+   offset and max-height budget are unchanged. */
+.case-view__registry-detail {
+  grid-column: 9 / -1;
+  position: sticky;
+  top: 4.5rem; /* = .case-view scroll-padding-top chrome exclusion */
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  max-height: calc(100svh - 6.5rem); /* 4.5rem offset + 2rem bottom air */
+  padding: 1.2rem 1.3rem 1.6rem;
+  border: 1px solid var(--case-hair);
+  border-top-color: rgb(255 255 255 / 58%);
+}
+
+.case-view__registry-fields {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Readout print (#4): the controller tweens --print-y 0→1 on activation; the
+   body reveals top-to-bottom behind a 1px sweep rule riding the clip edge. At
+   rest the var falls back to 1, so the panel is whole without any tween. */
+.case-view__registry-fields,
+.case-view__step-body {
+  position: relative;
+  clip-path: inset(0 0 calc((1 - var(--print-y, 1)) * 100%) 0);
+}
+
+.case-view__registry-fields::after,
+.case-view__step-body::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--print-y, 1) * 100% - 1px);
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: rgb(255 255 255 / 58%);
+  /* Clamped on: visible while printing, exactly 0 at settle. */
+  opacity: calc((1 - var(--print-y, 1)) * 60);
+  pointer-events: none;
+}
+
+/* The locus is the device's title bar; the full path lives here while the
+   row's copy of it truncates. */
 .case-view__registry-locus {
-  margin: 0 0 2rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem 1rem;
+  flex-wrap: wrap;
+  margin: 0 0 1.4rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--case-hair);
   color: rgb(255 255 255 / 68%);
   font: 0.62rem / 1.4 var(--mono);
   letter-spacing: 0.03em;
+  word-break: break-word;
+}
+
+/* The selected row's tag chip, landed in the title bar (#4 FLIP target).
+   Type-matched to .case-view__registry-tag so the flight is translate-only. */
+.case-view__registry-locus-tag {
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 92%);
+}
+
+.case-view__registry-locus-head {
+  color: rgb(255 255 255 / 92%);
+  letter-spacing: 0.04em;
+}
+
+.case-view__registry-locus-path {
+  margin-left: auto;
+  text-align: right;
+  opacity: 0.66;
+  min-width: 0;
   word-break: break-word;
 }
 
@@ -2071,25 +2699,26 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 
 .case-view__registry-field-label {
   margin: 0 0 0.6rem;
-  font: 0.55rem / 1.4 var(--mono);
+  font: 0.62rem / 1.5 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.5;
+  opacity: 0.6;
 }
 
 .case-view__registry-field-body {
   margin: 0;
-  color: rgb(255 255 255 / 84%);
+  color: rgb(255 255 255 / 90%);
   font-size: 1rem;
   line-height: 1.55;
 }
 
 .case-view__registry-caption {
-  margin: clamp(2.5rem, 5vw, 4rem) 0 0;
+  grid-column: 2 / 9;
+  margin: clamp(2rem, 4vw, 3rem) 0 0;
   font: 0.6rem / 1.4 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.45;
+  opacity: 0.55;
 }
 
 @media (max-width: 48rem) {
@@ -2098,86 +2727,177 @@ html[data-intro-state="printing"] .stage-tag--pointer {
     gap: 2.5rem;
   }
 
-  .case-view__registry-row {
-    grid-template-columns: 3rem 1fr;
-    grid-template-areas:
-      "tag head"
-      "tag title"
-      "tag loc";
+  /* Chip strip: registry rows reflow into the steps-strip grammar (same width,
+     seam and snap), so selection and the detail bay coexist in one viewport
+     even at 31 rows. The skills-kind selector above carries ID specificity,
+     so the reflow must name it too. */
+  .case-view__registry-list {
+    /* Back onto the explicit single column: the inherited 2 / -1 span would
+       land in an implicit auto track sized to the 31-chip strip and drag the
+       page scroller wide. */
+    grid-column: 1 / -1;
+    display: flex;
+    overflow-x: auto;
+    border-top: 0;
+    scroll-snap-type: x proximity;
   }
 
+  .case-view__registry-row,
+  #case-registry[data-registry-kind="skills"] .case-view__registry-row {
+    flex: 0 0 min(72vw, 15rem); /* = .case-view__step mobile width */
+    display: block;
+    /* Containing block for the chip's absolutely-positioned visually-hidden
+       locus twin: unanchored it sits at the chip's strip offset, escapes the
+       list's scroll clip and drags the page scroller 7000px wide. */
+    position: relative;
+    padding: 1rem 1rem 1rem 0;
+    scroll-snap-align: start;
+  }
+
+  .case-view__registry-tag {
+    display: inline;
+  }
+
+  .case-view__registry-head {
+    display: inline-block;
+    max-width: calc(100% - 3.6rem);
+    margin-left: 0.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom; /* keeps TAG + long heads on one clean line */
+  }
+
+  .case-view__registry-title-line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    margin-top: 0.65rem;
+    font-size: 0.9rem;
+    line-height: 1.35;
+  }
+
+  /* The full path lives in the detail title bar. */
   .case-view__registry-loc {
-    text-align: left;
+    display: none;
+  }
+
+  .case-view__registry-row[aria-selected="true"] {
+    padding-left: 0;
+    background: transparent;
+    box-shadow: inset 0 -2px #fff; /* = steps strip active seam */
+  }
+
+  .case-view__registry-detail {
+    grid-column: 1 / -1;
+    position: static;
+    min-height: 16rem; /* damps caption jitter across entry lengths */
+    max-height: none;
+    overflow: visible;
+  }
+
+  /* Double class: the base display:none for the registry nav sits later in
+     the file (next to the step-position base rule), so this reveal needs to
+     win on specificity, not source order. */
+  .case-view__bay-nav.case-view__bay-nav--registry {
+    display: flex;
+    margin-bottom: 1.4rem;
   }
 }
 
-.case-view__system,
-.case-view__decisions {
-  padding-bottom: clamp(10rem, 17vw, 17rem);
-}
-
+/* Section heading: hunk divider on top (rail stop, col 1), then a compact
+   eyebrow + small prose heading anchored to the field (col 2). */
 .case-view__section-heading {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 0 var(--edge);
-  margin-bottom: clamp(4rem, 8vw, 7rem);
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
+  margin-bottom: clamp(2.5rem, 6vh, 4.5rem);
 }
 
-.case-view__section-heading > p {
-  grid-column: 1 / span 3;
+/* Eyebrow above the heading, not beside it — the heading needs its own line to
+   act as a beat instead of sharing a baseline with its label. */
+.case-view__section-titles {
+  grid-column: 2 / 9;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.case-view__section-titles > p {
   margin: 0;
-  font: 0.61rem / 1.4 var(--mono);
+  font: 0.62rem / 1.4 var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  opacity: 0.5;
+  color: rgb(255 255 255 / 58%);
 }
 
 .case-view__section-heading h3 {
-  grid-column: 5 / span 7;
-  max-width: 12ch;
+  max-width: none;
   margin: 0;
-  font-size: clamp(2.8rem, 5.5vw, 5.8rem);
-  font-weight: 440;
-  line-height: 0.9;
-  letter-spacing: -0.055em;
+  font-size: clamp(2.1rem, 3.4vw, 3.2rem);
+  font-weight: 480;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
 }
 
+/* Selectors left, readouts right — the system flips from the old mirrored
+   5fr/7fr to sit on the same seam as the registry above it. */
 .case-view__system-body {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(16rem, 5fr) minmax(22rem, 7fr);
-  gap: clamp(3rem, 8vw, 9rem);
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
 }
 
 .case-view__steps {
+  grid-column: 2 / 9;
   align-self: start;
   border-top: 1px solid rgb(255 255 255 / 24%);
 }
 
 .case-view__step {
   display: grid;
-  grid-template-columns: 6rem 1fr;
+  grid-template-columns: 6rem 1fr max-content;
   gap: 1rem;
   width: 100%;
   padding: 1.2rem 0;
-  color: rgb(255 255 255 / 42%);
+  color: rgb(255 255 255 / 66%);
   border: 0;
   border-bottom: 1px solid rgb(255 255 255 / 18%);
   background: transparent;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: color 260ms ease, padding-left 400ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    color var(--motion-ink),
+    padding-left var(--motion-structural);
 }
 
-.case-view__step > span:first-child {
-  font: 0.58rem / 1.4 var(--mono);
+.case-view__step-num {
+  grid-area: 1 / 1;
+  font: 0.6rem / 1.3 var(--mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
-.case-view__step > span:last-child {
+.case-view__step-title {
+  grid-area: 1 / 2;
   font-size: 0.9rem;
   line-height: 1.35;
+}
+
+/* Right-edge terminal — identical voice to .case-view__registry-loc, so the
+   step ledger closes its rows the same way the registry above it does. */
+.case-view__step-key {
+  grid-area: 1 / 3;
+  font: 0.6rem / 1.3 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: right;
+  opacity: 0.62;
 }
 
 .case-view__step:hover,
@@ -2196,56 +2916,181 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   outline-offset: 0.25rem;
 }
 
+/* Framed identically to the registry detail: the bay's device grammar. */
 .case-view__step-panel {
+  grid-column: 9 / -1;
+  position: relative;
   align-self: start;
-  min-height: 24rem;
-  padding-top: 1.2rem;
-  border-top: 1px solid rgb(255 255 255 / 58%);
+  min-height: 16rem;
+  padding: 1.2rem 1.3rem 1.6rem;
+  border: 1px solid var(--case-hair);
+  border-top-color: rgb(255 255 255 / 58%);
 }
 
 .case-view__step-position {
-  margin: 0 0 clamp(4rem, 10vw, 9rem);
-  font: 0.61rem / 1.4 var(--mono);
+  margin: 0 0 clamp(2rem, 4vw, 3.5rem);
+  font: 0.62rem / 1.5 var(--mono);
   letter-spacing: 0.06em;
-  opacity: 0.48;
+  opacity: 0.6;
 }
 
-.case-view__step-panel h4 {
-  max-width: 16ch;
+/* The bay-nav stepper: readout + prev/next arrows, one instrument shared by
+   the system panel and the mobile registry detail. Desktop keeps the bare
+   readout — arrows are mobile chrome (the ≤52rem block reveals them). */
+.case-view__bay-nav {
+  display: flex;
+  align-items: center;
+  margin: 0 0 clamp(2rem, 4vw, 3.5rem);
+}
+
+.case-view__bay-nav .case-view__step-position {
   margin: 0;
-  font-size: clamp(2.1rem, 4vw, 4.4rem);
-  font-weight: 440;
-  line-height: 0.95;
-  letter-spacing: -0.045em;
 }
 
-.case-view__step-panel > p:last-child {
-  max-width: 38rem;
+.case-view__bay-nav--registry {
+  display: none;
+}
+
+.case-view__bay-arrow {
+  display: none;
+}
+
+.case-view__registry-position {
+  margin: 0;
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.06em;
+  opacity: 0.6;
+}
+
+/* Demoted from display scale: panel titles must not compete with the section
+   headings (h3) one seam to the left. */
+.case-view__step-panel h4 {
+  max-width: 18ch;
+  margin: 0;
+  font-size: clamp(1.6rem, 2.2vw, 2.4rem);
+  font-weight: 460;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.case-view__step-body > p {
+  max-width: none;
   margin: 2rem 0 0;
-  font-size: clamp(1rem, 1.4vw, 1.25rem);
-  line-height: 1.5;
+  font-size: 1rem;
+  line-height: 1.55;
   letter-spacing: -0.015em;
 }
 
+/* The printed page (#10, 2026-07-16): @@ decisions @@ flips the theme INSIDE
+   the case — a full-bleed paper band, edge to edge, the journey's black↔paper
+   drama staged once per file. A SECTION theme, not a rectangle behind copy
+   (the hard-no list bans panels; the band owns the whole section, hunk rail
+   number included). Copy flips to literal ink via the explicit .is-paper
+   class — never difference — per the A11 law (no blend on case body copy).
+   The band is spatial, so it is scrub-safe by construction; its edges are
+   static glyph-cell strips painted by case-drain.ts (paintPaperEdge) into the
+   two canvases below, and the fixed chrome that crosses it (collapsed close,
+   orient readout) already difference-blends, which legally resolves to ink
+   over paper. */
+.case-view__decisions.is-paper {
+  /* Paper/ink literals mirror main.ts PAGE_PAPER_* and the drain's INK. */
+  --case-paper: rgb(241 240 235);
+  --case-hair: rgb(35 35 35 / 24%);
+  --case-rule: rgb(35 35 35 / 34%);
+
+  position: relative;
+  isolation: isolate;
+  padding: clamp(2.75rem, 6vh, 4.25rem) 0 clamp(3.5rem, 7vh, 5rem);
+  color: #232323;
+}
+
+/* The paper surface reaches past the content padding to the viewport edges;
+   z -1 keeps it under the copy but over the rail ticks and the ambient dust —
+   the white-ink background layers simply stop at the paper chapter. */
+.case-view__decisions.is-paper::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--edge));
+  z-index: -1;
+  background: var(--case-paper);
+}
+
+/* Edge strips occupy the black slot gaps above and below the band; heights are
+   stamped by the controller from PAPER_EDGE_HEIGHT so the cell metric has one
+   source of truth. A canvas is a replaced element — left+right offsets would
+   leave it at its intrinsic size, so the stretch is an explicit width. */
+.case-view__decisions-edge {
+  position: absolute;
+  left: calc(-1 * var(--edge));
+  z-index: -1;
+  display: block;
+  width: calc(100% + 2 * var(--edge));
+  pointer-events: none;
+}
+
+.case-view__decisions-edge--top {
+  bottom: 100%;
+}
+
+.case-view__decisions-edge--bottom {
+  top: 100%;
+}
+
+/* Ink counterparts of the band's mono voices (the rail number flips with its
+   label). Alphas sit higher than their white-on-black twins: alpha-mixed ink
+   on paper loses more luminance contrast than the same alpha on black. */
+.case-view__decisions.is-paper .case-view__hunk {
+  color: rgb(35 35 35 / 74%);
+}
+
+.case-view__decisions.is-paper .case-view__hunk::after {
+  background: rgb(35 35 35 / 26%);
+}
+
+.case-view__decisions.is-paper .case-view__section-titles > p {
+  color: rgb(35 35 35 / 72%);
+}
+
+.case-view__decisions.is-paper .case-view__decision > p:first-child {
+  opacity: 0.8;
+}
+
+.case-view__decisions.is-paper .case-view__decision > p:last-child {
+  color: rgb(35 35 35 / 88%);
+}
+
+/* A full-width 3-gang plate: cells share hairline verticals instead of
+   floating gutters (FRAME LAW: decisions get verticals only — first accessory
+   to remove if the file reads engraved). */
 .case-view__decision-list {
+  grid-column: 2 / -1;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(2rem, 5vw, 5rem);
+  gap: 0;
 }
 
 .case-view__decision {
   padding-top: 1.15rem;
-  border-top: 1px solid rgb(255 255 255 / 30%);
+  padding-right: 1.6rem;
+  border-top: 1px solid var(--case-rule);
+}
+
+.case-view__decision + .case-view__decision {
+  padding-left: 1.6rem;
+  border-left: 1px solid var(--case-hair);
 }
 
 .case-view__decision > p:first-child {
-  margin: 0 0 clamp(3rem, 7vw, 6rem);
-  font: 0.58rem / 1 var(--mono);
-  opacity: 0.45;
+  margin: 0 0 clamp(1.5rem, 3vw, 2.5rem);
+  font: 0.62rem / 1.5 var(--mono);
+  opacity: 0.55;
 }
 
 .case-view__decision h4 {
   margin: 0;
+  /* Fixed two-line slot: when one card's headline wraps, the sibling cards'
+     bodies still share the same baseline row (jury 44-case-end.png). */
+  min-height: 2em;
   font-size: clamp(1.5rem, 2.3vw, 2.2rem);
   font-weight: 450;
   line-height: 1;
@@ -2253,53 +3098,195 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 }
 
 .case-view__decision > p:last-child {
-  max-width: 28rem;
-  margin: 1.4rem 0 0;
-  color: rgb(255 255 255 / 68%);
+  max-width: 30rem;
+  margin: 1.2rem 0 0;
+  color: rgb(255 255 255 / 78%);
   font-size: 0.96rem;
   line-height: 1.55;
 }
 
+/* The quiet annunciator strip before the loud footer. The dashed rules are the
+   file's ONLY dashed hairlines: provisional — the content's own claim. */
 .case-view__limits {
   display: grid;
-  grid-template-columns: 3fr 8fr 1fr;
-  gap: var(--edge);
-  padding: clamp(2rem, 4vw, 3.5rem) 0;
-  border-top: 1px solid rgb(255 255 255 / 30%);
-  border-bottom: 1px solid rgb(255 255 255 / 30%);
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  gap: 0.6rem var(--case-gap);
+  margin-top: var(--case-slot);
 }
 
-.case-view__limits > p:first-child {
+.case-view__limits .case-view__hunk {
+  grid-column: 1 / -1;
+}
+
+#case-limits-title {
+  grid-column: 2 / 4;
   margin: 0;
-  font: 0.61rem / 1.4 var(--mono);
+  padding-top: 1.1rem;
+  border-top: 1px dashed var(--case-rule);
+  font: 0.62rem / 1.4 var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  opacity: 0.5;
+  color: rgb(255 255 255 / 60%);
 }
 
-.case-view__limits > p:last-child {
-  grid-column: 2;
-  max-width: 54rem;
+#case-limits {
+  grid-column: 4 / 10;
+  max-width: 60ch;
   margin: 0;
-  font-size: clamp(1rem, 1.45vw, 1.25rem);
+  padding-top: 1.1rem;
+  border-top: 1px dashed var(--case-rule);
+  font-size: clamp(1rem, 1.4vw, 1.22rem);
   line-height: 1.55;
+  color: rgb(255 255 255 / 88%);
 }
 
 .case-view__footer {
   display: grid;
-  gap: 1.7rem;
-  padding-top: clamp(4rem, 8vw, 8rem);
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  gap: 2.2rem var(--case-gap);
+  margin-top: var(--case-slot);
+  padding-top: clamp(3rem, 7vh, 5rem);
   border-top: 1px solid rgb(255 255 255 / 22%);
 }
 
 .case-view__footer-rail {
+  grid-column: 2 / -1;
   margin: 0;
-  font: 0.58rem / 1.4 var(--mono);
+  font: 0.62rem / 1.5 var(--mono);
   letter-spacing: 0.1em;
-  opacity: 0.4;
+  opacity: 0.5;
+}
+
+/* The end-of-file trailer: a git-diff header (--- a/x / +++ b/y), status line
+   and arm meter that are always part of the file's end — the over-scroll
+   gesture only energizes them. Every visual is a pure paint function of the
+   --case-handoff scalar the controller writes on this root (color/width only,
+   never geometry), so no state can reflow the footer. */
+.case-view__handoff {
+  --case-handoff: 0;
+  /* Energy ramp: 0 at rest, saturating across the arm band (0..0.30). */
+  --hk: min(1, var(--case-handoff) * 3.4);
+
+  /* Mounted under NEXT CASE in the meter bay, where the eye already parks.
+     Position is static CSS; every energized state stays paint-only. */
+  grid-column: 9 / -1;
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  /* Reserved slot, constant across every state. */
+  min-height: 6.9rem;
+  padding: 1.2rem 0 0;
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.04em;
+  /* git output is lowercase — grammar parity with the ending's deer→wolf diff. */
+  text-transform: none;
+}
+
+.case-view__handoff-diff {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+}
+
+/* At rest the trailer is monochrome dim; the arm gesture ignites the diff
+   colors through the energy ramp. */
+.case-view__handoff-diff [data-handoff-from] {
+  color: color-mix(in srgb, rgb(255 255 255 / 52%) calc((1 - var(--hk)) * 100%), rgb(255 128 128 / 85%) calc(var(--hk) * 100%));
+}
+
+.case-view__handoff-diff [data-handoff-to] {
+  color: color-mix(in srgb, rgb(255 255 255 / 52%) calc((1 - var(--hk)) * 100%), rgb(140 255 175 / 88%) calc(var(--hk) * 100%));
+}
+
+.case-view__handoff-status {
+  margin: 0;
+  color: rgb(255 255 255 / 45%);
+}
+
+/* Restrained CMY snap, only inside the apply window (p 0.80–0.90). */
+.case-view__handoff.is-apply .case-view__handoff-status {
+  color: #fff;
+  text-shadow: 1.5px 0 rgb(255 0 255 / 55%), -1.5px 0 rgb(0 255 255 / 55%);
+}
+
+.case-view__handoff-meter {
+  /* The bay's closing bottom edge: seam to content right, same span as the
+     NEXT CASE rule above it. */
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 14%);
+}
+
+.case-view__handoff-meter > span {
+  display: block;
+  height: 100%;
+  width: calc(min(1, var(--case-handoff) / 0.3) * 100%);
+  background: #fff;
+}
+
+/* Coarse pointer: the trailer is the tap affordance (the controller forwards
+   the tap to the NEXT CASE link), so the press performs the arm ignition —
+   --hk is only ever set by class rule, never inline, so :active wins cleanly.
+   Never .is-apply: the CMY snap stays banned on coarse. */
+@media (pointer: coarse) {
+  .case-view__handoff {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .case-view__handoff:active {
+    --hk: 1;
+  }
+
+  .case-view__handoff:active .case-view__handoff-meter > span {
+    width: 100%;
+  }
+
+  .case-view__handoff-meter > span {
+    transition: width 240ms ease-out;
+  }
+}
+
+/* Fixed orientation readout: `NN / MM label`, updated per section by an
+   IntersectionObserver over the scroll container. Operational chrome, not body
+   copy, so it stays quiet at the bottom-left corner. */
+.case-view__orient {
+  position: fixed;
+  right: var(--edge);
+  bottom: 1.1rem;
+  z-index: 3;
+  display: flex;
+  gap: 0.7rem;
+  margin: 0;
+  font: 0.6rem / 1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: right;
+  pointer-events: none;
+  /* The left column (registry/step lists) runs full height; the right-column
+     detail panels are short, so the bottom-right corner stays clear of body
+     copy through the scroll. Difference keeps it legible over the dim machine. */
+  mix-blend-mode: difference;
+  transition: opacity 260ms ease;
+}
+
+/* Once the footer (the terminus) is on screen the readout is redundant and its
+   corner is where the footer links land — fade it out of the way. */
+.case-view[data-case-terminus="true"] .case-view__orient {
+  opacity: 0;
+}
+
+.case-view__orient [data-orient-index] {
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.case-view__orient [data-orient-label] {
+  color: rgb(255 255 255 / 62%);
 }
 
 .case-view__install {
+  grid-column: 2 / 6;
   display: inline-flex;
   gap: 1rem;
   align-items: center;
@@ -2311,7 +3298,8 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 }
 
 .case-view__install-label {
-  font: 0.55rem / 1 var(--mono);
+  /* 0.6rem is the case mono floor (A11 law) — 0.55 sat under it. */
+  font: 0.6rem / 1 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   opacity: 0.5;
@@ -2324,14 +3312,17 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 }
 
 .case-view__footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem 3rem;
+  grid-column: 2 / -1;
+  /* Identical nested template: the 11 tracks coincide with the master's, so
+     the links land on the same seams as the install chip and the trailer. */
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
   align-items: end;
-  justify-content: space-between;
 }
 
 .case-view__source-link {
+  grid-column: 1 / 5;
   display: inline-flex;
   gap: clamp(2rem, 6vw, 6rem);
   align-items: center;
@@ -2347,6 +3338,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 }
 
 .case-view__source-state {
+  grid-column: 1 / 5;
   margin: 0;
   font: 0.61rem / 1.4 var(--mono);
   letter-spacing: 0.05em;
@@ -2355,6 +3347,9 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 }
 
 .case-view__next-link {
+  /* Same cells as the handoff trailer (master 9 / -1): its border-bottom is
+     the seam-to-edge rule the trailer hangs from at every width. */
+  grid-column: 8 / -1;
   display: inline-flex;
   gap: 0.9rem;
   align-items: baseline;
@@ -2365,7 +3360,9 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   letter-spacing: 0.05em;
   text-decoration: none;
   text-transform: uppercase;
-  transition: border-color 240ms ease, gap 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    border-color var(--motion-ink),
+    gap var(--motion-structural);
 }
 
 .case-view__next-link:hover,
@@ -2380,16 +3377,160 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 }
 
 .case-view__next-label {
+  /* Label sits on the seam; name + arrow stay flush right. */
+  margin-right: auto;
   opacity: 0.5;
 }
 
+/* The footer is the loud closing beat and the next case is its gesture: the
+   destination name gets display scale while the label and arrow stay chrome. */
+.case-view__next-name {
+  font: 450 clamp(1.5rem, 2.6vw, 2.4rem) / 1 "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: -0.03em;
+  text-transform: none;
+}
+
 .case-view__next-mark {
-  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  font-size: 1.1rem;
+}
+
+.case-view__next-mark {
+  transition: transform var(--motion-structural);
 }
 
 .case-view__next-link:hover .case-view__next-mark,
 .case-view__next-link:focus-visible .case-view__next-mark {
   transform: translateX(0.3rem);
+}
+
+/* PATCHBAY breakpoints (A12). ≤75rem: the rail narrows. ≤64rem: the seam
+   dissolves — bay devices drop in-flow under their selectors. ≤52rem: the
+   spec-bar/plate accessories that only read against the desktop chassis are
+   reverted before the existing mobile block takes over. ≤48rem: the chassis
+   reverts to block flow entirely so the existing mobile rules apply verbatim. */
+@media (max-width: 75rem) {
+  .case-view__content {
+    --case-rail: 3.5rem;
+  }
+}
+
+@media (max-width: 64rem) {
+  .case-view__heading,
+  .case-view__aside,
+  #case-facts,
+  .case-view__registry-list,
+  .case-view__registry-detail,
+  .case-view__steps,
+  .case-view__step-panel,
+  #case-limits-title,
+  #case-limits {
+    grid-column: 2 / -1;
+  }
+
+  #case-facts {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 0;
+  }
+
+  /* Cells top-ruled, no left borders. */
+  .case-view__fact {
+    border-top: 1px solid var(--case-hair);
+  }
+
+  .case-view__fact + .case-view__fact {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .case-view__registry-detail {
+    position: static;
+    max-height: none;
+  }
+
+  /* Bay drop: below this width the footer has no seam grid to compose on —
+     the links fall back to the flexed spread and the trailer spans the row. */
+  .case-view__footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: 1.5rem 3rem;
+  }
+
+  .case-view__next-link {
+    grid-column: auto;
+  }
+
+  .case-view__handoff {
+    grid-column: 2 / -1;
+  }
+
+  .case-view__handoff-meter {
+    width: min(20rem, 60%);
+  }
+}
+
+@media (max-width: 52rem) {
+  /* The existing mobile block stacks decisions and the footer links in one
+     column — the desktop plate verticals have no seam to sit on there. */
+  .case-view__decision {
+    padding-right: 0;
+  }
+
+  .case-view__decision + .case-view__decision {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 48rem) {
+  .case-view__content,
+  .case-view__hero,
+  .case-view__media,
+  .case-view__registry,
+  .case-view__system,
+  .case-view__decisions,
+  .case-view__limits,
+  .case-view__footer,
+  .case-view__section-heading {
+    display: block;
+  }
+
+  .case-view__content::before {
+    content: none;
+  }
+
+  /* The registry body keeps its existing single-column mobile grid — its
+     children just stop addressing chassis columns. */
+  .case-view__registry-list,
+  .case-view__registry-detail {
+    grid-column: auto;
+  }
+
+  /* Facts return to the existing mobile instrument: label/value rows. */
+  #case-facts {
+    display: block;
+    margin: clamp(2.6rem, 6vh, 4rem) 0 0;
+    border-top: 0;
+  }
+
+  .case-view__fact {
+    display: grid;
+    grid-template-columns: 6rem 1fr;
+    gap: 1rem;
+    padding: 1.05rem 0;
+    border-top: 1px solid rgb(255 255 255 / 14%);
+  }
+
+  .case-view__fact:last-child {
+    border-bottom: 1px solid rgb(255 255 255 / 14%);
+  }
+
+  .case-view__fact dd {
+    min-height: 0;
+    margin-top: 0;
+  }
 }
 
 .case-view[hidden] {
@@ -2445,12 +3586,14 @@ html[data-experience-ready="true"][data-ending-visible="true"] .ending-diff {
   opacity: 1;
 }
 
+/* Dim tier floor: 0.52 white on black measures 5.7:1 (0.4 sat at 3.7:1, under
+   the 4.5:1 floor). The dim/bright swap still reads as the applied state. */
 .ending-diff > span:nth-child(2) {
-  opacity: 0.4;
+  opacity: 0.52;
 }
 
 html[data-ending-applied="true"] .ending-diff > span:first-child {
-  opacity: 0.4;
+  opacity: 0.52;
 }
 
 html[data-ending-applied="true"] .ending-diff > span:nth-child(2) {
@@ -2458,7 +3601,7 @@ html[data-ending-applied="true"] .ending-diff > span:nth-child(2) {
 }
 
 .ending-diff > span:last-child {
-  color: rgb(255 255 255 / 40%);
+  color: rgb(255 255 255 / 52%);
 }
 
 .site-footer {
@@ -2591,9 +3734,35 @@ html[data-experience-ready="true"][data-ending-visible="true"]
   text-transform: none;
 }
 
+/* The trailer signs itself: on the patch-apply edge site-chrome re-typesets
+   the identity line (same bytes) and stamps data-signed once it settles — the
+   block cursor then blinks twice and rests dark (base opacity 0, no fill). */
+.site-footer__identity[data-signed="true"] > span:last-child::after {
+  /* Empty alt keeps the decorative cursor out of the accessible text (same
+     convention as the work-directory "+" marker). */
+  content: "▌" / "";
+  margin-left: 0.4ch;
+  opacity: 0;
+  animation: footer-signoff-blink 0.8s steps(1) 2;
+}
+
+@keyframes footer-signoff-blink {
+  0% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0;
+  }
+}
+
 .site-footer__note {
   position: absolute;
-  bottom: 1.5rem;
+  /* 1.5rem footer padding + 0.85rem calibration puts the note's baseline on
+     the identity/actions baseline (measured 13.6px low at bottom: 1.5rem —
+     the row's baseline is set by the 2.75rem-tall action links, not the
+     padding edge). All inputs are rem-fixed, so the offset holds. */
+  bottom: 2.35rem;
   left: 50%;
   max-width: 28rem;
   margin: 0;
@@ -2623,8 +3792,8 @@ html[data-experience-ready="true"][data-ending-visible="true"]
   background: #000;
   text-decoration: none;
   transition:
-    color 160ms ease,
-    background-color 160ms ease;
+    color var(--motion-ink),
+    background-color var(--motion-ink);
 }
 
 .site-footer__actions a:hover,
@@ -2651,6 +3820,8 @@ html[data-experience-ready="true"][data-ending-visible="true"]
   .site-footer__note {
     grid-row: 4;
     grid-column: 1;
+    /* Own-row stacking below identity: no shared baseline to calibrate to. */
+    bottom: 1.5rem;
   }
 
   .site-footer__actions {
@@ -2880,6 +4051,8 @@ noscript {
   }
 
   .work-directory {
+    /* The desktop 42vw cap would crush the single-column list here. */
+    max-width: none;
     margin-top: 3rem;
   }
 
@@ -2905,6 +4078,13 @@ noscript {
     padding-bottom: 0;
   }
 
+  /* The desktop even rule outranks the mobile reset above — undo its
+     right-anchoring here. */
+  .project:nth-child(even) .project__body {
+    justify-self: auto;
+    max-width: 22rem;
+  }
+
   .project {
     min-height: 128svh;
   }
@@ -2921,32 +4101,40 @@ noscript {
     padding-bottom: 5rem;
   }
 
-  .case-view__hero {
-    display: block;
-    min-height: 100svh;
-    padding-top: 9rem;
-    padding-bottom: 4rem;
+  /* Single-column mobile has no short right gutter for the readout to sit in, so
+     it would overlap body copy; the short mobile sections make scroll position
+     obvious without it. */
+  .case-view__orient {
+    display: none;
   }
 
-  .case-view__heading {
-    min-height: 51svh;
-    padding-top: 8svh;
+  .case-view__hero {
+    display: block;
+    padding-top: 7rem;
+    padding-bottom: 2.5rem;
   }
 
   .case-view h2 {
-    font-size: clamp(3.6rem, 18vw, 6.4rem);
+    max-width: none;
+    font-size: clamp(2.9rem, 14vw, 4.6rem);
   }
 
-  .case-view__facts {
-    margin-top: 3rem;
+  .case-view__aside {
+    margin-top: 2.5rem;
+  }
+
+  /* The reserved fig slot is desktop-only; on mobile the machine is not framed
+     there, so drop it rather than ship an empty box. */
+  .case-view__fig {
+    display: none;
   }
 
   .case-view__fact {
-    grid-template-columns: 5.2rem 1fr;
+    grid-template-columns: 6rem 1fr;
   }
 
   .case-view__media {
-    margin-bottom: 9rem;
+    margin-top: 3rem;
   }
 
   .case-view__media-stage {
@@ -2970,18 +4158,7 @@ noscript {
   }
 
   .case-view__section-heading {
-    display: block;
-    margin-bottom: 4rem;
-  }
-
-  .case-view__section-heading h3 {
-    margin-top: 1.4rem;
-    font-size: clamp(2.7rem, 12vw, 4.4rem);
-  }
-
-  .case-view__system,
-  .case-view__decisions {
-    padding-bottom: 10rem;
+    margin-bottom: 2rem;
   }
 
   .case-view__system-body {
@@ -3003,11 +4180,17 @@ noscript {
     scroll-snap-align: start;
   }
 
-  .case-view__step > span {
-    display: block;
+  .case-view__step-num,
+  .case-view__step-key {
+    display: inline;
   }
 
-  .case-view__step > span:last-child {
+  .case-view__step-key {
+    margin-left: 0.5rem;
+  }
+
+  .case-view__step-title {
+    display: block;
     margin-top: 0.65rem;
   }
 
@@ -3022,32 +4205,76 @@ noscript {
   }
 
   .case-view__step-panel {
-    min-height: 24rem;
-    margin-top: 4rem;
+    min-height: 12rem;
+    margin-top: 3rem;
   }
 
-  .case-view__step-position {
-    margin-bottom: 4rem;
+  .case-view__bay-nav {
+    margin-bottom: 1.6rem;
+  }
+
+  .case-view__bay-arrow {
+    display: grid;
+    place-items: center;
+    width: 2.75rem; /* 44px hit target */
+    height: 2.75rem;
+    margin: -0.75rem 0; /* vertical bleed only — targets never overlap */
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: rgb(255 255 255 / 66%);
+    font: 0.9rem / 1 var(--mono);
+    cursor: pointer;
+    transition: color var(--motion-ink);
+  }
+
+  .case-view__bay-arrow:first-of-type {
+    margin-left: auto;
+  }
+
+  .case-view__bay-arrow:last-of-type {
+    margin-right: -0.8rem; /* glyph optically meets panel padding, hit area kept */
+  }
+
+  .case-view__bay-arrow:hover,
+  .case-view__bay-arrow:focus-visible {
+    color: #fff;
+  }
+
+  .case-view__bay-arrow:focus-visible {
+    outline: 1px solid #fff;
+    outline-offset: 0.25rem;
+  }
+
+  /* After :hover — same specificity, the cascade keeps clamped ends dim. */
+  .case-view__bay-arrow[aria-disabled="true"] {
+    color: rgb(255 255 255 / 22%);
+    cursor: default;
   }
 
   .case-view__decision-list {
     display: block;
   }
 
+  /* Single column has no shared baseline row — no reserved second line. */
+  .case-view__decision h4 {
+    min-height: 0;
+  }
+
   .case-view__decision + .case-view__decision {
-    margin-top: 4rem;
+    margin-top: 2.5rem;
   }
 
   .case-view__decision > p:first-child {
-    margin-bottom: 2.5rem;
+    margin-bottom: 1.5rem;
   }
 
   .case-view__limits {
     display: block;
   }
 
-  .case-view__limits > p:last-child {
-    margin-top: 2rem;
+  #case-limits {
+    margin-top: 1.5rem;
   }
 
   .case-view__footer-links {
@@ -3135,6 +4362,12 @@ noscript {
     transition: none;
   }
 
+  /* Sign-off stays static: no cursor blink (the identity decode itself
+     already settles instantly under reduced motion). */
+  .site-footer__identity[data-signed="true"] > span:last-child::after {
+    animation: none;
+  }
+
   html[data-experience-ready="true"] .hero-panel {
     position: absolute;
     transform: none;
@@ -3199,6 +4432,20 @@ noscript {
   .work-directory__bar,
   .work-readout__glyphs,
   .work-readout__caption {
+    transition: none;
+  }
+
+  /* No leader march; the "+" staged marker still appears, instantly. */
+  .work-directory a.is-active .work-directory__leader {
+    animation: none;
+  }
+
+  .work-directory__index::before {
+    transition: none;
+  }
+
+  .scroll-rail__thumb,
+  .scroll-rail__label {
     transition: none;
   }
 

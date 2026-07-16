@@ -39,6 +39,7 @@ import {
 } from "./thread-organism";
 import { clamp, damp, smooth } from "./math";
 import { resolveJourneyCopyMotion } from "./journey-copy-motion";
+import { isEngineAnimating, pauseScrollEngine, resumeScrollEngine } from "./scroll-engine";
 import { createVisualStateLayout } from "./visual-state-layout";
 
 const VISUAL_LAYOUT = createVisualStateLayout(PROJECTS.map((project) => project.visual.kind));
@@ -316,11 +317,27 @@ class Experience {
     this.renderer.dispose();
   }
 
-  setCaseMotion(projectIndex: number, progress: number): void {
+  setCaseMotion(
+    projectIndex: number,
+    progress: number,
+    bodyScroll: number,
+    handoffTo?: number,
+    handoffProgress?: number,
+  ): void {
     const checkedIndex = this.caseProjectIndex(projectIndex);
     this.caseView = progress <= 0
       ? { kind: "index" }
-      : { kind: "case", projectIndex: checkedIndex, progress: clamp(progress) };
+      : {
+          kind: "case",
+          projectIndex: checkedIndex,
+          progress: clamp(progress),
+          bodyScroll: clamp(bodyScroll),
+          // Next-case handoff (Phase C part 2): drives the case→case machine
+          // travel in thread-organism; absent/0 means no handoff.
+          handoff: handoffTo !== undefined && handoffProgress !== undefined && handoffProgress > 0
+            ? { toProjectIndex: this.caseProjectIndex(handoffTo), progress: clamp(handoffProgress) }
+            : null,
+        };
     this.syncTrailMode();
     this.requestRender();
   }
@@ -446,6 +463,10 @@ class Experience {
   // releases the page.
   private lockIntroScroll(): void {
     document.documentElement.style.overflow = "hidden";
+    // overflow:hidden blocks user scrolling but not programmatic writes, and
+    // Lenis scrolls programmatically — a stopped engine also preventDefaults
+    // wheel, so the first impatient tick fast-forwards instead of scrolling.
+    pauseScrollEngine();
     window.addEventListener("wheel", this.handleIntroSkip, { passive: true });
     window.addEventListener("touchstart", this.handleIntroSkip, { passive: true });
   }
@@ -465,6 +486,9 @@ class Experience {
     this.introTimeline?.kill();
     this.introTimeline = null;
     document.documentElement.style.removeProperty("overflow");
+    // A deep-linked case settles the intro while it owns the page (and the
+    // engine pause); its close path does the resume instead.
+    if (document.documentElement.dataset.caseOpen !== "true") resumeScrollEngine();
     window.removeEventListener("wheel", this.handleIntroSkip);
     window.removeEventListener("touchstart", this.handleIntroSkip);
     this.introChannels.storm = 1;
@@ -694,6 +718,12 @@ class Experience {
     this.frameRequest = null;
     const delta = Math.min(0.05, Math.max(0.001, (timestamp - this.lastTimestamp) / 1_000));
     this.lastTimestamp = timestamp;
+    // The scroll engine's raf (queued a frame earlier) runs before this
+    // callback and writes a newer scrollTop; the native scroll event feeding
+    // handleScroll only lands next frame. Re-reading here removes that
+    // one-frame lag between the DOM paint and the WebGL/CSS-var choreography.
+    const maximum = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    this.scrollTarget = clamp(window.scrollY, 0, maximum);
     this.scrollPosition = this.scrollTarget;
     const scrollDelta = this.scrollPosition - this.previousScrollPosition;
     this.previousScrollPosition = this.scrollPosition;
@@ -899,7 +929,8 @@ class Experience {
       || this.introTimeline?.isActive() === true
       || endingSnapshot.needsFrame
       || this.pixelTrail.hasEnergy()
-      || this.scrollPrismEnergy > 0.004;
+      || this.scrollPrismEnergy > 0.004
+      || isEngineAnimating();
     if (!this.reducedMotion.matches && needsImmediateFrame) {
       this.requestRender();
     } else if (threadUpdate.animate) {
@@ -1024,7 +1055,13 @@ class Experience {
 }
 
 export type WebGLExperience = {
-  setCaseMotion(projectIndex: number, progress: number): void;
+  setCaseMotion(
+    projectIndex: number,
+    progress: number,
+    bodyScroll: number,
+    handoffTo?: number,
+    handoffProgress?: number,
+  ): void;
   dispose(): void;
 };
 
@@ -1039,8 +1076,8 @@ export async function startWebGLExperience(): Promise<WebGLExperience> {
     });
     instrument.start();
     return {
-      setCaseMotion(projectIndex, progress) {
-        experience?.setCaseMotion(projectIndex, progress);
+      setCaseMotion(projectIndex, progress, bodyScroll, handoffTo, handoffProgress) {
+        experience?.setCaseMotion(projectIndex, progress, bodyScroll, handoffTo, handoffProgress);
       },
       dispose() {
         instrument?.dispose();

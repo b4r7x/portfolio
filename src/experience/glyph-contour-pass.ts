@@ -137,8 +137,13 @@ const fragmentShader = /* glsl */ `
     float centerAlpha = glyphAlpha(vUv);
     float sampledAlpha = centerAlpha;
     vec2 winningOffset = vec2(0.0);
-    float halfRadius = uContourRadiusPx * 0.5;
-    float fullRadius = uContourRadiusPx;
+    // Paper scenes widen the 4 CSS px dilation to the architecture's 5 px
+    // ceiling: they run copy over the densest wire fields, so the protective
+    // band needs the extra reach. Dark scenes keep the tighter halo.
+    float paperMix = smoothstep(0.45, 0.55, uTone);
+    float contourRadius = uContourRadiusPx * mix(1.0, 1.25, paperMix);
+    float halfRadius = contourRadius * 0.5;
+    float fullRadius = contourRadius;
 
     trackMask(vec2(1.0, 0.0) * halfRadius, sampledAlpha, winningOffset);
     trackMask(vec2(0.70710678, 0.70710678) * halfRadius, sampledAlpha, winningOffset);
@@ -211,7 +216,6 @@ const fragmentShader = /* glsl */ `
       exclusiveCoverage.r + exclusiveCoverage.g + exclusiveCoverage.b,
       0.0001
     );
-    float paperMix = smoothstep(0.45, 0.55, uTone);
     vec3 cyanInk = mix(
       vec3(0.0, 0.78, 0.86),
       vec3(0.0, 0.498, 0.549),

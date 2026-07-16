@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="973" height="970" viewBox="-516 -441 973 970" role="img" aria-labelledby="title description">
+  <title id="title">agent-skills cluster map</title>
+  <desc id="description">The 31 agent-skills drawn as a monochrome star chart in 6 labeled clusters, react-senior-guide as the hub.</desc>
+  <rect x="-516" y="-441" width="973" height="970" fill="#050505"/>
+  <line x1="-306.0" y1="-42.0" x2="-306.0" y2="-128.4" stroke="#fff" stroke-opacity="0.2" stroke-width="1"/>
+  <line x1="-306.0" y1="-42.0" x2="-373.6" y2="-95.9" stroke="#fff" stroke-opacity="0.2" stroke-width="1"/>
+  <line x1="-306.0" y1="-42.0" x2="-390.2" y2="-22.8" stroke="#fff" stroke-opacity="0.2" stroke-width="1"/>
+  <line x1="-306.0" y1="-42.0" x2="-343.5" y2="35.8" stroke="#fff" stroke-opacity="0.2" stroke-width="1"/>
+  <line x1="-306.0" y1="-42.0" x2="-268.5" y2="35.8" stroke="#fff" stroke-opacity="0.2" stroke-width="1"/>
+  <line x1="-306.0" y1="-42.0" x2="-221.8" y2="-22.8" stroke="#fff" stroke-opacity="0.2" stroke-width="1"/>
+  <line x1="-306.0" y1="-42.0" x2="-238.4" y2="-95.9" stroke="#fff" stroke-opacity="0.2" stroke-width="1"/>
+  <circle cx="-306.0" cy="-42.0" r="9" fill="#fff"/>
+  <circle cx="-306.0" cy="-42.0" r="17" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="1.4"/>
+  <circle cx="-306.0" cy="-128.4" r="3.6" fill="#fff" fill-opacity="0.85"/>
+  <circle cx="-373.6" cy="-95.9" r="3.6" fill="#fff" fill-opacity="0.85"/>
+  <circle cx="-390.2" cy="-22.8" r="3.6" fill="#fff" fill-opacity="0.85"/>
+  <circle cx="-343.5" cy="35.8" r="3.6" fill="#fff" fill-opacity="0.85"/>
+  <circle cx="-268.5" cy="35.8" r="3.6" fill="#fff" fill-opacity="0.85"/>
+  <circle cx="-221.8" cy="-22.8" r="3.6" fill="#fff" fill-opacity="0.85"/>
+  <circle cx="-238.4" cy="-95.9" r="3.6" fill="#fff" fill-opacity="0.85"/>
+  <circle cx="-415.1" cy="-132.3" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="-445.1" cy="-15.5" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="-374.2" cy="82.1" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="14.8" cy="-306.3" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="-114.6" cy="-313.1" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="-27.0" cy="-217.1" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="2.4" cy="-370.2" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="338.3" cy="-171.0" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="224.6" cy="-196.8" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="299.5" cy="-88.6" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="305.1" cy="-237.3" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="201.9" cy="-115.9" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="387.0" cy="92.7" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="263.1" cy="84.3" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="372.5" cy="182.6" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="379.7" cy="39.3" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="183.1" cy="286.7" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="68.2" cy="255.3" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="166.0" cy="365.6" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="150.5" cy="210.2" r="4.6" fill="#fff" fill-opacity="0.9"/>
+  <circle cx="-155.4" cy="220.5" r="6.5" fill="#fff" fill-opacity="0.92"/>
+  <circle cx="-155.4" cy="220.5" r="12" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="1.2"/>
+  <circle cx="-285.2" cy="218.0" r="6.5" fill="#fff" fill-opacity="0.92"/>
+  <circle cx="-285.2" cy="218.0" r="12" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="1.2"/>
+  <circle cx="-163.1" cy="322.0" r="6.5" fill="#fff" fill-opacity="0.92"/>
+  <circle cx="-163.1" cy="322.0" r="12" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="1.2"/>
+  <text x="-265.2" y="-50.4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">REACT-SENIOR-GUIDE</text>
+  <text x="-276.0" y="-136.1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">REACT-USECALLBACK</text>
+  <text x="-343.6" y="-115.7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">REACT-USEMEMO</text>
+  <text x="-360.2" y="-4.4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">REACT-USECONTEXT</text>
+  <text x="-313.5" y="16.0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">REACT-USEREF</text>
+  <text x="-238.5" y="43.0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">REACT-USEEFFECT</text>
+  <text x="-191.8" y="-30.0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">REACT-DESIGN-PATTERNS</text>
+  <text x="-208.4" y="-88.7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">REACT-ANTI-PATTERNS</text>
+  <text x="-385.1" y="-156.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">REACT-GUARD</text>
+  <text x="-415.1" y="-24.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">REACT-HOOK-AUTHORING</text>
+  <text x="-344.2" y="74.9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">REACT-HOOK-AUTHORING-FIX</text>
+  <text x="-112.4" y="-293.3" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">ANTI-SLOP</text>
+  <text x="-84.6" y="-326.1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">ANTI-SLOP-FIX</text>
+  <text x="3.0" y="-224.4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">CODE-QUALITY</text>
+  <text x="-373.2" y="-377.4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">TEST-BEHAVIOR-NOT-IMPLEMENTATION</text>
+  <text x="167.9" y="-163.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">RELEASE-AUDIT</text>
+  <text x="11.0" y="-204.0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">HANDOFF-READINESS</text>
+  <text x="42.7" y="-81.4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">DOCS-DEPLOY-READINESS</text>
+  <text x="37.5" y="-244.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">SECURITY-SURFACE-AUDIT</text>
+  <text x="53.1" y="-108.7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">JARGON-LEAK</text>
+  <text x="227.4" y="104.1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">NEXTJS-GUARD</text>
+  <text x="6.3" y="83.7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">NEXTJS-SUPABASE-GUARD</text>
+  <text x="61.7" y="175.4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">EXPO-BULLETPROOF-STRUCTURE</text>
+  <text x="198.5" y="46.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">SOTA-STRUCTURE</text>
+  <text x="23.5" y="279.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">HUMAN-COMMIT</text>
+  <text x="-123.8" y="259.1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">HUMANIZE-README</text>
+  <text x="-15.2" y="358.4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">IMPROVE-PROMPT</text>
+  <text x="23.3" y="217.4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">DEEP-PLAN</text>
+  <text x="-119.4" y="197.0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">CONVERGENCE-LOOP</text>
+  <text x="-249.2" y="245.1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">CODE-AUDIT</text>
+  <text x="-127.1" y="314.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18.0" fill="#fff" fill-opacity="0.74" dominant-baseline="central">AUDIT-TOOLKIT</text>
+  <text x="-333.4" y="134.1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="21" letter-spacing="3" fill="#fff" fill-opacity="0.46" text-anchor="middle">REACT / 11</text>
+  <text x="-49.9" y="-165.1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="21" letter-spacing="3" fill="#fff" fill-opacity="0.46" text-anchor="middle">SLOP / 4</text>
+  <text x="270.1" y="-36.6" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="21" letter-spacing="3" fill="#fff" fill-opacity="0.46" text-anchor="middle">RELEASE / 5</text>
+  <text x="325.0" y="234.6" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="21" letter-spacing="3" fill="#fff" fill-opacity="0.46" text-anchor="middle">GUARDS / 4</text>
+  <text x="125.6" y="417.6" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="21" letter-spacing="3" fill="#fff" fill-opacity="0.46" text-anchor="middle">WRITE / 4</text>
+  <text x="-220.3" y="374.0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="21" letter-spacing="3" fill="#fff" fill-opacity="0.46" text-anchor="middle">AUDIT / 3</text>
+  <text x="437.0" y="505.0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="19" letter-spacing="3" fill="#fff" fill-opacity="0.4" text-anchor="end">31 SKILLS / 6 CLUSTERS</text>
+</svg>

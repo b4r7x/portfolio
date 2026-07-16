@@ -16,19 +16,22 @@
       property="og:description"
       content="Software, open source and independent work by Bartek Wojtczak."
     />
-    <meta property="og:url" content="https://voitb.github.io/portfolio/" />
-    <meta property="og:image" content="https://voitb.github.io/portfolio/og-image.png" />
+    <!-- Canonical origin assumes GitHub Pages for user b4r7x (every identity
+         surface here points at github.com/b4r7x; the /portfolio/ path is kept
+         from the previous records — no CNAME or homepage field says otherwise). -->
+    <meta property="og:url" content="https://b4r7x.github.io/portfolio/" />
+    <meta property="og:image" content="https://b4r7x.github.io/portfolio/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="The b4r7x portfolio hero with a fragmented wireframe deer." />
+    <meta property="og:image:alt" content="A wireframe deer head on black beside the b4r7x wordmark and the line 'Software, open source and independent work.'" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="b4r7x — Bartek Wojtczak" />
     <meta
       name="twitter:description"
       content="Software, open source and independent work by Bartek Wojtczak."
     />
-    <meta name="twitter:image" content="https://voitb.github.io/portfolio/og-image.png" />
-    <link rel="canonical" href="https://voitb.github.io/portfolio/" />
+    <meta name="twitter:image" content="https://b4r7x.github.io/portfolio/og-image.png" />
+    <link rel="canonical" href="https://b4r7x.github.io/portfolio/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/experience/styles.css" />
     <link rel="preload" href="/3d/deer-particles.glb" as="fetch" crossorigin />
@@ -82,7 +85,7 @@
               <span aria-hidden="true">01</span>
               <span>About</span>
             </a>
-            <a href="#work" data-index-target="work" data-index-note="3 case studies / diffgazer, tiny-spec, nuke-skills">
+            <a href="#work" data-index-target="work" data-index-note="4 case studies / diffgazer, tiny-spec, agent-skills, nuke-skills">
               <span aria-hidden="true">02</span>
               <span>Work</span>
             </a>
@@ -238,41 +241,62 @@
       aria-modal="true"
       aria-labelledby="case-title"
       aria-hidden="true"
+      data-lenis-prevent
       hidden
     >
-      <div class="case-view__curtain" aria-hidden="true">
-        <pre class="case-view__curtain-glyphs" data-case-curtain-glyphs></pre>
-        <span class="case-view__curtain-scan"></span>
-      </div>
+      <canvas class="case-view__ambient" data-case-ambient aria-hidden="true"></canvas>
+      <canvas class="case-view__drain" data-case-drain aria-hidden="true"></canvas>
       <article class="case-view__content" aria-labelledby="case-title">
         <button class="case-view__close case-view__reveal" type="button" data-case-close>
           <span class="case-view__close-mark" aria-hidden="true">←</span>
           <span class="case-view__close-label">Back to work</span>
         </button>
-        <header class="case-view__hero">
+        <header class="case-view__hero" data-case-section="hero">
           <div class="case-view__heading">
-            <p class="case-view__rail case-view__reveal" id="case-rail" aria-hidden="true"></p>
             <p class="case-view__meta case-view__reveal" id="case-meta"></p>
             <h2 id="case-title" tabindex="-1"></h2>
             <p class="case-view__intro case-view__reveal" id="case-intro"></p>
+            <p class="case-view__why case-view__reveal" id="case-why" hidden></p>
+          </div>
+          <div class="case-view__aside case-view__reveal">
+            <figure class="case-view__fig" aria-hidden="true">
+              <div class="case-view__fig-frame">
+                <span class="case-view__fig-corner case-view__fig-corner--tl">&#9484;</span>
+                <span class="case-view__fig-corner case-view__fig-corner--tr">&#9488;</span>
+                <span class="case-view__fig-corner case-view__fig-corner--bl">&#9492;</span>
+                <span class="case-view__fig-corner case-view__fig-corner--br">&#9496;</span>
+              </div>
+              <figcaption class="case-view__fig-caption" id="case-fig-caption"></figcaption>
+            </figure>
           </div>
           <dl class="case-view__facts case-view__reveal" id="case-facts"></dl>
         </header>
 
-        <figure class="case-view__media case-view__reveal">
-          <div class="case-view__media-stage" id="case-media-stage"></div>
+        <figure class="case-view__media case-view__reveal" data-case-section="demo">
+          <p class="case-view__hunk" data-case-hunk data-hunk-label="demo" aria-hidden="true"></p>
+          <div class="case-view__media-frame">
+            <div class="case-view__media-stage" id="case-media-stage"></div>
+            <span class="case-view__frame-corner case-view__frame-corner--tl" aria-hidden="true">&#9484;</span>
+            <span class="case-view__frame-corner case-view__frame-corner--tr" aria-hidden="true">&#9488;</span>
+            <span class="case-view__frame-corner case-view__frame-corner--bl" aria-hidden="true">&#9492;</span>
+            <span class="case-view__frame-corner case-view__frame-corner--br" aria-hidden="true">&#9496;</span>
+          </div>
           <figcaption id="case-media-caption"></figcaption>
         </figure>
 
         <section
           class="case-view__registry case-view__reveal"
           id="case-registry"
+          data-case-section="findings"
           aria-labelledby="case-registry-title"
           hidden
         >
           <header class="case-view__section-heading">
-            <p id="case-registry-eyebrow"></p>
-            <h3 id="case-registry-title"></h3>
+            <p class="case-view__hunk" data-case-hunk data-hunk-label="findings" aria-hidden="true"></p>
+            <div class="case-view__section-titles">
+              <p id="case-registry-eyebrow"></p>
+              <h3 id="case-registry-title"></h3>
+            </div>
           </header>
           <div class="case-view__registry-body">
             <div
@@ -287,6 +311,16 @@
               role="tabpanel"
               tabindex="0"
             >
+              <span class="case-view__frame-corner case-view__frame-corner--tl" aria-hidden="true">&#9484;</span>
+              <span class="case-view__frame-corner case-view__frame-corner--tr" aria-hidden="true">&#9488;</span>
+              <span class="case-view__frame-corner case-view__frame-corner--bl" aria-hidden="true">&#9492;</span>
+              <span class="case-view__frame-corner case-view__frame-corner--br" aria-hidden="true">&#9496;</span>
+              <div class="case-view__bay-nav case-view__bay-nav--registry" id="case-registry-nav">
+                <p class="case-view__registry-position" id="case-registry-position"></p>
+                <button class="case-view__bay-arrow" type="button" id="case-registry-prev" data-registry-nav="prev" aria-controls="case-registry-detail" aria-label="Previous entry" aria-disabled="true"><span aria-hidden="true">&#8592;</span></button>
+                <button class="case-view__bay-arrow" type="button" id="case-registry-next" data-registry-nav="next" aria-controls="case-registry-detail" aria-label="Next entry" aria-disabled="false"><span aria-hidden="true">&#8594;</span></button>
+              </div>
+              <p class="visually-hidden" role="status" id="case-registry-status"></p>
               <p class="case-view__registry-locus" id="case-registry-locus"></p>
               <div class="case-view__registry-fields" id="case-registry-fields"></div>
             </article>
@@ -294,36 +328,72 @@
           <p class="case-view__registry-caption" id="case-registry-caption"></p>
         </section>
 
-        <section class="case-view__system case-view__reveal" aria-labelledby="case-system-title">
+        <section class="case-view__system case-view__reveal" data-case-section="system" aria-labelledby="case-system-title">
           <header class="case-view__section-heading">
-            <p>System / select a stage</p>
-            <h3 id="case-system-title">How it moves.</h3>
+            <p class="case-view__hunk" data-case-hunk data-hunk-label="system" aria-hidden="true"></p>
+            <div class="case-view__section-titles">
+              <p>System / select a stage</p>
+              <h3 id="case-system-title">How it moves.</h3>
+            </div>
           </header>
           <div class="case-view__system-body">
             <div class="case-view__steps" id="case-steps" role="tablist" aria-label="System stages"></div>
             <article class="case-view__step-panel" id="case-step-panel" role="tabpanel" tabindex="0">
-              <p class="case-view__step-position" id="case-step-position"></p>
-              <h4 id="case-step-title"></h4>
-              <p id="case-step-detail"></p>
+              <span class="case-view__frame-corner case-view__frame-corner--tl" aria-hidden="true">&#9484;</span>
+              <span class="case-view__frame-corner case-view__frame-corner--tr" aria-hidden="true">&#9488;</span>
+              <span class="case-view__frame-corner case-view__frame-corner--bl" aria-hidden="true">&#9492;</span>
+              <span class="case-view__frame-corner case-view__frame-corner--br" aria-hidden="true">&#9496;</span>
+              <div class="case-view__bay-nav" id="case-step-nav">
+                <p class="case-view__step-position" id="case-step-position"></p>
+                <button class="case-view__bay-arrow" type="button" id="case-step-prev" data-step-nav="prev" aria-controls="case-step-panel" aria-label="Previous stage" aria-disabled="true"><span aria-hidden="true">&#8592;</span></button>
+                <button class="case-view__bay-arrow" type="button" id="case-step-next" data-step-nav="next" aria-controls="case-step-panel" aria-label="Next stage" aria-disabled="false"><span aria-hidden="true">&#8594;</span></button>
+              </div>
+              <p class="visually-hidden" role="status" id="case-step-status"></p>
+              <div class="case-view__step-body" id="case-step-body">
+                <h4 id="case-step-title"></h4>
+                <p id="case-step-detail"></p>
+              </div>
             </article>
           </div>
         </section>
 
-        <section class="case-view__decisions case-view__reveal" aria-labelledby="case-decisions-title">
+        <section class="case-view__decisions case-view__reveal is-paper" data-case-section="decisions" aria-labelledby="case-decisions-title">
+          <canvas class="case-view__decisions-edge case-view__decisions-edge--top" data-case-paper-edge="top" aria-hidden="true"></canvas>
+          <canvas class="case-view__decisions-edge case-view__decisions-edge--bottom" data-case-paper-edge="bottom" aria-hidden="true"></canvas>
           <header class="case-view__section-heading">
-            <p>Decisions / not decoration</p>
-            <h3 id="case-decisions-title">Why it is shaped this way.</h3>
+            <p class="case-view__hunk" data-case-hunk data-hunk-label="decisions" aria-hidden="true"></p>
+            <div class="case-view__section-titles">
+              <p>Decisions / not decoration</p>
+              <h3 id="case-decisions-title">Why it is shaped this way.</h3>
+            </div>
           </header>
           <div class="case-view__decision-list" id="case-decisions"></div>
         </section>
 
-        <aside class="case-view__limits case-view__reveal" aria-labelledby="case-limits-title">
+        <aside class="case-view__limits case-view__reveal" data-case-section="limits" aria-labelledby="case-limits-title">
+          <p class="case-view__hunk" data-case-hunk data-hunk-label="limits" aria-hidden="true"></p>
           <p id="case-limits-title">Current limits</p>
           <p id="case-limits"></p>
         </aside>
 
         <footer class="case-view__footer case-view__reveal" id="case-actions"></footer>
+        <!-- The case's end-of-file signature (machine-handoff spec): a git-diff
+             trailer that is always part of the file's end — over-scroll only
+             energizes it (colors + meter), so the layout never reflows. Pure
+             chrome — the real navigation semantic stays the NEXT CASE link. -->
+        <div class="case-view__handoff" data-case-handoff aria-hidden="true">
+          <p class="case-view__handoff-diff">
+            <span data-handoff-from></span>
+            <span data-handoff-to></span>
+          </p>
+          <p class="case-view__handoff-status" data-handoff-status>unstaged change</p>
+          <span class="case-view__handoff-meter"><span></span></span>
+        </div>
       </article>
+      <p class="case-view__orient" data-case-orient aria-hidden="true">
+        <span data-orient-index></span>
+        <span data-orient-label></span>
+      </p>
     </div>
 
     <noscript>JavaScript is required for the interactive project index, case studies and WebGL form. The profile and contact links above remain available.</noscript>

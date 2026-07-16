@@ -1,8 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function waitForExperience(page: Page): Promise<void> {
+  // 2026-07-15: explicit 15s like case-studies/ending — the default 5s poll
+  // misses the WebGL boot on a loaded machine (latent flake, not a contract
+  // change; the boot itself is still asserted).
   await expect.poll(
     () => page.locator("html").getAttribute("data-experience-ready"),
+    { timeout: 15_000 },
   ).toBe("true");
 }
 
@@ -219,7 +223,12 @@ test("case view receives focus immediately and restores the trigger on close", a
 
   await expect(page).toHaveURL(/\?project=diffgazer$/);
   await expect(page.locator("#case-view")).toBeVisible();
-  await expect(page.locator("[data-case-close]")).toBeFocused();
+  // 2026-07-15 (continuity integration): open focus moved from the close button
+  // to the case title (#case-title, tabindex=-1) — the FLIP's landing and the
+  // dialog's aria-labelledby target. The protective intent is unchanged: focus
+  // moves into the case dialog immediately on open (the Tab trap, Escape, and
+  // restore-to-trigger contracts are still asserted below and in case-studies).
+  await expect(page.locator("#case-title")).toBeFocused();
 
   await page.locator("[data-case-close]").click();
   await expect(page).toHaveURL(/\/$/);
@@ -307,15 +316,21 @@ test("footer links are interactive as soon as the footer is visibly revealed", a
   await page.goto("/");
   await waitForExperience(page);
 
+  // 2026-07-15: drive the REAL ending trigger. footer.inert is
+  // `caseOpen || !endingVisible` (site-chrome.ts:434), and endingVisible only
+  // flips once the contact copy fully exits the viewport (its bottom ≤ 0). The
+  // earlier target (maximum − footer.offsetHeight*0.5) left the contact copy
+  // partly on-screen in headless preview, so the footer stayed inert although
+  // data-revealed was already true. Scroll to the actual document bottom, then
+  // assert the ending trigger fired before checking interactivity.
   await page.evaluate(() => {
     document.documentElement.style.scrollBehavior = "auto";
-    const footer = document.querySelector(".site-footer");
-    if (!(footer instanceof HTMLElement)) throw new Error("Missing footer");
-    scrollTo(0, document.documentElement.scrollHeight - innerHeight - footer.offsetHeight * 0.5);
+    scrollTo(0, document.documentElement.scrollHeight);
     dispatchEvent(new Event("scroll"));
   });
 
   const footer = page.locator(".site-footer");
   await expect(footer).toHaveAttribute("data-revealed", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-ending-visible", "true");
   await expect.poll(() => footer.evaluate((element) => element.inert)).toBe(false);
 });

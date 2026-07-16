@@ -137,9 +137,11 @@ applied to it. Do not "fix" the selector to reach the hero heading.
 ## Contour and color treatment
 
 The fragment shader samples 8 directions at half radius and 16 directions at
-full radius. The fixed radius is 4 CSS pixels. `resize()` multiplies the radius
-and channel shift by renderer pixel ratio and samples with inverse target
-dimensions. Equal-alpha samples keep the first winning direction.
+full radius. The base radius is 4 CSS pixels; paper scenes widen it to 5 (the
+contract's ceiling) through the same tone threshold as the ink interpolation,
+because paper sections run copy over the densest wire fields. `resize()`
+multiplies the radius and channel shift by renderer pixel ratio and samples
+with inverse target dimensions. Equal-alpha samples keep the first winning direction.
 
 Coverage is `smoothstep(1 / 255, 0.26, alpha)`. Only the outer band is retained:
 

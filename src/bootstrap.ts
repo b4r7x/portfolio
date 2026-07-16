@@ -2,10 +2,17 @@ import "@fontsource-variable/archivo/wght.css";
 import "@fontsource-variable/geist/wght.css";
 import "@fontsource/fragment-mono/400.css";
 import { renderProjectIndex } from "./experience/project-index";
+import { disposeScrollEngine, startScrollEngine } from "./experience/scroll-engine";
 import { startSiteChrome } from "./experience/site-chrome";
 
 type WebGLExperience = {
-  setCaseMotion(projectIndex: number, progress: number): void;
+  setCaseMotion(
+    projectIndex: number,
+    progress: number,
+    bodyScroll: number,
+    handoffTo?: number,
+    handoffProgress?: number,
+  ): void;
   dispose(): void;
 };
 
@@ -16,7 +23,13 @@ type Disposable = {
 let webgl: WebGLExperience | null = null;
 let cases: Disposable | null = null;
 let disposed = false;
-let latestCaseMotion = { projectIndex: 0, progress: 0 };
+let latestCaseMotion: {
+  projectIndex: number;
+  progress: number;
+  bodyScroll: number;
+  handoffTo?: number;
+  handoffProgress?: number;
+} = { projectIndex: 0, progress: 0, bodyScroll: 0 };
 
 function disableMaterialControls(): void {
   document.querySelectorAll<HTMLButtonElement>("[data-material-mode]").forEach((button) => {
@@ -45,7 +58,13 @@ async function startCaseRouting(): Promise<void> {
     reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)"),
     onMotion: (motion) => {
       latestCaseMotion = motion;
-      webgl?.setCaseMotion(motion.projectIndex, motion.progress);
+      webgl?.setCaseMotion(
+        motion.projectIndex,
+        motion.progress,
+        motion.bodyScroll,
+        motion.handoffTo,
+        motion.handoffProgress,
+      );
     },
   });
   cases = controller;
@@ -57,6 +76,7 @@ window.addEventListener("pagehide", (event) => {
   disposed = true;
   cases?.dispose();
   webgl?.dispose();
+  disposeScrollEngine();
   cases = null;
   webgl = null;
 });
@@ -82,6 +102,10 @@ try {
       if (loader instanceof HTMLElement) loader.hidden = true;
     }
   }, 3500);
+  // The site-chrome rail replaces the native scrollbar; hiding it in the same
+  // synchronous pass (before first paint) means the swap never reflows.
+  document.documentElement.classList.add("has-rail");
+  startScrollEngine();
   renderProjectIndex();
   startSiteChrome();
   void startCaseRouting().catch((error: unknown) => {
@@ -97,7 +121,13 @@ try {
             return;
           }
           webgl = started;
-          webgl.setCaseMotion(latestCaseMotion.projectIndex, latestCaseMotion.progress);
+          webgl.setCaseMotion(
+            latestCaseMotion.projectIndex,
+            latestCaseMotion.progress,
+            latestCaseMotion.bodyScroll,
+            latestCaseMotion.handoffTo,
+            latestCaseMotion.handoffProgress,
+          );
         })
         .catch(showFallback);
     });

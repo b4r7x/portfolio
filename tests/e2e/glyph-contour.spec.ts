@@ -38,8 +38,13 @@ declare global {
 
 async function waitForExperience(page: Page): Promise<void> {
   await page.goto("/?diagnostics=glyph-contour");
+  // 2026-07-16: explicit 15s like case-studies/regressions/visual — the
+  // default 5s poll misses the WebGL boot on a loaded machine (latent flake,
+  // not a contract change; the boot itself is still asserted). Same repair as
+  // regressions.spec.ts, 2026-07-15.
   await expect.poll(
     () => page.locator("html").getAttribute("data-experience-ready"),
+    { timeout: 15_000 },
   ).toBe("true");
 }
 
@@ -137,16 +142,29 @@ test("removes preview and case fact dividers without removing facts", async ({ p
   await waitForExperience(page);
   const previewRows = page.locator('[data-project="diffgazer"] .project__preview-facts > div');
   await expect(previewRows).toHaveCount(3);
-  for (const row of await previewRows.all()) await expect(row).toHaveCSS("border-top-width", "0px");
+  // 2026-07-16 (PATCHBAY PROOF, landing B3): the preview facts became a ruled
+  // ledger — each row carries a hairline top rule at the copy measure. This
+  // supersedes the borderless-preview contract the 0px assertion encoded.
+  for (const row of await previewRows.all()) await expect(row).toHaveCSS("border-top-width", "1px");
 
   await page.goto("/?project=diffgazer&diagnostics=glyph-contour");
   await expect(page.locator("#case-view")).toBeVisible();
   const caseRows = page.locator("#case-facts .case-view__fact");
   await expect(caseRows).toHaveCount(3);
-  await expect(page.locator(".case-view__heading")).toHaveCSS("mix-blend-mode", "difference");
+  // 2026-07-15 (continuity integration): the case title's legibility no longer
+  // comes from mix-blend-mode:difference — that reads light-on-paper wherever the
+  // drain canvas is still transparent (§6). The controller now drives the title
+  // ink from the drain coverage at its (FLIP-moving) centre: dark on paper, white
+  // once the drain has passed. At settle the coverage is 1, so it resolves to
+  // white on the black case. Assert that resolved colour instead of the blend.
+  await expect(page.locator("#case-title")).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(page.locator("main [data-journey-copy]").first()).toHaveCSS("visibility", "hidden");
-  await expect(page.locator("#case-facts")).toHaveCSS("border-top-width", "0px");
-  for (const row of await caseRows.all()) await expect(row).toHaveCSS("border-bottom-width", "0px");
+  // 2026-07-16 (PATCHBAY chassis): the facts are now the hero's spec bar — the
+  // dl container carries the single top rule and the cells divide with
+  // hairline verticals instead of per-row top borders (contract A4). The facts
+  // still render (count 3 above).
+  await expect(page.locator("#case-facts")).toHaveCSS("border-top-width", "1px");
+  for (const row of await caseRows.all()) await expect(row).toHaveCSS("border-top-width", "0px");
 });
 
 test("exposes contour diagnostics only through the explicit query mode", async ({ page }) => {
@@ -337,6 +355,115 @@ test("changes geometry only inside the outer glyph contour", async ({ browser },
   await setDebugMode(page, "composite");
   await context.close();
 });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 2026-07-16 — rez-W1a, awwwards elevation #1 (work-index statuses vs organism).
+// DENSITY CONTRACT, not a visual baseline — a glyph-contour re-baseline (W3)
+// must keep this block. The work-state anchor (thread-organism.ts
+// REFERENCE_STATES[3], x 0.68 -> 1.45) moves the organism's left extent clear
+// of the ledger cap min(36rem, 42vw); same-tone status text under organism ink
+// on paper is a release-class failure. Canvas alpha inside the status band IS
+// organism ink: the mirrored [data-webgl-copy] text renders only into the
+// contour mask target (main.ts renderMask), never the visible drawing buffer.
+// Measured at landing (2026-07-16): 0 band ink pixels at 1280/1440/1920 with
+// ~111.5k organism pixels on canvas; the 0.001 ratio (~60px) absorbs AA
+// jitter while a real fringe crossing lights hundreds of pixels.
+// ═══════════════════════════════════════════════════════════════════════════
+test("keeps the work-index status band free of organism ink at desktop widths", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  type BandMetrics = {
+    readonly width: number;
+    readonly band: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+    readonly bandPixels: number;
+    readonly bandInkPixels: number;
+    readonly bandInkRatio: number;
+    readonly organismInkPixels: number;
+  };
+  const sweep: BandMetrics[] = [];
+
+  for (const width of [1_280, 1_440, 1_920]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    const page = await context.newPage();
+    await waitForExperience(page);
+    await scrollJourneyTo(page, "#work-directory");
+    await freezeMotion(page);
+
+    const metrics = await page.evaluate(async (): Promise<BandMetrics> => {
+      const api = window.__portfolioDiagnostics;
+      const canvas = document.querySelector("#experience-canvas");
+      if (api === undefined || !(canvas instanceof HTMLCanvasElement)) {
+        throw new Error("Contour diagnostics or canvas are unavailable.");
+      }
+      const gl = canvas.getContext("webgl2");
+      if (gl === null) throw new Error("WebGL2 is unavailable.");
+      const directory = document.querySelector("#work-directory");
+      const statuses = [...document.querySelectorAll(".work-directory__status")];
+      if (directory === null || statuses.length === 0) {
+        throw new Error("Work directory rows are unavailable.");
+      }
+
+      const canvasRect = canvas.getBoundingClientRect();
+      const statusRects = statuses.map((status) => status.getBoundingClientRect());
+      const directoryRect = directory.getBoundingClientRect();
+      // The band: the status column plus an 8px halo, clipped to the canvas.
+      const bandLeft = Math.max(canvasRect.left, Math.min(...statusRects.map((rect) => rect.left)) - 8);
+      const bandRight = Math.min(canvasRect.right, Math.max(...statusRects.map((rect) => rect.right)) + 8);
+      const bandTop = Math.max(canvasRect.top, directoryRect.top);
+      const bandBottom = Math.min(canvasRect.bottom, directoryRect.bottom);
+      const scale = gl.drawingBufferWidth / canvasRect.width;
+      const x = Math.floor((bandLeft - canvasRect.left) * scale);
+      const y = Math.floor((canvasRect.bottom - bandBottom) * scale);
+      const w = Math.floor((bandRight - bandLeft) * scale);
+      const h = Math.floor((bandBottom - bandTop) * scale);
+      if (w <= 0 || h <= 0) throw new Error("Status band does not intersect the canvas.");
+
+      const read = async (rx: number, ry: number, rw: number, rh: number): Promise<Uint8Array> => (
+        new Promise((resolve) => {
+          api.requestFrame();
+          requestAnimationFrame(() => {
+            const pixels = new Uint8Array(rw * rh * 4);
+            gl.readPixels(rx, ry, rw, rh, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+            resolve(pixels);
+          });
+        })
+      );
+
+      const band = await read(x, y, w, h);
+      const full = await read(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      let bandInkPixels = 0;
+      for (let offset = 3; offset < band.length; offset += 4) {
+        if (band[offset] > 8) bandInkPixels += 1;
+      }
+      let organismInkPixels = 0;
+      for (let offset = 3; offset < full.length; offset += 4) {
+        if (full[offset] > 8) organismInkPixels += 1;
+      }
+      return {
+        width: innerWidth,
+        band: { x, y, w, h },
+        bandPixels: band.length / 4,
+        bandInkPixels,
+        bandInkRatio: bandInkPixels / (band.length / 4),
+        organismInkPixels,
+      };
+    });
+
+    sweep.push(metrics);
+    // Non-vacuous: the organism must actually be rendering at this state...
+    expect(metrics.organismInkPixels, JSON.stringify(metrics)).toBeGreaterThan(10_000);
+    // ...while its ink stays out of the status column band.
+    expect(metrics.bandInkRatio, JSON.stringify(metrics)).toBeLessThan(0.001);
+    await context.close();
+  }
+
+  await testInfo.attach("work-index status band density sweep", {
+    body: JSON.stringify(sweep, null, 2),
+    contentType: "application/json",
+  });
+});
+// ═══════════════════════════ end rez-W1a block ══════════════════════════════
 
 test("boosts contour strength on paper", async ({ page }) => {
   await page.setViewportSize({ width: 1_440, height: 900 });

@@ -1,7 +1,12 @@
 node_modules/
 dist/
+# lane/agent build outputs (isolated e2e previews build here instead of dist/)
+dist-*/
 test-results/
 playwright-report/
+# lane/agent playwright configs (the canonical config is playwright.config.ts,
+# which this pattern does not match)
+playwright.*.config.ts
 artifacts/
 .nuke/
 .vite/

@@ -87,6 +87,32 @@ lock/restore, wheel fast-forward, programmatic-scroll settle, reduced motion,
 and the deep-link abort. `regressions.spec.ts` moved its hero-heading assertion
 to the thesis h1 (dated comment at :157).
 
+## STATUS ADDENDUM — 2026-07-15: CASE FILE + FOUR-MACHINE JOURNEY (pointer)
+
+User-approved direction now recorded as design law in
+`docs/portfolio-creative-direction.md` (2026-07-15 addendum + in-place superseded
+notes on §5/§6). In brief: case pages shipped as the dense "CASE FILE" (Phase A,
+evidence `.nuke/awwwards-pass/phase-a/VERDICT.md`); landing→case is an object event
+(name FLIP + machine travel + radial glyph-cell drain, curtain retired —
+`.nuke/prototypes/2026-07-15-case-continuity/`); one media develop treatment
+(ASCII→dither→pixels, `.nuke/prototypes/2026-07-15-media-develop/`); next-case =
+machine-erodes-into-machine over-scroll handoff
+(`.nuke/prototypes/2026-07-15-machine-handoff/`); agent-skills added as the 03/04
+pair partner via a constellation machine that condenses into the trefoil
+(`.nuke/prototypes/2026-07-15-constellation/INTEGRATION-SPEC.md`). Repo note for the
+user: local agent-skills has 33 skills, GitHub shows 23 (10 unpushed) — don't claim
+33 publicly until pushed.
+
+Production sequencing (decided 2026-07-15): integration passes go SERIAL, each with
+its own gate — do NOT fold scopes together. Order: (i) integrator-C's
+transition + fig.01 + machine-dim batch (task #5) lands and is verified; (ii)
+media-develop integration (small, contained); (iii) the agent-skills constellation
+(Phase D part 2 — data.ts + sampleConstellation + routing + the STRETCH scroll-remap
++ journey/case page); (iv) the machine-handoff interaction LAST, because the
+next-case chain must know all four projects (diffgazer → tiny-spec → agent-skills →
+nuke-skills) before the handoff morph wires in. Phase D drop-in drafts (tested,
+tsc-clean) wait in `.nuke/prototypes/2026-07-15-constellation/integration-draft/`.
+
 ---
 
 You are taking over `/Users/voitz/Projects/portfolio-web`, branch

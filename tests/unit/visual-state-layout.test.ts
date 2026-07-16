@@ -48,7 +48,7 @@ describe("createVisualStateLayout", () => {
     expect(manifest.mobileScales[7]).toBe(0.36);
     expect(manifest.mobileYOffsets[7]).toBe(-2);
     expect(manifest.transitionStrengths).toEqual([
-      0.34, 1, 0.72, 0.82, 0.9, 0.76, 0.84, 1,
+      0.34, 1, 0.72, 0.82, 0.9, 0.76, 0.62, 0.62,
     ]);
     expect(manifest.statesForKind("relay")).toEqual([5, 10, 7, 12]);
   });

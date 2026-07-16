@@ -1,4 +1,4 @@
-import { buildProjectUrl } from "./case-routing";
+import { buildProjectUrl, isUnmodifiedPrimaryClick } from "./case-routing";
 import { PROJECTS } from "./data";
 
 const DECODE_GLYPHS = "</>=~#+:*.-|\\";
@@ -137,15 +137,18 @@ export function renderProjectIndex(): void {
     const name = document.createElement("strong");
     name.className = "work-directory__name";
     name.textContent = project.name;
+    const leader = document.createElement("span");
+    leader.className = "work-directory__leader";
+    leader.setAttribute("aria-hidden", "true");
     const status = document.createElement("span");
     status.className = "work-directory__status";
     status.textContent = `${project.status} / ${project.year}`;
-    entry.append(name, status);
+    entry.append(name, leader, status);
 
     link.append(position, entry);
     return link;
   });
-  const articles = PROJECTS.map((project) => {
+  const articles = PROJECTS.map((project, projectIndex) => {
     const article = document.createElement("article");
     article.className = "project";
     article.id = `project-${project.slug}`;
@@ -163,11 +166,13 @@ export function renderProjectIndex(): void {
 
     const meta = document.createElement("p");
     meta.className = "project__meta";
+    const serial = document.createElement("span");
+    serial.textContent = `${String(projectIndex + 1).padStart(2, "0")} / ${String(PROJECTS.length).padStart(2, "0")}`;
     const year = document.createElement("span");
     year.textContent = project.year;
     const status = document.createElement("span");
     status.textContent = project.status;
-    meta.append(year, status);
+    meta.append(serial, year, status);
 
     const title = document.createElement("h3");
     title.textContent = project.name;
@@ -175,9 +180,6 @@ export function renderProjectIndex(): void {
     description.className = "project__description";
     description.textContent = project.description;
 
-    const openLabel = document.createElement("span");
-    openLabel.className = "project__open-label";
-    openLabel.textContent = "Open project +";
     const facts = document.createElement("dl");
     facts.className = "project__preview-facts";
     for (const [term, value] of project.facts) {
@@ -189,12 +191,26 @@ export function renderProjectIndex(): void {
       fact.append(name, detail);
       facts.append(fact);
     }
-    open.append(meta, title, description, facts, openLabel);
-    body.append(open);
+    open.append(meta, title, description, facts);
+
+    const actions = document.createElement("div");
+    actions.className = "project__actions";
+    const openLabel = document.createElement("a");
+    openLabel.className = "project__open-label";
+    openLabel.href = buildProjectUrl(project.slug).toString();
+    openLabel.textContent = "Open project +";
+    // No data-case-trigger here: the close-restore focus target and the e2e
+    // locators expect exactly one trigger per slug (the card). Unmodified
+    // primary clicks are forwarded to the card so the label opens the case
+    // in-page; modifier clicks keep native link behavior.
+    openLabel.addEventListener("click", (event) => {
+      if (!isUnmodifiedPrimaryClick(event)) return;
+      event.preventDefault();
+      open.click();
+    });
+    actions.append(openLabel);
 
     if (project.href !== null) {
-      const actions = document.createElement("div");
-      actions.className = "project__actions";
       const source = document.createElement("a");
       source.className = "project__link";
       source.href = project.href;
@@ -202,8 +218,8 @@ export function renderProjectIndex(): void {
       source.rel = "noreferrer";
       source.textContent = "Source +";
       actions.append(source);
-      body.append(actions);
     }
+    body.append(open, actions);
     article.append(body);
     return article;
   });

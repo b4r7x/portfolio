@@ -33,6 +33,17 @@ type MarkMedia = {
   readonly caption: string;
 };
 
+// A static chart generated from the same data module that drives the live
+// machine (agent-skills: constellation-data.ts), so the image can never drift
+// from the real repo index. Rendered in its own height-fit instrument frame
+// with the hunk label "chart" (case-controller renderMedia).
+type ChartMedia = {
+  readonly kind: "chart";
+  readonly src: string;
+  readonly alt: string;
+  readonly caption: string;
+};
+
 // The tiny-spec media is a live system map, not a screenshot. `map` carries the
 // real plan -> brief -> build -> validate -> retry topology so the instrument is
 // driven by data, not hardcoded in the renderer. Station labels come from the
@@ -53,7 +64,7 @@ type TraceMedia = {
   };
 };
 
-type ProjectMedia = VideoMedia | MarkMedia | TraceMedia;
+type ProjectMedia = VideoMedia | MarkMedia | TraceMedia | ChartMedia;
 
 // A selectable registry rendered beneath the media: Diffgazer's five findings on
 // this repo, or the nuke-skills kit. One interaction (roving tablist + detail
@@ -80,7 +91,7 @@ type CaseRegistry = {
   readonly note?: string;
 };
 
-export type ProjectVisualKind = "diffraction" | "relay" | "reactor";
+export type ProjectVisualKind = "diffraction" | "relay" | "reactor" | "constellation";
 
 type ProjectVisual = {
   readonly kind: ProjectVisualKind;
@@ -98,9 +109,18 @@ type Project = {
   readonly visual: ProjectVisual;
   readonly href: string | null;
   readonly intro: string;
+  // One mono line in diff-add grammar under the hero intro. Every line is
+  // mined from that project's own repo (source cited at each entry) — never
+  // invented. Optional: a project without one keeps the hero slot collapsed.
+  readonly why?: string;
   readonly facts: readonly ProjectFact[];
   readonly media: ProjectMedia;
   readonly registry?: CaseRegistry;
+  // Per-project titles for the @@ system @@ / @@ decisions @@ sections.
+  // Optional: the controller falls back to the shared "How it moves." /
+  // "Why it is shaped this way." strings when absent.
+  readonly systemHeading?: string;
+  readonly decisionsHeading?: string;
   readonly system: readonly ProjectStep[];
   readonly decisions: readonly ProjectDecision[];
   readonly limits: string;
@@ -121,6 +141,9 @@ export const PROJECTS = [
     },
     href: "https://github.com/b4r7x/diffgazer",
     intro: "Local AI code review. One command runs five independent review lenses and streams the findings into an embedded interface.",
+    // README "Why": "Solo devs rarely get their code reviewed. Privacy, fear
+    // of judgment, or just nobody around."
+    why: "+ why: solo devs rarely get their code reviewed — privacy, fear of judgment, or nobody around",
     facts: [
       ["Lenses", "Correctness, security, performance, simplicity, tests"],
       ["Shape", "CLI with an embedded React interface"],
@@ -226,11 +249,13 @@ export const PROJECTS = [
         },
       ],
     },
+    systemHeading: "One diff, five passes.",
+    decisionsHeading: "Why five lenses.",
     system: [
       {
         label: "01 / diff",
         title: "Read the selected change",
-        detail: "Parse the chosen Git range and build a reviewable change set. The review starts with the diff, not an opaque repository upload.",
+        detail: "Parse the chosen Git range and build a reviewable change set. The review starts with the diff, not a repository upload.",
       },
       {
         label: "02 / context",
@@ -256,7 +281,7 @@ export const PROJECTS = [
     decisions: [
       {
         title: "One lens, one job",
-        detail: "Five narrow prompts keep unlike concerns separate and make the resulting review easier to inspect.",
+        detail: "Five narrow prompts keep unlike concerns separate; each finding traces back to a single lens.",
       },
       {
         title: "Local interface",
@@ -264,10 +289,10 @@ export const PROJECTS = [
       },
       {
         title: "Findings carry context",
-        detail: "A warning is only useful when the relevant code, likely impact and possible fix are close at hand.",
+        detail: "A warning without the code, impact and fix next to it gets skimmed; each finding carries all three.",
       },
     ],
-    limits: "Early release. The core review pipeline works; the interface and review ergonomics are still being polished. Review quality also depends on the selected model and on the context present in the diff.",
+    limits: "Early release. The review pipeline works; the interface is still rough in places. Review quality depends on the chosen model and on how much context the diff carries.",
   },
   {
     slug: "tiny-spec",
@@ -283,6 +308,9 @@ export const PROJECTS = [
     },
     href: "https://github.com/b4r7x/tiny-spec",
     intro: "A cost-aware task compiler for coding agents. A planning model prepares narrow Task Briefs; an implementation model executes them and returns evidence.",
+    // README "The idea": "Most AI coding tokens go to reasoning and handoff
+    // churn, not to the mechanical parts of implementation."
+    why: "+ why: most AI coding tokens go to reasoning and handoff churn, not to the mechanical parts of implementation",
     facts: [
       ["Loop", "Plan, approve, implement, validate, review"],
       ["State", "Durable sessions with resumable artifacts"],
@@ -303,6 +331,8 @@ export const PROJECTS = [
         implementerLabel: "implementer / builds",
       },
     },
+    systemHeading: "One brief at a time.",
+    decisionsHeading: "Why the brief is the boundary.",
     system: [
       {
         label: "01 / request",
@@ -332,7 +362,7 @@ export const PROJECTS = [
       {
         label: "06 / review",
         title: "Compare result to brief",
-        detail: "The planner reviews the implementation and its evidence against the original brief before the session is considered complete.",
+        detail: "The planner reviews the implementation and its evidence against the original brief before the session closes.",
       },
     ],
     decisions: [
@@ -352,6 +382,312 @@ export const PROJECTS = [
     limits: "Work in progress. Actual savings vary with model pricing, task size, validation coverage and escalation rate. The primary development path is TypeScript and JavaScript; Windows is not tested yet.",
   },
   {
+    slug: "agent-skills",
+    name: "agent-skills",
+    year: "2026",
+    status: "open source",
+    description: "Thirty-one skills for coding agents — the toolbox the nuke pipeline moved out of.",
+    visual: {
+      kind: "constellation",
+      phrase: "31/SKILLS/6/CATEGORIES/",
+      casePhrase: "TOOLBOX/BEFORE/DOCTRINE/",
+      chromeMode: "constellation",
+    },
+    href: "https://github.com/b4r7x/agent-skills",
+    intro: "Thirty-one focused skills for coding agents: React hook guides behind one router, slop and quality audits, release gates, framework guards, and the audit machinery the nuke pipeline outgrew. One repo, one install.",
+    // audit-toolkit/SKILL.md overview: "It does NOT load every skill — that
+    // would blow the context window. It names the skills by purpose so you
+    // ... pick the one that fits."
+    why: "+ why: loading every skill at once would blow the context window — a router picks the one that fits",
+    facts: [
+      ["Library", "31 skills, 6 categories, one repo"],
+      ["Install", "npx skills add b4r7x/agent-skills"],
+      ["Lineage", "The nuke pipeline started here, then moved out"],
+    ],
+    media: {
+      // Static cluster map generated from constellation-data.ts (the module
+      // fig. 01 runs on), so the chart and the machine share one source of
+      // truth. A real session GIF can swap in later through this entry alone.
+      kind: "chart",
+      src: publicAsset("agent-skills-cluster-map.svg"),
+      alt: "Cluster map of the thirty-one agent-skills in six labeled clusters — react around the react-senior-guide hub, slop, release, guards, write and audit.",
+      caption: "Cluster map / 31 skills, 6 categories / drawn from the repo index",
+    },
+    // The real 31, grouped by category: the router hub first in react, the
+    // three audit-pipeline skills last as the lineage. Titles condense each skill's
+    // own SKILL.md description (re-read from the repo 2026-07-16); keep them honest.
+    registry: {
+      kind: "skills",
+      eyebrow: "Registry / 31 skills, 6 categories",
+      heading: "The library.",
+      caption: "One repo / npx skills add b4r7x/agent-skills",
+      note: "npx skills add b4r7x/agent-skills",
+      entries: [
+        {
+          tag: "REACT",
+          head: "react-senior-guide",
+          title: "The comprehensive React reference: cross-cutting principles, an AI code review checklist, and routes into seven specialist skills for hooks, patterns and anti-patterns.",
+          locus: "router",
+          fields: [{ label: "Contract", body: "The single entry point for React work: it picks which of the seven hook and pattern guides applies and carries the review checklist the specialists share." }],
+        },
+        {
+          tag: "REACT",
+          head: "react-usecallback",
+          title: "When useCallback is actually justified, what the React Compiler changes about it, and the most common mistake in the wild — useCallback without memo.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "A guide for writing or reviewing useCallback usage; it flags the common case where the memoized callback buys nothing." }],
+        },
+        {
+          tag: "REACT",
+          head: "react-usememo",
+          title: "The four cases where useMemo is valid, when to skip it entirely, and a practical heuristic for deciding — instead of memoizing by reflex.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Keeps useMemo where a profiler would ask for it and out of everywhere else." }],
+        },
+        {
+          tag: "REACT",
+          head: "react-usecontext",
+          title: "Whether React Context is the right tool at all, keeping the value it carries from re-rendering the tree, the alternatives, and compound components.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Covers preventing context-driven re-renders and the compound components pattern." }],
+        },
+        {
+          tag: "REACT",
+          head: "react-useref",
+          title: "Deciding between useRef and useState: DOM access, mutable values that survive renders without causing them, and external library integration.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "The four valid ref cases and the useEffectEvent replacement." }],
+        },
+        {
+          tag: "REACT",
+          head: "react-useeffect",
+          title: "Six valid use cases against seven anti-patterns, the dependency-array pitfalls, and the decision tree for whether the effect is needed at all.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "For writing, reviewing or debugging useEffect — most effects it sees should not exist." }],
+        },
+        {
+          tag: "REACT",
+          head: "react-design-patterns",
+          title: "Choosing a component architecture: thirteen patterns — custom hooks, control props, compound, headless, render props — with a decision guide and a 2025 popularity ranking.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Choosing an architecture pattern, ranked by what teams actually reach for." }],
+        },
+        {
+          tag: "REACT",
+          head: "react-anti-patterns",
+          title: "Eighteen anti-patterns — stale closures, state mutation, useEffect abuse, boolean explosion among them — each graded by how hard it is to detect in review.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "A review lens tuned for AI-generated React code, where these patterns cluster." }],
+        },
+        {
+          tag: "REACT",
+          head: "react-guard",
+          title: "The React validation gate: loads the specialist skills, then checks patterns, hook usage and component architecture against every one of them.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "The React-wide gate that routes findings to the specialist guides." }],
+        },
+        {
+          tag: "REACT",
+          head: "react-hook-authoring",
+          title: "Designing custom hooks other developers will consume: memoization decisions, consumer DX, controlled and uncontrolled patterns, function stability.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Start simple; add complexity only when the profiler demands it." }],
+        },
+        {
+          tag: "REACT",
+          head: "react-hook-authoring-fix",
+          title: "Audits existing hooks for overengineering, memoization mistakes, consumer DX problems and known antipatterns — then fixes what it finds.",
+          locus: "writes",
+          fields: [{ label: "Contract", body: "The writing counterpart to react-hook-authoring: same principles, applied in place." }],
+        },
+        {
+          tag: "SLOP",
+          head: "anti-slop",
+          title: "Audits source files for AI-generated slop: unnecessary comments, over-engineering, defensive over-coding, dead code, type workarounds and AI voice markers.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Outputs a structured report with line references and severity; never edits." }],
+        },
+        {
+          tag: "SLOP",
+          head: "anti-slop-fix",
+          title: "The anti-slop audit with hands: runs the same slop analysis first, then automatically applies a fix for every issue it detected.",
+          locus: "writes",
+          fields: [{ label: "Contract", body: "Audit first, then per-issue fixes — the small ancestor of the audit→fix pipeline." }],
+        },
+        {
+          tag: "SLOP",
+          head: "code-quality",
+          title: "Universal quality principles for any project and any language: DRY with a three-occurrence rule, KISS, YAGNI, and single responsibility.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "The baseline the other quality skills assume." }],
+        },
+        {
+          tag: "SLOP",
+          head: "test-behavior-not-implementation",
+          title: "Testing doctrine built on Kent C. Dodds' Testing Trophy: behavior-based tests, mocking discipline, accessible queries and the fewer-better-tests principle.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Tests are judged by the behavior they pin down, not the lines they touch." }],
+        },
+        {
+          tag: "RELEASE",
+          head: "release-audit",
+          title: "The pre-release gate: a go/no-go readiness scorecard before tagging a version, publishing a package, deploying an app, or making a repo public.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "For when you want a single verdict instead of picking individual audits yourself." }],
+        },
+        {
+          tag: "RELEASE",
+          head: "handoff-readiness",
+          title: "Whether a publishable artifact — npm package, SDK, component kit, CLI, template — is actually ready for real external users to install and import.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Exports, types, peer dependencies, installability — can a stranger actually use this." }],
+        },
+        {
+          tag: "RELEASE",
+          head: "docs-deploy-readiness",
+          title: "Pre-deploy audit for docs and content sites: coverage gaps, stub and orphan pages, docs-vs-code accuracy, SEO and meta, 404s, and a clean-environment build.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Any docs stack; the artifact being documented is handoff-readiness' job." }],
+        },
+        {
+          tag: "RELEASE",
+          head: "security-surface-audit",
+          title: "What the project exposes to attackers: servers and APIs, process-spawning CLIs, DNS rebinding and CORS posture, secrets at rest, supply chain.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Attack-surface review before release or handoff, from loopback dev servers to deploy pipelines." }],
+        },
+        {
+          tag: "RELEASE",
+          head: "jargon-leak",
+          title: "Finds internal codenames, project jargon and dev-only labels leaking into anything a stranger will read — before open-sourcing, extraction or handoff.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "APIs, UI strings, CLI flags, docs prose — the naming sweep before first public release." }],
+        },
+        {
+          tag: "GUARDS",
+          head: "nextjs-guard",
+          title: "Validates App Router work — routing, layouts, middleware, RSC boundaries, data patterns — with blockers like needless 'use client' and logic in route files.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Loads the Next.js-specific skills and validates against them." }],
+        },
+        {
+          tag: "GUARDS",
+          head: "nextjs-supabase-guard",
+          title: "The full-stack gate for Next.js + Supabase: composes code-quality, react-guard and nextjs-guard, then adds the Supabase-specific checks on top.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "One gate over the whole Next.js + Supabase stack." }],
+        },
+        {
+          tag: "GUARDS",
+          head: "expo-bulletproof-structure",
+          title: "Bulletproof structure for Expo apps: a thin routing layer, feature-based modules, dependency direction rules and Expo Router conventions.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Applies whenever files are created or features scaffolded in an Expo app." }],
+        },
+        {
+          tag: "GUARDS",
+          head: "sota-structure",
+          title: "Structure audits for TypeScript projects and monorepos — where a file belongs, when a folder or index.ts barrel is warranted, how a mass rename is planned.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Folders, naming, barrels, test placement; plans mass moves instead of improvising them." }],
+        },
+        {
+          tag: "WRITE",
+          head: "human-commit",
+          title: "Reads the staged or unstaged diff and offers three natural commit message options that sound like a developer wrote them, not a model.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Analyzes what actually changed; never commits on its own." }],
+        },
+        {
+          tag: "WRITE",
+          head: "humanize-readme",
+          title: "Strips a README of AI slop — buzzwords, generic openers, fake enthusiasm, formulaic structure — so the docs stop sounding like ChatGPT wrote them.",
+          locus: "writes",
+          fields: [{ label: "Contract", body: "Replaces generic openers with direct, honest, human-sounding writing." }],
+        },
+        {
+          tag: "WRITE",
+          head: "improve-prompt",
+          title: "Transforms a rough, dirty prompt idea into a precise, structured AI coding prompt, grounded in the project it will actually run against.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Reads the stack, conventions and git history before it rewrites a word." }],
+        },
+        {
+          tag: "WRITE",
+          head: "deep-plan",
+          title: "Plan mode's heavy lifter: turns a rough, unpolished idea into an implementation plan through deep project research and targeted clarifying questions.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Researches deeply, asks the clarifying questions, then emits a structured plan with todos." }],
+        },
+        {
+          tag: "AUDIT",
+          head: "audit-toolkit",
+          title: "For when the codebase needs auditing, hardening or shipping and the right skill is not obvious — a decision tree over the whole toolkit.",
+          locus: "router",
+          fields: [{ label: "Contract", body: "One index over every audit, review and fix skill; it routes, it does not audit." }],
+        },
+        {
+          tag: "AUDIT",
+          head: "code-audit",
+          title: "Whole-codebase quality audit run by parallel agents: DRY, SRP, naming, type safety, error handling, dead code, architecture, reusability.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Produces a findings report and a fix plan shaped for multi-agent execution." }],
+        },
+        {
+          tag: "AUDIT",
+          head: "convergence-loop",
+          title: "For whole-repo sweeps that must converge rather than finish in one pass — audits, migrations and reviews run as resumable multi-agent rounds.",
+          locus: "loop",
+          fields: [{ label: "Contract", body: "Batches the auditors, survives crashes and usage limits, and keeps auditing until dry — the loop nuke-audit turned into a ceremony." }],
+        },
+      ],
+    },
+    systemHeading: "Route, then load.",
+    decisionsHeading: "Why a toolbox, not a framework.",
+    system: [
+      {
+        label: "01 / route",
+        title: "Start at the router",
+        detail: "react-senior-guide and audit-toolkit point at the right specialist skill instead of one monolithic guide, so an agent loads only what the task needs.",
+      },
+      {
+        label: "02 / cluster",
+        title: "Six categories, one repo",
+        detail: "React guides, slop and quality audits, release gates, framework guards, writing tools and the audit pipeline — each a focused unit with its own contract.",
+      },
+      {
+        label: "03 / tighten",
+        title: "Small enough to check",
+        detail: "Every skill is one prompt-plus-doc contract, narrow enough to test, revise and version on its own.",
+      },
+      {
+        label: "04 / condense",
+        title: "The audit loop hardens",
+        detail: "code-audit emits findings plus a fix plan shaped for other agents; convergence-loop keeps multi-round runs resumable until a full pass comes back clean.",
+      },
+      {
+        label: "05 / handoff",
+        title: "The pipeline moves out",
+        detail: "nuke-audit and nuke-fix outgrew the toolbox and now live in nuke-skills — project 04, the next stop on this page.",
+      },
+    ],
+    decisions: [
+      {
+        title: "One router over the hooks",
+        detail: "react-senior-guide points at the 7 hook/pattern skills instead of one monolith, so each stays a small, testable unit.",
+      },
+      {
+        title: "Audit before fix",
+        detail: "code-audit produces findings and a fix plan, never edits; execution happens elsewhere — the split nuke-skills turned into doctrine.",
+      },
+      {
+        title: "A toolbox, then a doctrine",
+        detail: "The skills are prompts and docs; the discipline they encode is what hardened into nuke-skills.",
+      },
+    ],
+    limits: "A library, not a framework. Skills are prompts plus docs — they raise the floor of an agent's work; they do not replace judgement, and quality still tracks the underlying model.",
+  },
+  {
     slug: "nuke-skills",
     name: "nuke-skills",
     year: "2026",
@@ -364,7 +700,12 @@ export const PROJECTS = [
       chromeMode: "ascii mark",
     },
     href: "https://github.com/b4r7x/nuke-skills",
-    intro: "Nine agent skills and one constitution for specs, audits, fixes, tests and verification. Findings need evidence and survive a skeptic pass.",
+    intro: "Nine agent skills and one constitution for specs, audits, fixes, tests and verification. Every finding needs evidence and has to survive a skeptic pass.",
+    // README: "The design bet: a cheap model following a strict protocol —
+    // embedded checklists, a forced finding schema, skeptic passes, validators
+    // one tier above implementers — beats an expensive model working from
+    // intuition."
+    why: "+ why: the bet — a cheap model following a strict protocol beats an expensive model working from intuition",
     facts: [
       ["System", "Nine skills plus an always-on constitution"],
       ["Rule", "No confidence without traceable evidence"],
@@ -457,6 +798,8 @@ export const PROJECTS = [
         },
       ],
     },
+    systemHeading: "Evidence before confidence.",
+    decisionsHeading: "Why nothing ships unreviewed.",
     system: [
       {
         label: "01 / route",
@@ -498,7 +841,7 @@ export const PROJECTS = [
         detail: "The everyday nuke-code loop applies the same think, build and ship discipline to changes made during the session.",
       },
     ],
-    limits: "A workflow can force better evidence; it cannot make missing tests, weak tools or an unsuitable model disappear. The protocols improve the review process, not the underlying code by themselves.",
+    limits: "A workflow can force better evidence; it cannot make missing tests, weak tools or an unsuitable model disappear. The protocols improve the review, not the code.",
   },
 ] as const satisfies readonly Project[];
 

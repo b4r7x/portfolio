@@ -1,5 +1,8 @@
+import { isUnmodifiedPrimaryClick } from "./case-routing";
+import { bindGlyphRoll, createDecode, DECODE_GLYPHS } from "./chrome-motion";
 import { PROJECTS } from "./data";
 import { startMenuField } from "./menu-field";
+import { interruptEngineFlight, scrollToPosition } from "./scroll-engine";
 
 type IndexTarget = "top" | "about" | "work" | "contact";
 
@@ -42,8 +45,6 @@ const TITLE_GLYPH_PATHS = [
   { x: -38, y: -266, rotation: -10, delay: 0.16 },
   { x: 54, y: -320, rotation: 16, delay: 0.22 },
 ] satisfies readonly GlyphPath[];
-
-const ROLL_GLYPHS = "B4R7X{}[]<>/\\01_+*";
 
 function clamp(value: number): number {
   return Math.min(1, Math.max(0, value));
@@ -153,45 +154,6 @@ function closestJourneyIndex(scrollY: number, anchors: readonly number[]): numbe
   return closestIndex;
 }
 
-function bindGlyphRoll(element: HTMLElement, reducedMotion: MediaQueryList): void {
-  const original = element.textContent ?? "";
-  const control = element.closest<HTMLElement>("a, button, summary");
-  if (control !== null && !control.hasAttribute("aria-label")) {
-    control.setAttribute("aria-label", original);
-  }
-  let frame: number | null = null;
-
-  const stop = (): void => {
-    if (frame !== null) cancelAnimationFrame(frame);
-    frame = null;
-    element.textContent = original;
-  };
-
-  const play = (): void => {
-    stop();
-    if (reducedMotion.matches) return;
-    const started = performance.now();
-    const draw = (timestamp: number): void => {
-      const elapsed = timestamp - started;
-      element.textContent = Array.from(original, (character, index) => {
-        if (character === " ") return character;
-        const local = elapsed - index * 28;
-        if (local >= 380) return character;
-        const glyphIndex = Math.max(0, Math.floor(local / 46) + index * 3);
-        return ROLL_GLYPHS[glyphIndex % ROLL_GLYPHS.length] ?? character;
-      }).join("");
-      if (elapsed < 520) frame = requestAnimationFrame(draw);
-      else stop();
-    };
-    frame = requestAnimationFrame(draw);
-  };
-
-  element.parentElement?.addEventListener("pointerenter", play);
-  element.parentElement?.addEventListener("focus", play);
-}
-
-const DECODE_GLYPHS = "+-=/|:#<>~";
-
 type DecodeTarget = {
   readonly element: HTMLElement;
   readonly text: string;
@@ -260,50 +222,133 @@ const STATUS_RESOLVED = "patch applied cleanly";
 
 function createStatusDecode(element: HTMLElement, reducedMotion: MediaQueryList) {
   const resting = element.textContent ?? "";
+  const decode = createDecode(element, reducedMotion);
   let applied = false;
-  let frame: number | null = null;
-
-  const settle = (text: string): void => {
-    if (frame !== null) cancelAnimationFrame(frame);
-    frame = null;
-    element.textContent = text;
-  };
-
-  const decodeTo = (text: string): void => {
-    if (frame !== null) cancelAnimationFrame(frame);
-    frame = null;
-    if (reducedMotion.matches) {
-      settle(text);
-      return;
-    }
-    const started = performance.now();
-    const draw = (timestamp: number): void => {
-      const elapsed = timestamp - started;
-      element.textContent = Array.from(text, (character, position) => {
-        if (character === " ") return character;
-        if (elapsed >= 90 + position * 24) return character;
-        const glyphIndex = position * 7 + Math.floor(elapsed / 48) * 3;
-        return DECODE_GLYPHS[glyphIndex % DECODE_GLYPHS.length] ?? character;
-      }).join("");
-      if (elapsed < 90 + (text.length - 1) * 24) frame = requestAnimationFrame(draw);
-      else settle(text);
-    };
-    frame = requestAnimationFrame(draw);
-  };
 
   return {
     // Hysteresis so the caption doesn't flap at the threshold.
     update(progress: number): boolean {
       if (!applied && progress > 0.82) {
         applied = true;
-        decodeTo(STATUS_RESOLVED);
+        decode.decodeTo(STATUS_RESOLVED);
       } else if (applied && progress < 0.62) {
         applied = false;
-        decodeTo(resting);
+        decode.decodeTo(resting);
       }
       return applied;
     },
   };
+}
+
+type ScrollRailHooks = {
+  readonly getScroll: () => number;
+  readonly getLimit: () => number;
+  readonly getHeight: () => number;
+  readonly setScroll: (top: number) => void;
+};
+
+// The diff gutter rail: hairline track, ticks, EOF double-tick, a 3px thumb
+// that is a pure function of the scroll position, and a mono ±percent label
+// while hovered/dragged. Decoration for AT (aria-hidden); every native scroll
+// mechanism keeps working underneath. Two instances: the document and the
+// case-view scroller.
+function createScrollRail(host: HTMLElement, variant: string, hooks: ScrollRailHooks) {
+  const rail = document.createElement("div");
+  rail.className = `scroll-rail scroll-rail--${variant}`;
+  rail.setAttribute("aria-hidden", "true");
+  const eof = document.createElement("span");
+  eof.className = "scroll-rail__eof";
+  const thumb = document.createElement("span");
+  thumb.className = "scroll-rail__thumb";
+  const label = document.createElement("span");
+  label.className = "scroll-rail__label";
+  rail.append(eof, thumb, label);
+  host.append(rail);
+
+  let ticks: HTMLElement[] = [];
+  let thumbHeight = 0;
+  let lastScroll = 0;
+  let lastLabel = "";
+  let sign = "+";
+  let hovered = false;
+  let dragging = false;
+
+  const setTicks = (ratios: readonly number[]): void => {
+    for (const tick of ticks) tick.remove();
+    ticks = [];
+    for (const ratio of ratios) {
+      // The terminal anchor is drawn by the EOF double-tick already.
+      if (ratio >= 0.999) continue;
+      const tick = document.createElement("span");
+      tick.className = "scroll-rail__tick";
+      tick.style.top = `${(ratio * 100).toFixed(3)}%`;
+      rail.insertBefore(tick, eof);
+      ticks.push(tick);
+    }
+  };
+
+  const update = (): void => {
+    const limit = Math.max(1, hooks.getLimit());
+    const height = hooks.getHeight();
+    const scroll = Math.min(limit, Math.max(0, hooks.getScroll()));
+    const nextThumbHeight = Math.max(28, Math.round((height / (limit + height)) * height));
+    if (nextThumbHeight !== thumbHeight) {
+      thumbHeight = nextThumbHeight;
+      thumb.style.height = `${thumbHeight}px`;
+    }
+    const y = (scroll / limit) * (height - thumbHeight);
+    const transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
+    thumb.style.transform = transform;
+    if (scroll !== lastScroll) sign = scroll > lastScroll ? "+" : "-";
+    lastScroll = scroll;
+    // Quiet diff semantics: percent scrolled, sign from scroll direction.
+    // Updated only while visible and only on change.
+    if (!hovered && !dragging) return;
+    label.style.transform = transform;
+    const text = sign + String(Math.round((scroll / limit) * 100)).padStart(3, "0");
+    if (text !== lastLabel) {
+      lastLabel = text;
+      label.textContent = text;
+    }
+  };
+
+  // Drag is 1:1 under the pointer — the engine applies immediate scrolls
+  // synchronously, so update() right after reads the settled position.
+  const applyPointer = (clientY: number): void => {
+    const bounds = rail.getBoundingClientRect();
+    const travel = Math.max(1, bounds.height - thumbHeight);
+    const ratio = clamp((clientY - bounds.top - thumbHeight / 2) / travel);
+    hooks.setScroll(ratio * Math.max(1, hooks.getLimit()));
+    update();
+  };
+
+  rail.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    dragging = true;
+    rail.dataset.dragging = "true";
+    rail.setPointerCapture(event.pointerId);
+    applyPointer(event.clientY);
+  });
+  rail.addEventListener("pointermove", (event) => {
+    if (dragging) applyPointer(event.clientY);
+  });
+  const release = (): void => {
+    dragging = false;
+    delete rail.dataset.dragging;
+  };
+  rail.addEventListener("pointerup", release);
+  rail.addEventListener("pointercancel", release);
+  rail.addEventListener("pointerenter", () => {
+    hovered = true;
+    update();
+  });
+  rail.addEventListener("pointerleave", () => {
+    hovered = false;
+  });
+
+  update();
+  return { update, setTicks };
 }
 
 function isEndingProgressEvent(
@@ -343,8 +388,31 @@ export function startSiteChrome(): void {
   const indexReveal = createIndexReveal(index, reducedMotion);
   const footerStatus = requiredElement("[data-footer-status]", HTMLElement);
   const statusDecode = createStatusDecode(footerStatus, reducedMotion);
+  const identityLine = requiredElement(".site-footer__identity", HTMLElement);
+  const identitySpan = requiredElement(".site-footer__identity > span:last-child", HTMLElement);
+  const identityText = identitySpan.textContent ?? "";
+  // Pin the accessible name so the decode's glyph churn never reaches AT
+  // (same rule as bindGlyphRoll's control pinning).
+  identitySpan.setAttribute("aria-label", identityText);
+  const identityDecode = createDecode(identitySpan, reducedMotion);
+  let endingSigned = false;
+  // The trailer signs off on the apply edge: the identity line re-typesets to
+  // the same bytes, then data-signed lets CSS blink the block cursor twice.
+  // statusDecode's hysteresis owns both edges, so the sign-off never flaps.
   const syncStatus = (progress: number): void => {
-    root.dataset.endingApplied = String(statusDecode.update(progress));
+    const applied = statusDecode.update(progress);
+    if (applied !== endingSigned) {
+      endingSigned = applied;
+      if (applied) {
+        identityDecode.decodeTo(identityText, () => {
+          identityLine.dataset.signed = "true";
+        });
+      } else {
+        identityDecode.stop();
+        delete identityLine.dataset.signed;
+      }
+    }
+    root.dataset.endingApplied = String(applied);
   };
   window.addEventListener("b4r7x:ending-progress", (event) => {
     if (!isEndingProgressEvent(event)) return;
@@ -356,6 +424,49 @@ export function startSiteChrome(): void {
   let endingVisible = false;
   let materialModeOverride: string | null = null;
   let frameRequest: number | null = null;
+
+  const scrollLimit = (): number =>
+    Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  const rootRail = createScrollRail(document.body, "root", {
+    getScroll: () => window.scrollY,
+    getLimit: scrollLimit,
+    getHeight: () => window.innerHeight,
+    setScroll: (top) => scrollToPosition(top, { immediate: true }),
+  });
+  const syncRootTicks = (): void => {
+    const limit = scrollLimit();
+    rootRail.setTicks(anchors.map((anchor) => anchor / limit));
+  };
+  syncRootTicks();
+
+  const caseView = requiredElement("#case-view", HTMLElement);
+  const caseContent = requiredElement(".case-view__content", HTMLElement);
+  const caseRail = createScrollRail(caseView, "case", {
+    getScroll: () => caseView.scrollTop,
+    getLimit: () => caseView.scrollHeight - caseView.clientHeight,
+    getHeight: () => caseView.clientHeight,
+    setScroll: (top) => {
+      caseView.scrollTop = top;
+    },
+  });
+  // Ticks at the case's section offsets; offsetTop is transform-immune, so
+  // the open transition's reveal translates never skew the measurement.
+  const syncCaseTicks = (): void => {
+    const limit = Math.max(1, caseView.scrollHeight - caseView.clientHeight);
+    const sections = Array.from(
+      caseView.querySelectorAll<HTMLElement>("[data-case-section]"),
+    ).filter((section) => !section.hidden);
+    caseRail.setTicks(
+      sections.map((section) => clamp((caseContent.offsetTop + section.offsetTop) / limit)),
+    );
+  };
+  caseView.addEventListener("scroll", () => caseRail.update(), { passive: true });
+  // Media loads reflow the case body after open; remeasure when it grows.
+  new ResizeObserver(() => {
+    if (root.dataset.caseOpen !== "true") return;
+    syncCaseTicks();
+    caseRail.update();
+  }).observe(caseContent);
 
   document.querySelectorAll<HTMLElement>(".site-index__nav a > span:last-child")
     .forEach((label) => bindGlyphRoll(label, reducedMotion));
@@ -440,6 +551,7 @@ export function startSiteChrome(): void {
       ? footerProgress
       : Number.parseFloat(root.dataset.endingProgress ?? "0") || 0;
     syncStatus(statusProgress);
+    rootRail.update();
   };
 
   const requestUpdate = (): void => {
@@ -451,6 +563,7 @@ export function startSiteChrome(): void {
     const measured = Math.round(footer.getBoundingClientRect().height);
     root.style.setProperty("--footer-reveal", `${measured}px`);
     anchors = measureJourney(journeyNodes);
+    syncRootTicks();
     requestUpdate();
   });
   footerResize.observe(footer);
@@ -458,6 +571,11 @@ export function startSiteChrome(): void {
   window.addEventListener("scroll", requestUpdate, { passive: true });
   window.addEventListener("resize", () => {
     anchors = measureJourney(journeyNodes);
+    syncRootTicks();
+    if (root.dataset.caseOpen === "true") {
+      syncCaseTicks();
+      caseRail.update();
+    }
     glyphTitle.resize();
     requestUpdate();
   });
@@ -469,7 +587,33 @@ export function startSiteChrome(): void {
   });
 
   skipLink.addEventListener("click", () => {
-    requestAnimationFrame(() => main.focus({ preventScroll: true }));
+    // Native hash navigation, but instant — a smooth flight is hostile to
+    // keyboard users mid-jump. A running Lenis flight would overwrite the
+    // jump on its next frame, so abandon it before the default action; the
+    // inline override is the same trick as restoreLocation.
+    interruptEngineFlight();
+    root.style.scrollBehavior = "auto";
+    requestAnimationFrame(() => {
+      root.style.removeProperty("scroll-behavior");
+      main.focus({ preventScroll: true });
+    });
+  });
+
+  // Hash flights travel through the scroll engine (CSS smooth is suppressed
+  // while Lenis animates); the skip-link keeps its native instant jump — a
+  // long smooth flight is hostile to keyboard users.
+  document.addEventListener("click", (event) => {
+    if (!isUnmodifiedPrimaryClick(event)) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const anchor = target.closest<HTMLAnchorElement>('a[href^="#"]');
+    if (anchor === null || anchor.classList.contains("skip-link")) return;
+    const hash = anchor.getAttribute("href") ?? "";
+    const destination = document.getElementById(hash.slice(1));
+    if (destination === null) return;
+    event.preventDefault();
+    scrollToPosition(destination);
+    history.pushState(null, "", hash);
   });
 
   index.addEventListener("keydown", (event) => {
@@ -524,7 +668,10 @@ export function startSiteChrome(): void {
   });
 
   new MutationObserver(() => {
-    if (root.dataset.caseOpen === "true") closeIndex(false);
+    if (root.dataset.caseOpen !== "true") return;
+    closeIndex(false);
+    syncCaseTicks();
+    caseRail.update();
   }).observe(root, { attributes: true, attributeFilter: ["data-case-open"] });
 
   const canvas = document.querySelector("#experience-canvas");

@@ -28,6 +28,7 @@ import {
   Vector3,
   type PerspectiveCamera,
 } from "three";
+import { dockCondense } from "./constellation-geometry";
 import { PROJECTS, type ProjectVisualKind } from "./data";
 import {
   LANE_MIN,
@@ -67,9 +68,36 @@ const MACHINE_REFERENCE_STATES: ReadonlyMap<number, { kind: MachineKind; focused
     [8, { kind: "diffraction", focused: true }],
     [9, { kind: "relay", focused: true }],
     [10, { kind: "reactor", focused: true }],
+    // 2026-07-15 (constellation integration): agent-skills, journey + case.
+    // Unfocused = the FIELD, focused = REGISTER (tightened clusters, category
+    // labels) — the fig.01 case instrument.
+    [11, { kind: "constellation", focused: false }],
+    [12, { kind: "constellation", focused: true }],
   ]);
 
 const DEFAULT_AUX = packMachineAux(0, 1, 1);
+
+// Case machine (task #2/#3): at settle with the hero in view it densifies into
+// the fig.01 frame as a bright, compact instrument (BRIGHT) and stays docked
+// there for the whole case scroll — the frame carries it out of view with the
+// rest of the hero (2026-07-16: the dock→fullscreen expand is retired; the 2D
+// ambient layer is the case's background). Everything is a pure function of
+// progress + the live frame rect, so scrubbing back reverses it exactly.
+// Mobile keeps the quiet ghost (BRIGHT is replaced by GHOST → DIM there).
+const CASE_MACHINE_BRIGHT = 0.95;
+const CASE_MACHINE_DIM = 0.2;
+// Docked, the machine's rendered footprint fills this fraction of the fig.01
+// frame (glyph sprites and drift extend past sampled centres — the inset
+// keeps them inside the hairline).
+const CASE_DOCK_FIT = 0.76;
+// Mobile case backdrop (M4, 2026-07-16): the fig frame is hidden ≤52rem, so
+// the machine becomes a full-viewport centered watermark instead — contain-fit
+// against the viewport at this fill, presence GHOST at the hero dimming to
+// DIM as the body scrolls. GHOST is bounded by the measured band-contrast
+// floor: at 0.3 the reactor hub band read p99 0.0296 (white-copy 13.2:1,
+// under the 14:1 floor); 0.26 holds every machine ≤ 0.025 at the hero.
+const CASE_MOBILE_FILL = 1.1;
+const CASE_MOBILE_GHOST = 0.26;
 
 const STATE_PHRASES = VISUAL_MANIFEST.phrases;
 
@@ -144,8 +172,13 @@ const REFERENCE_STATES = [
     inverted: false,
     material: { surface: 0.04, wire: 1, points: 0.18, glyphs: 0.12, dissolve: 0 },
   },
+  // 2026-07-16 (awwwards elevation #1): work-index anchor 0.68 -> 1.45. At
+  // 0.68 the orbit's left fringe crossed the ledger cap min(36rem, 42vw) and
+  // parked dark glyphs under the dark-on-paper statuses at 1280/1440 (same-tone
+  // hard-no). 1.45 clears the cap by ~47-50px at both widths; the mobile pose
+  // rides the same value through the 0.42 damp (verified at 390x844).
   {
-    x: 0.68,
+    x: 1.45,
     y: 0.05,
     scale: 0.76,
     rotationX: -0.16,
@@ -180,12 +213,15 @@ const REFERENCE_STATES = [
     inverted: false,
     material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
   },
+  // 2026-07-15 (4th project): nuke-skills moved from row 3 (odd, copy left)
+  // to row 4 (even, copy right), so its journey machine mirrors to the left
+  // side (x 2.25 -> -2.25, rotationY flipped) to keep the side alternation.
   {
-    x: 2.25,
+    x: -2.25,
     y: 0,
     scale: 0.9,
     rotationX: -0.05,
-    rotationY: 0.1,
+    rotationY: -0.1,
     rotationZ: 0,
     cameraZ: 10.5,
     cameraFov: 33,
@@ -204,39 +240,77 @@ const REFERENCE_STATES = [
     inverted: false,
     material: { surface: 0, wire: 0.12, points: 1, glyphs: 1, dissolve: 0.46 },
   },
+  // Case reference states 8/9/10: the project machine settles into the reserved
+  // fig.01 instrument frame (upper-right of the case hero) as a compact, dense
+  // object. The journey→case travel lerps from the work-index preview anchor
+  // (states 4/5/6) into this placement; tuned against the fig.01 frame at
+  // 1440x900 (2026-07-15 continuity integration).
   {
-    x: 0,
-    y: 0,
-    scale: 1.02,
+    x: 2.72,
+    y: 1.55,
+    scale: 0.3,
     rotationX: -0.04,
     rotationY: -0.08,
     rotationZ: 0.02,
-    cameraZ: 9.6,
-    cameraFov: 35,
+    cameraZ: 13,
+    cameraFov: 33,
     inverted: false,
     material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
   },
   {
-    x: 0,
-    y: 0.1,
-    scale: 0.94,
+    x: 3,
+    y: 1.62,
+    scale: 0.46,
     rotationX: 0,
     rotationY: 0,
     rotationZ: 0,
-    cameraZ: 9.8,
-    cameraFov: 35,
+    cameraZ: 13,
+    cameraFov: 33,
     inverted: false,
     material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
   },
   {
-    x: 0,
-    y: 0,
-    scale: 0.98,
+    x: 2.72,
+    y: 1.55,
+    scale: 0.38,
     rotationX: -0.04,
     rotationY: 0.08,
     rotationZ: 0,
-    cameraZ: 9.6,
-    cameraFov: 35,
+    cameraZ: 13,
+    cameraFov: 33,
+    inverted: false,
+    material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
+  },
+  // 2026-07-15 (constellation integration) reference states 11/12.
+  // 11: the agent-skills journey FIELD — row 3 is odd (copy left), so the
+  // machine sits right like the aperture; paper tone keeps the 03→04
+  // condensation morph on one background (work/diffraction are already
+  // adjacent paper states, same cadence break).
+  {
+    x: 2.2,
+    y: 0.05,
+    scale: 0.88,
+    rotationX: -0.06,
+    rotationY: 0.12,
+    rotationZ: 0.02,
+    cameraZ: 10.6,
+    cameraFov: 33,
+    inverted: true,
+    material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
+  },
+  // 12: the constellation case state — the REGISTER tightened into the
+  // fig.01 instrument frame, placed like case states 8/9/10. Scale 0.42:
+  // at 0.3 the six clumps under-filled the frame next to the reactor's
+  // full-frame trefoil (compare-fig01-* evidence, 2026-07-15).
+  {
+    x: 2.72,
+    y: 1.55,
+    scale: 0.42,
+    rotationX: -0.04,
+    rotationY: 0.06,
+    rotationZ: 0,
+    cameraZ: 13,
+    cameraFov: 33,
     inverted: false,
     material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
   },
@@ -254,6 +328,7 @@ const VISUAL_KIND_STATES = {
   diffraction: VISUAL_MANIFEST.statesForKind("diffraction"),
   relay: VISUAL_MANIFEST.statesForKind("relay"),
   reactor: VISUAL_MANIFEST.statesForKind("reactor"),
+  constellation: VISUAL_MANIFEST.statesForKind("constellation"),
 } satisfies Readonly<Record<ProjectVisualKind, readonly number[]>>;
 
 const REACTOR_JOURNEY_STATES = PROJECTS.flatMap((project, projectIndex) => (
@@ -266,6 +341,18 @@ export type ThreadCaseView =
       readonly kind: "case";
       readonly projectIndex: number;
       readonly progress: number;
+      // 0 while the hero (fig.01) is in view; 1 once the case body scrolls
+      // past it → the mobile ghost machine dims so body copy loses the faint
+      // glyph noise (desktop rides out of view with the fig frame instead).
+      readonly bodyScroll: number;
+      // Next-case handoff (Phase C part 2): while present with progress > 0 the
+      // machine travels case-state → case-state (current → toProjectIndex)
+      // instead of holding its settled pose. Optional so callers that predate
+      // the handoff keep compiling; absent means no handoff.
+      readonly handoff?: {
+        readonly toProjectIndex: number;
+        readonly progress: number;
+      } | null;
     };
 
 export type ThreadFrame = {
@@ -403,6 +490,60 @@ function machineForState(state: number): { kind: MachineKind; focused: boolean }
   return MACHINE_REFERENCE_STATES.get(referenceState);
 }
 
+type MachineExtent = {
+  readonly centerX: number;
+  readonly centerY: number;
+  readonly halfX: number;
+  readonly halfY: number;
+};
+
+// Rendered object-space footprint of a focused (case) machine: static samples
+// at their positions, lane/return tokens across the full span the shader wraps
+// them through, vortex samples as the circle their swirl traces. Parked
+// samples (shade 0) are invisible and don't count. This is what the fig.01
+// dock fit is measured against, so the fit holds for all machine kinds.
+function focusedMachineExtent(kind: MachineKind, strands: number, samples: number): MachineExtent {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  const extend = (x: number, y: number): void => {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  };
+  for (let strand = 0; strand < strands; strand += 1) {
+    for (let sample = 0; sample < samples; sample += 1) {
+      const glyph = sampleMachine(kind, true, strand, sample, strands, samples);
+      if (glyph.shade <= 0) continue;
+      if (glyph.flow === 1) {
+        extend(LANE_MIN, glyph.y);
+        extend(LANE_MIN + LANE_SPAN, glyph.y);
+      } else if (glyph.flow === 2) {
+        extend(RETURN_MAX - RETURN_SPAN, glyph.y);
+        extend(RETURN_MAX, glyph.y);
+      } else if (glyph.flow === 3) {
+        const radius = Math.max(Math.hypot(glyph.x, glyph.y), 0.45);
+        extend(-radius, -radius);
+        extend(radius, radius);
+      } else if (kind === "constellation") {
+        // The dock fit must measure the condensed pose the bake renders.
+        const docked = dockCondense(glyph.x, glyph.y);
+        extend(docked.x, docked.y);
+      } else {
+        extend(glyph.x, glyph.y);
+      }
+    }
+  }
+  return {
+    centerX: (minX + maxX) / 2,
+    centerY: (minY + maxY) / 2,
+    halfX: Math.max(0.001, (maxX - minX) / 2),
+    halfY: Math.max(0.001, (maxY - minY) / 2),
+  };
+}
+
 function createTargetTexture(strands: number, samples: number): DataArrayTexture {
   const rows = strands * 2;
   const data = new Float32Array(samples * rows * STATE_COUNT * 4);
@@ -426,8 +567,12 @@ function createTargetTexture(strands: number, samples: number): DataArrayTexture
               strands,
               samples,
             );
-            data[offset] = glyph.x;
-            data[offset + 1] = glyph.y;
+            // Focused constellation = the fig.01 dock; bake the condensed pose.
+            const docked = machine.kind === "constellation" && machine.focused
+              ? dockCondense(glyph.x, glyph.y)
+              : glyph;
+            data[offset] = docked.x;
+            data[offset + 1] = docked.y;
             data[offset + 2] = glyph.z;
             data[offset + 3] = packMachineAux(glyph.flow, glyph.shade, glyph.size);
             continue;
@@ -533,20 +678,64 @@ function createSurfaceGeometry(strands: number, samples: number): BufferGeometry
   return geometry;
 }
 
+// Non-indexed segment pairs: each wire vertex carries its own texel coords AND
+// its partner's, so the vertex shader can measure the whole segment on screen
+// and collapse overlong ones (scrambled/travelling particles) into degenerates.
+// Same segment topology as the old indexed layout; ranks/delays keep the
+// original shared-vertex values so the rank culling pattern is unchanged.
 function createWireGeometry(strands: number, samples: number): BufferGeometry {
-  const geometry = new BufferGeometry();
-  setRibbonAttributes(geometry, strands, samples);
-  const indices: number[] = [];
+  const segments: [number, number, number, number][] = [];
   for (let strand = 0; strand < strands; strand += 1) {
-    const start = strand * samples * 2;
+    const left = strand * 2;
+    const right = left + 1;
     for (let sample = 0; sample < samples - 1; sample += 1) {
-      const left = start + sample * 2;
-      const right = left + 1;
-      indices.push(left, left + 2, right, right + 2);
-      if (sample % 8 === 0) indices.push(left, right);
+      segments.push([sample, left, sample + 1, left]);
+      segments.push([sample, right, sample + 1, right]);
+      if (sample % 8 === 0) segments.push([sample, left, sample, right]);
     }
   }
-  geometry.setIndex(indices);
+  const count = segments.length * 2;
+  const position = new Float32Array(count * 3);
+  const sample = new Float32Array(count);
+  const row = new Float32Array(count);
+  const delay = new Float32Array(count);
+  const rank = new Float32Array(count);
+  const partnerSample = new Float32Array(count);
+  const partnerRow = new Float32Array(count);
+  const partnerDelay = new Float32Array(count);
+  const vertexDelay = (sampleIndex: number, rowIndex: number): number =>
+    hashUnit(Math.floor(rowIndex / 2), 19) * 0.7 + (sampleIndex / (samples - 1)) * 0.3;
+  const vertexRank = (sampleIndex: number, rowIndex: number): number => {
+    const strand = Math.floor(rowIndex / 2);
+    return hashUnit(strand * samples * 2 + sampleIndex * 2 + (rowIndex % 2), 47);
+  };
+  segments.forEach(([sampleA, rowA, sampleB, rowB], segmentIndex) => {
+    const a = segmentIndex * 2;
+    const b = a + 1;
+    sample[a] = sampleA;
+    row[a] = rowA;
+    delay[a] = vertexDelay(sampleA, rowA);
+    rank[a] = vertexRank(sampleA, rowA);
+    partnerSample[a] = sampleB;
+    partnerRow[a] = rowB;
+    partnerDelay[a] = vertexDelay(sampleB, rowB);
+    sample[b] = sampleB;
+    row[b] = rowB;
+    delay[b] = vertexDelay(sampleB, rowB);
+    rank[b] = vertexRank(sampleB, rowB);
+    partnerSample[b] = sampleA;
+    partnerRow[b] = rowA;
+    partnerDelay[b] = vertexDelay(sampleA, rowA);
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(position, 3));
+  geometry.setAttribute("aSample", new BufferAttribute(sample, 1));
+  geometry.setAttribute("aRow", new BufferAttribute(row, 1));
+  geometry.setAttribute("aDelay", new BufferAttribute(delay, 1));
+  geometry.setAttribute("aRank", new BufferAttribute(rank, 1));
+  geometry.setAttribute("aPartnerSample", new BufferAttribute(partnerSample, 1));
+  geometry.setAttribute("aPartnerRow", new BufferAttribute(partnerRow, 1));
+  geometry.setAttribute("aPartnerDelay", new BufferAttribute(partnerDelay, 1));
   return geometry;
 }
 
@@ -726,6 +915,47 @@ const ribbonVertexShader = /* glsl */ `
   }
 `;
 
+// A line between two mid-travel or hash-scattered samples reads as viewport
+// scribble, not structure. Each wire vertex knows both segment ends (partner
+// attributes), fades the line as its screen length grows, and collapses it to
+// an off-screen degenerate past the cap — legit ribbon segments stay well
+// under 0.07 NDC, travel scrambles run to 2.0.
+const wireVertexShader = /* glsl */ `
+  precision highp float;
+  precision highp sampler2DArray;
+
+  in float aSample;
+  in float aRow;
+  in float aDelay;
+  in float aRank;
+  in float aPartnerSample;
+  in float aPartnerRow;
+  in float aPartnerDelay;
+  out float vRank;
+  out float vSegFade;
+  ${shaderHelpers}
+
+  void main() {
+    vec2 selfAux;
+    vec2 partnerAux;
+    vec3 selfPosition = morphPosition(int(aSample + 0.5), int(aRow + 0.5), aDelay, selfAux);
+    vec3 partnerPosition = morphPosition(
+      int(aPartnerSample + 0.5),
+      int(aPartnerRow + 0.5),
+      aPartnerDelay,
+      partnerAux
+    );
+    vec4 selfClip = projectionMatrix * (modelViewMatrix * vec4(selfPosition, 1.0));
+    vec4 partnerClip = projectionMatrix * (modelViewMatrix * vec4(partnerPosition, 1.0));
+    vec2 selfNdc = selfClip.xy / max(abs(selfClip.w), 0.0001);
+    vec2 partnerNdc = partnerClip.xy / max(abs(partnerClip.w), 0.0001);
+    float screenLength = distance(selfNdc, partnerNdc);
+    vSegFade = 1.0 - smoothstep(0.07, 0.12, screenLength);
+    gl_Position = screenLength > 0.12 ? vec4(2.0, 2.0, 2.0, 1.0) : selfClip;
+    vRank = aRank;
+  }
+`;
+
 const surfaceFragmentShader = /* glsl */ `
   precision highp float;
   uniform float uSurface;
@@ -753,12 +983,13 @@ const wireFragmentShader = /* glsl */ `
   uniform float uForeground;
   uniform float uDissolve;
   in float vRank;
+  in float vSegFade;
   out vec4 outputColor;
   ${fragmentMaterialHelpers}
 
   void main() {
-    if (vRank > uWire || vRank < uDissolve) discard;
-    outputColor = vec4(vec3(uForeground), 0.78 * uMaterialOpacity);
+    if (vRank > uWire || vRank < uDissolve || vSegFade < 0.03) discard;
+    outputColor = vec4(vec3(uForeground), 0.78 * vSegFade * uMaterialOpacity);
   }
 `;
 
@@ -811,7 +1042,11 @@ const pointVertexShader = /* glsl */ `
       ivec3(sampleIndex, strandIndex, uToLayer),
       0
     ).r * 255.0;
-    vGlyphMix = delayedMorph(aDelay);
+    // Sharpened reveal: past 0.65 the glyph IS its final character. The plain
+    // morph value left labels as a double-exposed mush of both alphabets all
+    // the way to rest ("HANDO F-READINESS&" in the jury frames) — snapping the
+    // character while the position finishes travelling keeps strings clean.
+    vGlyphMix = smoothstep(0.35, 0.65, delayedMorph(aDelay));
   }
 `;
 
@@ -1122,6 +1357,15 @@ export class ThreadOrganism {
   private readonly samples: number;
   private intro = 0;
   private contactResolve = 0;
+  // J6 (2026-07-15): the case travel seeds from the scroll pose captured at
+  // open — layers, mix and bridge context — so the machine never snaps when
+  // caseView flips. Allocated once per open, never per frame.
+  private caseSeed: { from: number; to: number; rawMix: number } | null = null;
+  private readonly machineExtents = new Map<MachineKind, MachineExtent>();
+  private caseFigFrame: HTMLElement | null = null;
+  private readonly handoffPoseCarrier = { x: 0, y: 0, scale: 1 };
+  // Mutated in place by caseDockPose (contract 6: no per-frame allocation).
+  private readonly casePoseCarrier = { x: 0, y: 0, scale: 1 };
   private lastCameraFov = -1;
   private materialPreview: MaterialPreviewMode | null = null;
   private previewMix = 0;
@@ -1176,7 +1420,7 @@ export class ThreadOrganism {
     });
     this.wireMaterial = new ShaderMaterial({
       uniforms: this.uniforms,
-      vertexShader: ribbonVertexShader,
+      vertexShader: wireVertexShader,
       fragmentShader: wireFragmentShader,
       glslVersion: GLSL3,
       transparent: true,
@@ -1299,24 +1543,180 @@ export class ThreadOrganism {
     return { data, strands: this.strands, samples: this.samples };
   }
 
+  private machineExtent(kind: MachineKind): MachineExtent {
+    const cached = this.machineExtents.get(kind);
+    if (cached !== undefined) return cached;
+    const extent = focusedMachineExtent(kind, this.strands, this.samples);
+    this.machineExtents.set(kind, extent);
+    return extent;
+  }
+
+  // The case anchor, derived from the measured fig.01 frame rect instead of a
+  // static reference pose, so the machine sits inside the hairline with the
+  // same inset at every viewport and for every machine kind. Measured per
+  // update: cheap on a clean layout, and during the open flight it converges
+  // onto the frame's settled position as reveal transforms finish. The live
+  // rect keeps the machine riding with the frame as the case body scrolls —
+  // it leaves the viewport with the rest of the hero. Returns null (static
+  // fallback) when the frame is not measurable (mobile hides it; SSR has no
+  // layout).
+  private caseDockPose(
+    kind: MachineKind,
+    caseState: number,
+    carrier: { x: number; y: number; scale: number } = this.casePoseCarrier,
+  ): { x: number; y: number; scale: number } | null {
+    this.caseFigFrame ??= document.querySelector<HTMLElement>(".case-view__fig-frame");
+    if (this.caseFigFrame === null) return null;
+    const rect = this.caseFigFrame.getBoundingClientRect();
+    if (rect.width < 8 || rect.height < 8) return null;
+    const viewportWidth = Math.max(1, window.innerWidth);
+    const viewportHeight = Math.max(1, window.innerHeight);
+    const state = STATES[caseState];
+    const halfHeight = Math.tan((state.cameraFov * Math.PI) / 360) * state.cameraZ;
+    const halfWidth = halfHeight * this.camera.aspect;
+    const extent = this.machineExtent(kind);
+    const centerXPx = rect.left + rect.width / 2;
+    const centerYPx = rect.top + rect.height / 2;
+    const dockCenterX = ((centerXPx / viewportWidth) * 2 - 1) * halfWidth;
+    const dockCenterY = (1 - (centerYPx / viewportHeight) * 2) * halfHeight;
+    const frameHalfWidth = (rect.width / viewportWidth) * halfWidth;
+    const frameHalfHeight = (rect.height / viewportHeight) * halfHeight;
+    const scale = CASE_DOCK_FIT
+      * Math.min(frameHalfWidth / extent.halfX, frameHalfHeight / extent.halfY);
+    const pose = carrier;
+    pose.x = dockCenterX - extent.centerX * scale;
+    pose.y = dockCenterY - extent.centerY * scale;
+    pose.scale = scale;
+    return pose;
+  }
+
+  // The mobile case anchor: no fig frame to dock into ≤52rem, so the machine
+  // contain-fits the whole viewport as a centered watermark backdrop. Pose
+  // values are FINAL world-space — the update() endpoint math must not apply
+  // the mobile journey multipliers on posed endpoints.
+  private caseMobilePose(
+    kind: MachineKind,
+    caseState: number,
+    carrier: { x: number; y: number; scale: number } = this.casePoseCarrier,
+  ): { x: number; y: number; scale: number } {
+    const state = STATES[caseState];
+    // Mirror the render-time mobile camera modifiers (update(): cameraZ * 1.05, fov + 4).
+    const halfHeight = Math.tan(((state.cameraFov + 4) * Math.PI) / 360) * (state.cameraZ * 1.05);
+    const halfWidth = halfHeight * this.camera.aspect;
+    const extent = this.machineExtent(kind);
+    const scale = CASE_MOBILE_FILL * Math.min(halfWidth / extent.halfX, halfHeight / extent.halfY);
+    const pose = carrier;
+    pose.x = -extent.centerX * scale;
+    pose.y = -extent.centerY * scale;
+    pose.scale = scale;
+    return pose;
+  }
+
   update(frame: ThreadFrame): ThreadUpdate {
     const caseActive = frame.caseView.kind === "case";
     const clampedPosition = clamp(frame.statePosition, 0, JOURNEY_STATE_COUNT - 1);
     const journeyFrom = Math.min(JOURNEY_STATE_COUNT - 1, Math.floor(clampedPosition));
     const journeyTo = Math.min(JOURNEY_STATE_COUNT - 1, journeyFrom + 1);
-    const fromIndex = caseActive
-      ? VISUAL_LAYOUT.journeyState(frame.caseView.projectIndex)
-      : journeyFrom;
-    const toIndex = caseActive
+    // J6 fix (2026-07-15, diagnosis .nuke/awwwards-pass/exec-smooth §J6): the
+    // case travel used to snap to journeyState(project) the frame caseView
+    // flipped, discarding the scroll pose's residual blend and bridge
+    // materials — a one-frame scramble at open t≈0 and the reverse snap at
+    // close complete. Instead the travel runs in two segments of progress P:
+    //   P < SETTLE   — scroll formulas on the CAPTURED (from, to, rawMix),
+    //                  rawMix easing to its dominant end, so P=0 is exactly
+    //                  the pre-open pose and P=SETTLE is exactly a pure state;
+    //   P ≥ SETTLE   — the plain travel dominant → caseState.
+    // Close reverses through the same mapping back to the captured pose.
+    if (!caseActive) {
+      this.caseSeed = null;
+    } else if (this.caseSeed === null) {
+      this.caseSeed = {
+        from: journeyFrom,
+        to: journeyTo,
+        rawMix: clamp(clampedPosition - journeyFrom),
+      };
+    }
+    const CASE_SETTLE = 0.3;
+    const caseProgress = caseActive ? clamp(frame.caseView.progress) : 0;
+    // Next-case handoff (Phase C part 2): a case-state → case-state travel on
+    // its own scalar, layered over the settled case (progress stays 1 under
+    // it) — handoff p=0 is exactly case A's pose and p=1 exactly case B's, so
+    // neither end can snap (the J6 rule extended to the handoff).
+    const caseHandoff = caseActive ? frame.caseView.handoff ?? null : null;
+    const handoffP = caseHandoff !== null ? clamp(caseHandoff.progress) : 0;
+    const handoffLive = caseHandoff !== null && handoffP > 0;
+    const seed = this.caseSeed;
+    const seedDominant01 = seed !== null && seed.rawMix >= 0.5 ? 1 : 0;
+    // travelMode = segment 2 (the actual journey→case travel); segment 1 keeps
+    // scroll semantics so every bridge/pulse formula stays continuous.
+    const travelMode = handoffLive
+      || (caseActive && (seed === null || caseProgress >= CASE_SETTLE));
+    const fromIndex = handoffLive && caseActive
       ? VISUAL_LAYOUT.caseState(frame.caseView.projectIndex)
-      : journeyTo;
-    const rawMix = caseActive
-      ? clamp(frame.caseView.progress)
-      : clampedPosition - journeyFrom;
+      : caseActive && seed !== null
+        ? travelMode
+          ? (seedDominant01 === 1 ? seed.to : seed.from)
+          : seed.from
+        : journeyFrom;
+    const toIndex = handoffLive
+      ? VISUAL_LAYOUT.caseState(caseHandoff.toProjectIndex)
+      : caseActive && seed !== null
+        ? travelMode
+          ? VISUAL_LAYOUT.caseState(frame.caseView.projectIndex)
+          : seed.to
+        : journeyTo;
+    const rawMix = handoffLive
+      ? handoffP
+      : caseActive && seed !== null
+        ? travelMode
+          ? (caseProgress - CASE_SETTLE) / (1 - CASE_SETTLE)
+          : lerp(seed.rawMix, seedDominant01, caseProgress / CASE_SETTLE)
+        : clampedPosition - journeyFrom;
     const mix = smooth(rawMix);
     const from = STATES[fromIndex];
     const to = STATES[toIndex];
-    const transitionStrength = caseActive
+    const caseStateIndex = caseActive
+      ? VISUAL_LAYOUT.caseState(frame.caseView.projectIndex)
+      : -1;
+    const caseMachine = caseStateIndex >= 0 ? machineForState(caseStateIndex) : undefined;
+    const casePose = caseActive && caseMachine !== undefined
+      ? frame.mobile
+        ? this.caseMobilePose(caseMachine.kind, caseStateIndex)
+        : this.caseDockPose(caseMachine.kind, caseStateIndex)
+      : null;
+    // The handoff's destination machine gets its own pose, written into a
+    // second carrier so the two caseDockPose calls never alias.
+    const handoffStateIndex = handoffLive
+      ? VISUAL_LAYOUT.caseState(caseHandoff.toProjectIndex)
+      : -1;
+    const handoffMachine = handoffStateIndex >= 0 ? machineForState(handoffStateIndex) : undefined;
+    const handoffPose = handoffLive && handoffMachine !== undefined
+      ? frame.mobile
+        ? this.caseMobilePose(handoffMachine.kind, handoffStateIndex, this.handoffPoseCarrier)
+        : this.caseDockPose(handoffMachine.kind, handoffStateIndex, this.handoffPoseCarrier)
+      : null;
+    const fromX = casePose !== null && fromIndex === caseStateIndex ? casePose.x : from.x;
+    const fromY = casePose !== null && fromIndex === caseStateIndex ? casePose.y : from.y;
+    const fromScale = casePose !== null && fromIndex === caseStateIndex ? casePose.scale : from.scale;
+    const toX = handoffPose !== null && toIndex === handoffStateIndex
+      ? handoffPose.x
+      : casePose !== null && toIndex === caseStateIndex ? casePose.x : to.x;
+    const toY = handoffPose !== null && toIndex === handoffStateIndex
+      ? handoffPose.y
+      : casePose !== null && toIndex === caseStateIndex ? casePose.y : to.y;
+    const toScale = handoffPose !== null && toIndex === handoffStateIndex
+      ? handoffPose.scale
+      : casePose !== null && toIndex === caseStateIndex ? casePose.scale : to.scale;
+    // Mobile pose endpoints are final world-space (caseMobilePose) — they must
+    // not pick up the responsive journey multipliers. Unposed endpoints keep
+    // them per endpoint, so the open/close travel lerps captured-scroll-pose →
+    // centered pose exactly (J6: P=0 is the pre-open pose, close reverses).
+    const fromPosed = frame.mobile && casePose !== null && fromIndex === caseStateIndex;
+    const toPosed = frame.mobile && (
+      (handoffPose !== null && toIndex === handoffStateIndex)
+      || (casePose !== null && toIndex === caseStateIndex)
+    );
+    const transitionStrength = travelMode
       ? 1
       : fromIndex === toIndex ? 0 : (TRANSITION_STRENGTHS[fromIndex] ?? 0);
     const baseSurface = lerp(from.material.surface, to.material.surface, mix);
@@ -1324,17 +1724,25 @@ export class ThreadOrganism {
     const basePoints = lerp(from.material.points, to.material.points, mix);
     const baseGlyphs = lerp(from.material.glyphs, to.material.glyphs, mix);
     const baseDissolve = lerp(from.material.dissolve, to.material.dissolve, mix);
-    const betweenProjects = !caseActive
+    const betweenProjects = !travelMode
       && VISUAL_LAYOUT.isProjectJourneyState(fromIndex)
       && VISUAL_LAYOUT.isProjectJourneyState(toIndex);
     const surfaceBridge = Math.max(
       from.material.surface * (1 - stage(0.06, 0.26, rawMix)),
       to.material.surface * stage(betweenProjects ? 0.62 : 0.78, betweenProjects ? 0.84 : 0.96, rawMix),
     );
+    // The connective wire pulse belongs to the early ribbon states only. The
+    // machines are typographic objects: their samples sit at hash-scattered
+    // positions, so a generic neighbor wire flashed over their travel is the
+    // full-viewport hairball the jury flagged at open/close and condense.
+    const wirePulse = machineForState(fromIndex) === undefined
+      && machineForState(toIndex) === undefined
+      ? pulse(0.1, 0.22, 0.36, 0.5, rawMix) * 0.96
+      : 0;
     const wireBridge = Math.max(
       from.material.wire * (1 - stage(0.24, 0.46, rawMix)),
       to.material.wire * stage(betweenProjects ? 0.48 : 0.6, betweenProjects ? 0.72 : 0.86, rawMix),
-      pulse(0.1, 0.22, 0.36, 0.5, rawMix) * 0.96,
+      wirePulse,
     );
     const pointBridge = Math.max(
       from.material.points * (1 - stage(0.36, 0.58, rawMix)),
@@ -1360,15 +1768,19 @@ export class ThreadOrganism {
     // Desktop hero→about: the strands finish their debris→loom travel while
     // the deer's glyph stream is still landing on them (the segment's low
     // bridge strength would otherwise leave them drifting until rawMix 1).
-    const geometryMorph = caseActive
+    const geometryMorph = travelMode
       ? smooth(rawMix)
       : deerTransition && !frame.mobile
         ? stage(0.26, 0.72, rawMix)
         : lerp(rawMix, stage(0.42, 0.72, rawMix), transitionStrength);
     const pointScatter = pulse(0.34, 0.43, 0.56, 0.67, rawMix)
-      * (caseActive ? 0.2 : 0.12)
+      * (travelMode ? 0.2 : 0.12)
       * transitionStrength;
-    const inversionMix = stage(0.44, 0.56, rawMix);
+    // Near-threshold flip, not a long lerp: the wide 0.44-0.56 band let a
+    // mid-transition park rest the page on 50% gray (jury). The 0.03 ramp is
+    // 2-3 frames of damped scroll — reads as a theme snap, never rests gray,
+    // and unlike a hard step can only partial-swing if rawMix hovers at 0.5.
+    const inversionMix = stage(0.485, 0.515, rawMix);
     const inversion = lerp(from.inverted ? 1 : 0, to.inverted ? 1 : 0, inversionMix);
     const responsiveScale = frame.mobile
       ? lerp(MOBILE_SCALES[fromIndex], MOBILE_SCALES[toIndex], mix)
@@ -1381,12 +1793,13 @@ export class ThreadOrganism {
     const diffWeight = stateWeight(VISUAL_KIND_STATES.diffraction);
     const relayWeight = stateWeight(VISUAL_KIND_STATES.relay);
     const nukeWeight = stateWeight(VISUAL_KIND_STATES.reactor);
+    const constellationWeight = stateWeight(VISUAL_KIND_STATES.constellation);
     const instrumentWeight = stateWeight([2]);
     const enteringReactor = !REACTOR_JOURNEY_STATES.includes(fromIndex)
       && REACTOR_JOURNEY_STATES.includes(toIndex);
     const leavingReactor = REACTOR_JOURNEY_STATES.includes(fromIndex)
       && !REACTOR_JOURNEY_STATES.includes(toIndex);
-    const nukePresence = caseActive
+    const nukePresence = travelMode
       ? nukeWeight
       : enteringReactor
         ? stage(0.22, 0.68, rawMix)
@@ -1440,12 +1853,25 @@ export class ThreadOrganism {
     const resolvedPoints = lerp(points, this.previewProfile.points, previewInfluence);
     const resolvedGlyphs = lerp(glyphs, this.previewProfile.glyphs, previewInfluence);
     const resolvedDissolve = lerp(dissolve, this.previewProfile.dissolve, previewInfluence);
+    // Bright dense instrument in the fig.01 frame: the machine travels in
+    // bright, densifies as it lands, and holds that docked presence for the
+    // whole case scroll (the frame carries it out of view). Mobile stacks the
+    // copy over the machine, so it stays a quiet ghost there (no bright
+    // travel), dimming further as the body scrolls. Presence eases in over
+    // the settle segment (J6): the old binary switch stepped 1 → BRIGHT the
+    // frame the case opened and back at close complete.
     const caseMaterialPresence = caseActive
-      ? lerp(1, 0.3, smooth(rawMix))
+      ? lerp(
+          1,
+          frame.mobile
+            ? lerp(CASE_MOBILE_GHOST, CASE_MACHINE_DIM, clamp(frame.caseView.bodyScroll))
+            : CASE_MACHINE_BRIGHT,
+          smooth(Math.min(1, caseProgress / CASE_SETTLE)),
+        )
       : 1;
     // Mobile stacks copy over the machines, so they recede to a texture the
     // way the old sculptures did instead of fighting the text.
-    const machineWeight = Math.max(diffWeight, relayWeight, nukeWeight);
+    const machineWeight = Math.max(diffWeight, relayWeight, nukeWeight, constellationWeight);
     const materialPresence = caseMaterialPresence
       * (frame.mobile && !caseActive ? 1 - machineWeight * 0.45 : 1)
       * (1 - this.contactResolve);
@@ -1507,17 +1933,38 @@ export class ThreadOrganism {
         );
       }
     }
-    this.root.position.set(
-      lerp(from.x, to.x, mix) * responsiveX,
-      lerp(from.y, to.y, mix)
-        + (frame.mobile ? lerp(MOBILE_Y_OFFSETS[fromIndex], MOBILE_Y_OFFSETS[toIndex], mix) : 0),
-      0,
-    );
+    if (fromPosed || toPosed) {
+      // Mobile case travel: per-endpoint multipliers (posed ends are final).
+      // x/y match the legacy formulas exactly on the unposed end; scale is a
+      // lerp of per-endpoint products, which is why the legacy branch below
+      // stays verbatim for the pure-journey case.
+      this.root.position.set(
+        lerp(fromPosed ? fromX : fromX * 0.42, toPosed ? toX : toX * 0.42, mix),
+        lerp(
+          fromPosed ? fromY : fromY + MOBILE_Y_OFFSETS[fromIndex],
+          toPosed ? toY : toY + MOBILE_Y_OFFSETS[toIndex],
+          mix,
+        ),
+        0,
+      );
+    } else {
+      this.root.position.set(
+        lerp(fromX, toX, mix) * responsiveX,
+        lerp(fromY, toY, mix)
+          + (frame.mobile ? lerp(MOBILE_Y_OFFSETS[fromIndex], MOBILE_Y_OFFSETS[toIndex], mix) : 0),
+        0,
+      );
+    }
     const motionScale = frame.motionEnabled
       ? 1 + Math.sin(motionTime * 0.72) * (0.004 + diffWeight * 0.009 + relayWeight * 0.006)
       : 1;
-    const scale = lerp(from.scale, to.scale, mix)
-      * responsiveScale
+    const scale = (fromPosed || toPosed
+      ? lerp(
+          fromPosed ? fromScale : fromScale * MOBILE_SCALES[fromIndex],
+          toPosed ? toScale : toScale * MOBILE_SCALES[toIndex],
+          mix,
+        )
+      : lerp(fromScale, toScale, mix) * responsiveScale)
       * (0.72 + this.intro * 0.28)
       * motionScale;
     this.root.scale.setScalar(scale);
@@ -1571,6 +2018,7 @@ export class ThreadOrganism {
           || instrumentWeight > 0.04
           || diffWeight > 0.04
           || relayWeight > 0.04
+          || constellationWeight > 0.04
           || nukePresence > 0.04
         )
       ),

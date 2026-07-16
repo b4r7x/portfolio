@@ -2,12 +2,72 @@
 
 Status: canonical intent document  
 Owner: Bartosz “Bartek” Wojtczak / `b4r7x`  
-Last updated: 2026-07-12
+Last updated: 2026-07-15
 
 This document records what the portfolio is supposed to become. It takes
 priority over optimistic claims in `README.md` and `docs/phase-5-checkpoint.md`.
 The current implementation is an unfinished experiment, not an approved final
 design.
+
+## STATUS ADDENDUM — 2026-07-15: CASE FILE + FOUR-MACHINE JOURNEY
+
+User-approved direction, recorded so future agents do not drift. Facts + evidence
+pointers; supersedes the specific points flagged in-place below.
+
+1. **The project case pages are the dense, readable "CASE FILE".** The detail
+   views were rebuilt from copy floating in black voids into an editorial case
+   file: diff-hunk section dividers (`@@ NN / MM label @@` + hairline, numbered
+   across the sections actually present), a bracketed instrument `<dl>` (`[Lenses]`
+   … in a fixed label column, tabular-nums), a media instrument frame
+   (full-contrast demo, box-drawing corner marks, a mono caption bar, restyled
+   toggle), a reserved `fig. 01` machine slot in the hero, and raised readability
+   floors (inactive registry rows / step titles ≥ ~66% white; NO difference-blend
+   on case body copy). Shipped Phase A.
+   Evidence: `.nuke/awwwards-pass/phase-a/VERDICT.md`.
+
+2. **Landing → case is an OBJECT event, not a curtain.** Opening a project reads
+   as authored continuity: the project name FLIPs from the index row to the case
+   headline, the machine travels from its preview position to the case anchor, and
+   a radial glyph-cell theme drain spreads from the clicked row (paper → black).
+   The full-screen glyph curtain is retired. Deep-link / reduced-motion fall back
+   to the immediate resolved state.
+   Spec: `.nuke/prototypes/2026-07-15-case-continuity/INTEGRATION-SPEC.md`
+   (production integration in progress).
+
+3. **Media has ONE develop treatment.** Demo media develops ASCII → dither →
+   pixels once on first reveal (~900ms), CMY only at the resolve snap; a
+   desktop-only prism lens on hover; reduced motion = instant real pixels; the demo
+   must stay watchable at rest (no permanent ASCII overlay).
+   Spec: `.nuke/prototypes/2026-07-15-media-develop/`.
+
+4. **Next-case handoff = the machine erodes into the next machine.** Under the
+   deer → wolf patch grammar, an over-scroll past a case arms → commits → springs
+   back and flows the current machine into the next project's machine; reduced
+   motion falls back to a plain link.
+   Spec: `.nuke/prototypes/2026-07-15-machine-handoff/` (interaction layer in
+   progress).
+
+5. **agent-skills joins as the 03/04 pair partner.** A new CONSTELLATION machine —
+   31 real skills in 6 clusters, `react-senior-guide` as the router hub over its 7
+   satellites, the 3 audit-pipeline skills (convergence-loop at the core) leading
+   the flow — condenses into the nuke-skills trefoil on scroll. Journey order
+   becomes **03 agent-skills → 04 nuke-skills** ("toolbox → doctrine"). Draft data
+   entry + the open scroll-mapping constants (a 4th project shifts the work-scroll
+   budget) are in `.nuke/prototypes/2026-07-15-constellation/INTEGRATION-SPEC.md`.
+   Repo discrepancy resolved 2026-07-15: GitHub main = local = `69dbc27`, 31 skills
+   (nuke-audit/nuke-fix were never committed there — they live in nuke-skills).
+
+The organism now carries FOUR project machines: diffraction (diffgazer) / relay
+(tiny-spec) / constellation (agent-skills) / reactor (nuke-skills).
+
+Scroll budget for the 4th project (decided 2026-07-15): **STRETCH, do not
+compress** — each section must earn its duration (see "Scroll and motion
+contract"). The ~124svh-per-project unit stays; the work section grows by roughly
+one project's worth of scroll and the total page lengthens (expected for a scroll
+journey). The production pass must flag whether the intro/contact anchors or the
+ending-trigger math need matching constant shifts, and gate mobile pacing
+separately — a slightly tighter mobile unit is allowed, judged on 390/500 device
+evidence.
 
 ## One-sentence concept
 
@@ -280,6 +340,11 @@ if every mode is polished and the section earns its duration.
 Each project gets its own form and facts while remaining part of the same
 organism.
 
+> Superseded 2026-07-15 (see the addendum above): projects are now FOUR machines —
+> diffraction (Diffgazer) / relay (tiny-spec) / constellation (agent-skills) /
+> reactor (nuke-skills). agent-skills enters as project 03 (before nuke-skills) as
+> the constellation that condenses into the trefoil; nuke-skills becomes 04.
+
 #### Diffgazer
 
 - Current description: five focused reviewers for one Git diff.
@@ -317,6 +382,13 @@ organism.
 - Source: `../nuke-skills` and `public/nuke-skills-mark.svg`.
 
 ### 6. Project detail / routing
+
+> Superseded 2026-07-15 (see the addendum above): the "transition cover" (the
+> full-screen glyph curtain) is retired. Opening a project is now an OBJECT event —
+> name FLIP + machine travel + a radial glyph-cell theme drain from the clicked
+> row — and the next-case handoff erodes the machine into the next project's
+> machine. Routing, scroll restore and focus restore below are unchanged.
+> Contract: `.nuke/prototypes/2026-07-15-case-continuity/INTEGRATION-SPEC.md`.
 
 - Clicking a project animates the current form into a transition cover and
   routes to a project-specific URL/query.

@@ -58,8 +58,17 @@ test("ending waits at the bottom, auto-morphs, and returns on scroll", async ({ 
   await expect(page.locator("[data-footer-status]"))
     .toHaveText("patch applied cleanly", { timeout: 5_000 });
   await expect(page.locator("html")).toHaveAttribute("data-ending-applied", "true");
+  // 2026-07-16 sign-off: the apply edge re-typesets the identity trailer and
+  // stamps data-signed once it settles; the settled text is byte-identical.
+  await expect(page.locator(".site-footer__identity"))
+    .toHaveAttribute("data-signed", "true", { timeout: 3_000 });
+  await expect(page.locator(".site-footer__identity span:last-child"))
+    .toHaveText("b4r7x / bartek wojtczak / łódź, pl / 2026");
+  // 2026-07-16: dim tier raised 0.4 -> 0.52 for the >=4.5:1 contrast floor
+  // (jury move 7b; measured 5.66:1). The protected hierarchy is unchanged:
+  // the deletion line stays visibly dimmer than the full-ink addition line.
   await expect.poll(() => page.locator("[data-ending-diff] span:first-child")
-    .evaluate((element) => Number(getComputedStyle(element).opacity))).toBeCloseTo(0.4, 1);
+    .evaluate((element) => Number(getComputedStyle(element).opacity))).toBeCloseTo(0.52, 1);
   await expect.poll(() => page.locator("[data-ending-diff] span:nth-child(2)")
     .evaluate((element) => Number(getComputedStyle(element).opacity))).toBe(1);
   await expect(page.locator("[data-ending-diff]")).toBeVisible();
@@ -79,7 +88,40 @@ test("ending waits at the bottom, auto-morphs, and returns on scroll", async ({ 
   });
   await expect(page.locator("[data-footer-status]"))
     .toHaveText("unstaged changes / deer -> wolf", { timeout: 5_000 });
+  // The <0.62 hysteresis resets the sign-off along with the caption.
+  await expect(page.locator(".site-footer__identity"))
+    .not.toHaveAttribute("data-signed", "true");
+  await expect(page.locator(".site-footer__identity span:last-child"))
+    .toHaveText("b4r7x / bartek wojtczak / łódź, pl / 2026");
   await expect.poll(() => endingDiffOpacity(page)).toBeLessThan(0.05);
+});
+
+test("reduced motion signs off statically", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/");
+  await waitForExperience(page);
+  await scrollToEnd(page);
+
+  // Reduced motion disables the timed morph (main.ts gates endingEnabled), so
+  // drive the apply edge exactly as publishEnding does: stamp the progress
+  // dataset (update() republishes from it) and dispatch the progress event.
+  await page.evaluate(() => {
+    document.documentElement.dataset.endingProgress = "1";
+    dispatchEvent(new CustomEvent("b4r7x:ending-progress", { detail: { progress: 1 } }));
+  });
+
+  await expect(page.locator("html")).toHaveAttribute("data-ending-applied", "true");
+  await expect(page.locator("[data-footer-status]")).toHaveText("patch applied cleanly");
+  await expect(page.locator(".site-footer__identity")).toHaveAttribute("data-signed", "true");
+  await expect(page.locator(".site-footer__identity span:last-child"))
+    .toHaveText("b4r7x / bartek wojtczak / łódź, pl / 2026");
+  // Static sign-off: the block cursor never blinks (rests at opacity 0).
+  expect(await page.locator(".site-footer__identity span:last-child")
+    .evaluate((element) => {
+      const style = getComputedStyle(element, "::after");
+      return { opacity: style.opacity, animationName: style.animationName };
+    })).toEqual({ opacity: "0", animationName: "none" });
 });
 
 test("ending diff and footer wait until contact copy exits", async ({ page }) => {
@@ -94,7 +136,12 @@ test("ending diff and footer wait until contact copy exits", async ({ page }) =>
   await expect(page.locator("[data-ending-diff]")).toHaveCSS("opacity", "0");
   await expect(page.locator(".site-footer__current-status")).toHaveCSS("opacity", "0");
 
-  await scrollToFraction(page, 0.94);
+  // 2026-07-15 (4th project): the work section stretched by one ~124svh unit,
+  // so the same readable beat — contact copy fully resolved, ending diff still
+  // hidden — moved from fraction 0.94 to ≥0.945 (probed: opacity 1 from 0.945,
+  // ending hidden through 0.98). 0.96 keeps margin on both sides; the
+  // protective intent is unchanged.
+  await scrollToFraction(page, 0.96);
   await expect(page.locator(".chapter-copy--contact")).toHaveCSS("opacity", "1");
   await expect(page.locator("html")).not.toHaveAttribute("data-ending-visible", "true");
   await expect(page.locator("[data-ending-diff]")).toHaveCSS("opacity", "0");
@@ -105,17 +152,24 @@ test("ending diff and footer wait until contact copy exits", async ({ page }) =>
     element.getBoundingClientRect().bottom,
   )).toBeLessThanOrEqual(0);
   await expect(page.locator("html")).toHaveAttribute("data-ending-visible", "true");
+  // 2026-07-16: the unstaged-state assertions moved AHEAD of the slow polls.
+  // Under the scroll engine window.scrollTo is instant (the old CSS
+  // scroll-behavior:smooth animated it, silently consuming the ending's 1.2s
+  // hold), so the auto-morph now legitimately completes while the footer
+  // polls below run. The protected intent is unchanged: on arrival the layer
+  // shows the UNSTAGED state first (applied=false, deletion full ink,
+  // addition dim at the 0.52 contrast-floor tier — raised from 0.4, jury 7b).
+  await expect(page.locator("html")).toHaveAttribute("data-ending-applied", "false");
+  await expect.poll(() => page.locator("[data-ending-diff] span:first-child")
+    .evaluate((element) => Number(getComputedStyle(element).opacity))).toBe(1);
+  await expect.poll(() => page.locator("[data-ending-diff] span:nth-child(2)")
+    .evaluate((element) => Number(getComputedStyle(element).opacity))).toBeCloseTo(0.52, 1);
   await expect.poll(() => endingDiffOpacity(page)).toBeGreaterThan(0.9);
   await expect.poll(() => page.locator(".site-footer__current-status")
     .evaluate((element) => Number(getComputedStyle(element).opacity))).toBeGreaterThan(0.9);
   await expect.poll(() => page.locator(".site-footer")
     .evaluate((element) => ({ inert: element.inert, zIndex: getComputedStyle(element).zIndex })))
     .toEqual({ inert: false, zIndex: "4" });
-  await expect(page.locator("html")).toHaveAttribute("data-ending-applied", "false");
-  await expect.poll(() => page.locator("[data-ending-diff] span:first-child")
-    .evaluate((element) => Number(getComputedStyle(element).opacity))).toBe(1);
-  await expect.poll(() => page.locator("[data-ending-diff] span:nth-child(2)")
-    .evaluate((element) => Number(getComputedStyle(element).opacity))).toBeCloseTo(0.4, 1);
 });
 
 test("leaving during autoplay reverses from the current progress", async ({ page }) => {
@@ -202,13 +256,14 @@ test("revealed footer keeps the ending canvas visible behind its text", async ({
   await waitForExperience(page);
   await scrollToEnd(page);
 
-  const footerSurface = await page.locator(".site-footer").evaluate((element) => ({
+  // 2026-07-16 gate defect: the old synchronous read raced the reveal
+  // pipeline's republish after the synthetic scroll (flaky under load).
+  // Polled now; the protective intent is unchanged — once revealed, the
+  // footer surface stays transparent so the ending canvas shows through.
+  await expect.poll(() => page.locator(".site-footer").evaluate((element) => ({
     background: getComputedStyle(element).backgroundColor,
     revealed: element.getAttribute("data-revealed"),
-  }));
-
-  expect(footerSurface.revealed).toBe("true");
-  expect(footerSurface.background).toBe("rgba(0, 0, 0, 0)");
+  }))).toEqual({ background: "rgba(0, 0, 0, 0)", revealed: "true" });
 });
 
 test("removed systems stay removed", async ({ page }) => {

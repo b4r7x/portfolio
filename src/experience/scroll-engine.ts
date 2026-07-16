@@ -1,0 +1,118 @@
+import Lenis from "lenis";
+
+// Single owner of the Lenis instance so main.ts, site-chrome.ts and
+// case-controller.ts share it without circular imports. Lenis animates the
+// REAL window scroll position (it intercepts wheel, then writes the native
+// scrollTop each frame), so every consumer stays a pure function of scroll.
+
+let lenis: Lenis | null = null;
+let frame = 0;
+let paused = false;
+let media: MediaQueryList | null = null;
+
+const tick = (time: number): void => {
+  if (lenis === null) {
+    frame = 0;
+    return;
+  }
+  lenis.raf(time);
+  frame = lenis.isScrolling === false ? 0 : requestAnimationFrame(tick);
+};
+
+// Demand-driven raf: the loop runs only while Lenis is animating, preserving
+// the page's on-demand rendering. "virtual-scroll" fires synchronously on
+// wheel input even from a fully idle page, so the first tick never drops.
+const wake = (): void => {
+  if (frame === 0 && lenis !== null) frame = requestAnimationFrame(tick);
+};
+
+function create(): void {
+  lenis = new Lenis({
+    autoRaf: false,
+    smoothWheel: true,
+    syncTouch: false,
+    anchors: false,
+    lerp: 0.1,
+  });
+  lenis.on("virtual-scroll", wake);
+  if (paused) lenis.stop();
+}
+
+function destroy(): void {
+  cancelAnimationFrame(frame);
+  frame = 0;
+  lenis?.destroy();
+  lenis = null;
+}
+
+// Mid-session preference flips destroy/recreate the instance; Lenis removes
+// its html classes on destroy, so no smoothing of any kind remains.
+const handleMotionChange = (event: MediaQueryListEvent): void => {
+  if (event.matches) destroy();
+  else create();
+};
+
+export function startScrollEngine(): void {
+  if (media !== null) return;
+  media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  media.addEventListener("change", handleMotionChange);
+  if (!media.matches) create();
+}
+
+// The intro lock and an open case pause the engine: overflow:hidden blocks
+// user scrolling but not programmatic writes, and Lenis scrolls
+// programmatically. A stopped Lenis also preventDefaults wheel over the page
+// while [data-lenis-prevent] scrollers keep their native wheel.
+export function pauseScrollEngine(): void {
+  paused = true;
+  lenis?.stop();
+}
+
+export function resumeScrollEngine(): void {
+  paused = false;
+  lenis?.start();
+}
+
+// True only while the wheel lerp animates — deliberately narrower than the
+// spec's `isScrolling !== false` (2026-07-16). Native scrolls need no
+// keep-alive (each one emits a real scroll event that wakes render), and the
+// synthetic dispatchEvent(new Event("scroll")) sites (site-chrome.ts index
+// toggle, bootstrap.ts pageshow) pin isScrolling at 'native' until the next
+// real scroll, which would hold the render loop permanently hot.
+export function isEngineAnimating(): boolean {
+  return lenis !== null && lenis.isScrolling === "smooth";
+}
+
+// Abandons an in-flight smooth animation and syncs to the real position.
+// Lenis ignores native scrolls while animating and would overwrite them on
+// its next frame; a native jump (the skip-link) must win over a flight.
+// stop()+start() is the public route to Lenis's internal reset; a paused
+// engine has no flight to abandon and must stay paused.
+export function interruptEngineFlight(): void {
+  if (lenis === null || lenis.isStopped) return;
+  lenis.stop();
+  lenis.start();
+}
+
+export function scrollToPosition(
+  target: number | HTMLElement,
+  options?: { readonly immediate?: boolean },
+): void {
+  if (lenis !== null && !lenis.isStopped) {
+    lenis.scrollTo(target, options);
+    wake();
+    return;
+  }
+  // Reduced motion, WebGL fallback edge, intro lock, open case: native and
+  // instant (CSS smooth is disabled under reduce and while Lenis runs).
+  const top = typeof target === "number"
+    ? target
+    : window.scrollY + target.getBoundingClientRect().top;
+  window.scrollTo({ top, behavior: "auto" });
+}
+
+export function disposeScrollEngine(): void {
+  media?.removeEventListener("change", handleMotionChange);
+  media = null;
+  destroy();
+}
