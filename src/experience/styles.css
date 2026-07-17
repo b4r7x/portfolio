@@ -196,45 +196,6 @@ html[data-case-open="true"] .scroll-rail--root {
    rails' near-black ground the blend is a near no-op, on the root document it
    inverts per-pixel through the paper scenes. No color on rails. */
 
-/* Horizontal variant under the mobile chip strips (steps / registry): the same
-   grammar laid on its side — hairline track, EOF double-tick, a thumb that is
-   a pure function of scrollLeft. In-flow right after its strip; site-chrome
-   hides it whenever the strip has no overflow (the desktop vertical lists). */
-.scroll-rail--strip {
-  position: relative;
-  inset: auto;
-  z-index: auto;
-  width: auto;
-  height: 9px;
-  margin-top: 0.55rem;
-}
-
-.scroll-rail--strip::before {
-  inset: auto 0 calc(var(--rail-inset) + 1px) 0;
-  width: auto;
-  height: 1px;
-}
-
-.scroll-rail--strip .scroll-rail__eof {
-  top: auto;
-  right: 0;
-  bottom: calc(var(--rail-inset) - 1px);
-  width: 4px;
-  height: 5px;
-  border: 0;
-  border-right: 1px solid rgb(255 255 255 / 44%);
-  border-left: 1px solid rgb(255 255 255 / 44%);
-}
-
-.scroll-rail--strip .scroll-rail__thumb {
-  inset: auto auto var(--rail-inset) 0;
-  height: 3px;
-}
-
-.scroll-rail--strip .scroll-rail__label {
-  display: none;
-}
-
 a {
   color: inherit;
 }
@@ -4260,6 +4221,15 @@ noscript {
     padding: 0 0 62svh;
   }
 
+  /* The stacked hero section is taller than one viewport (copy + 62svh deer
+     band), so the desktop bottom-of-section anchor pushed the cue below the
+     fold — it only scrolled into view mid-band, floating over the deer.
+     Anchor it inside the FIRST viewport instead, present from the start. */
+  .scroll-cue {
+    top: calc(100svh - 3.4rem);
+    bottom: auto;
+  }
+
   .hero-panel {
     display: none;
   }
@@ -4367,10 +4337,47 @@ noscript {
     padding-top: 6rem;
   }
 
+  /* Tightened 2026-07-17 (mobile machine band): the record's air is traded
+     for a real organism band below the copy — the clearance push needs
+     ~130px of viewport left under the record's bottom rule at 390x844. */
+  .profile-record {
+    margin-top: 2.25rem;
+  }
+
   .profile-facts {
     grid-template-columns: 1fr;
     gap: 0;
-    margin-top: 3rem;
+    margin-top: 1.5rem;
+  }
+
+  .profile-facts > div {
+    padding: 0.5rem 0;
+  }
+
+  /* Short-viewport rung: under ~760px of height the record and the machine
+     band cannot both fit at the standard scale, and the clearance floor
+     would let the ribbon cross the last record rows — the composition
+     tightens one more step instead. */
+  @media (max-height: 47.5rem) {
+    .chapter-copy--profile {
+      padding-top: 5rem;
+    }
+
+    .chapter-copy--profile h2 {
+      font-size: clamp(2.1rem, 8.5vw, 2.6rem);
+    }
+
+    .profile-record {
+      margin-top: 1.5rem;
+    }
+
+    .profile-facts {
+      margin-top: 1rem;
+    }
+
+    .profile-facts > div {
+      padding: 0.35rem 0;
+    }
   }
 
   .chapter--xray {
@@ -4775,8 +4782,11 @@ noscript {
      tail ahead of the footer reveal as before. overflow: clip because a
      hidden-overflow section is a scroll container and would eat the pin. */
   .chapter--contact {
+    /* Row 1 grew 36rem -> 52rem (2026-07-17): the runway now opens with a
+       copy-free erosion beat (CONTACT_COPY_HOLD in main.ts) before "Still
+       here?" prints, and the copy still needs its ~1.3-viewport stand. */
     grid-template-rows:
-      calc(100svh + 36rem)
+      calc(100svh + 52rem)
       max(4rem, calc(100svh - var(--footer-reveal) + 12rem));
     overflow: clip;
   }

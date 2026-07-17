@@ -512,28 +512,19 @@ export function startSiteChrome(): void {
     caseRail.update();
   }).observe(caseContent);
 
-  // The mobile chip strips (system stages / registry entries) scroll sideways;
-  // each carries the rail grammar on axis "x" plus the edge-fade attributes
-  // the mask reads. Hidden wherever the strip has no overflow (desktop lists).
+  // The mobile chip strips (system stages / registry entries) scroll sideways
+  // and keep only the edge-fade attributes the mask reads — the horizontal
+  // scroll-rail widget was retired 2026-07-17 (user-directed: its track drew
+  // a second hairline under the strip's own border, "podwójne linie"); the
+  // edge fades and the cut-off chips carry the scroll affordance alone.
   const stripSyncs = [
     requiredElement("#case-steps", HTMLElement),
     requiredElement("#case-registry-list", HTMLElement),
   ].map((strip) => {
-    const rail = createScrollRail(caseContent, "strip", {
-      getScroll: () => strip.scrollLeft,
-      getLimit: () => strip.scrollWidth - strip.clientWidth,
-      getHeight: () => strip.clientWidth,
-      setScroll: (left) => {
-        strip.scrollLeft = left;
-      },
-    }, "x");
-    strip.after(rail.element);
     const sync = (): void => {
       const limit = strip.scrollWidth - strip.clientWidth;
-      rail.element.hidden = limit <= 0;
       strip.dataset.atStart = String(strip.scrollLeft <= 1);
       strip.dataset.atEnd = String(strip.scrollLeft >= limit - 1);
-      rail.update();
     };
     strip.addEventListener("scroll", sync, { passive: true });
     // Chips are repopulated per project without resizing the strip's own box,

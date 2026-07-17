@@ -646,3 +646,104 @@ test("desktop keeps the fig.01 dock", async ({ page }) => {
   expect(stats.centroidYCss).toBeGreaterThan(frame.y);
   expect(stats.centroidYCss).toBeLessThan(frame.y + frame.height);
 });
+
+// Pinned about + instrument beats (2026-07-17 mobile fixes): the instrument
+// copy joined the measured pin windows (its fallback anchor window used to
+// ink it mid-ride, hundreds of px before the dock), and the record clearance
+// gained a floor + ink-weighted contain-fit so the about organism keeps a
+// visible band under the record instead of being pushed below the fold.
+
+// Scrolls so the beat's sticky pin travel sits at `fraction` (0 = pin start,
+// 1 = travel exhausted; negatives approach the pin) and reads the body's
+// viewport position plus its journey-fade ink.
+async function probeStickyBeat(
+  page: Page,
+  sectionSelector: string,
+  bodySelector: string,
+  fraction: number,
+): Promise<{ bodyTop: number; copyOpacity: number }> {
+  const target = await page.evaluate(([section, body, frac]) => {
+    const sectionEl = document.querySelector(section);
+    const bodyEl = document.querySelector(body);
+    if (!(sectionEl instanceof HTMLElement) || !(bodyEl instanceof HTMLElement)) {
+      throw new Error(`Missing pinned beat markup: ${section}`);
+    }
+    const travel = sectionEl.offsetHeight - bodyEl.offsetHeight;
+    const pinStart = scrollY + sectionEl.getBoundingClientRect().top
+      - (Number.parseFloat(getComputedStyle(bodyEl).top) || 0);
+    return Math.round(Math.max(0, pinStart + travel * Number(frac)));
+  }, [sectionSelector, bodySelector, fraction] as const);
+  // The intro scroll lock can swallow an early programmatic scroll.
+  await expect.poll(async () => {
+    await page.evaluate((top) => scrollTo(0, top), target);
+    return page.evaluate(() => Math.round(scrollY));
+  }, { timeout: 10_000 }).toBe(target);
+  await page.waitForTimeout(900);
+  return page.evaluate((body) => {
+    const bodyEl = document.querySelector(body);
+    if (!(bodyEl instanceof HTMLElement)) throw new Error(`Missing body: ${body}`);
+    return {
+      bodyTop: bodyEl.getBoundingClientRect().top,
+      copyOpacity: Number.parseFloat(getComputedStyle(bodyEl).opacity),
+    };
+  }, bodySelector);
+}
+
+test.describe("pinned about and instrument beats", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the instrument copy inks only while pinned", async ({ page }) => {
+    await page.goto("/");
+    await waitForExperience(page);
+    // Approaching the pin, still riding: dark. (The old anchor window had
+    // this at full ink hundreds of px before the dock.)
+    const approaching = await probeStickyBeat(
+      page, ".chapter--xray", ".chapter-copy--instrument", -0.08,
+    );
+    expect(approaching.copyOpacity).toBeLessThan(0.1);
+    // Docked: full ink, and the block stands exactly still between samples.
+    const early = await probeStickyBeat(
+      page, ".chapter--xray", ".chapter-copy--instrument", 0.35,
+    );
+    const late = await probeStickyBeat(
+      page, ".chapter--xray", ".chapter-copy--instrument", 0.75,
+    );
+    expect(early.copyOpacity).toBeGreaterThan(0.9);
+    expect(late.copyOpacity).toBeGreaterThan(0.9);
+    expect(Math.abs(late.bodyTop - early.bodyTop)).toBeLessThanOrEqual(1);
+    expect(Math.abs(early.bodyTop - 844 * 0.16)).toBeLessThan(2);
+    // Past the pin: released while it was still stationary, riding out dark.
+    const released = await probeStickyBeat(
+      page, ".chapter--xray", ".chapter-copy--instrument", 1.04,
+    );
+    expect(released.copyOpacity).toBeLessThan(0.1);
+  });
+
+  test("the organism holds the about stage through morph and inked hold", async ({ page }) => {
+    await page.goto("/");
+    await waitForExperience(page);
+    // Copy-free morph beat: the deer→organism handoff plays on-screen.
+    const morph = await probeStickyBeat(page, "#about", ".chapter-copy--profile", 0.15);
+    expect(morph.copyOpacity).toBeLessThan(0.05);
+    const morphStats = await readCanvasInkStats(page, "ink");
+    expect(morphStats.litCount).toBeGreaterThan(500);
+    expect(morphStats.topCss).toBeLessThan(844);
+    expect(morphStats.centroidYCss).toBeLessThan(800);
+    // Inked hold: the record prints and the ribbon ducks below it — still
+    // meaningfully inside the viewport (it used to leave an ~80px sliver or
+    // exit entirely).
+    const hold = await probeStickyBeat(page, "#about", ".chapter-copy--profile", 0.6);
+    expect(hold.copyOpacity).toBeGreaterThan(0.9);
+    const factsBottom = await page.evaluate(() => {
+      const facts = document.querySelector(".profile-facts");
+      if (facts === null) throw new Error("Missing profile facts");
+      return facts.getBoundingClientRect().bottom;
+    });
+    const holdStats = await readCanvasInkStats(page, "ink");
+    expect(holdStats.litCount).toBeGreaterThan(500);
+    // N9 stands: the record rows stay free of organism ink.
+    expect(holdStats.topCss).toBeGreaterThan(factsBottom - 4);
+    expect(holdStats.topCss).toBeLessThan(844 - 60);
+    expect(holdStats.centroidYCss).toBeLessThan(844 - 20);
+  });
+});

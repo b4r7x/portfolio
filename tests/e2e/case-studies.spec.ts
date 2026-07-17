@@ -215,8 +215,22 @@ test("mobile material previews lock while the scene keeps moving", async ({ page
   await waitForExperience(page);
   await page.waitForTimeout(2_700);
 
-  await page.locator(".material-switcher").scrollIntoViewIfNeeded();
-  await page.waitForTimeout(240);
+  // Land mid-pin: the instrument copy inks only inside its measured pin
+  // window on mobile now, and scrollIntoViewIfNeeded parks before the engage
+  // edge, where the copy is still pointer-events: none.
+  await page.evaluate(() => {
+    const section = document.querySelector(".chapter--xray");
+    const body = document.querySelector(".chapter-copy--instrument");
+    if (!(section instanceof HTMLElement) || !(body instanceof HTMLElement)) {
+      throw new Error("X-ray pin geometry is unavailable.");
+    }
+    const travel = section.offsetHeight - body.offsetHeight;
+    const pinStart = scrollY + section.getBoundingClientRect().top
+      - (Number.parseFloat(getComputedStyle(body).top) || 0);
+    document.documentElement.style.scrollBehavior = "auto";
+    scrollTo(0, Math.max(0, pinStart + travel * 0.5));
+  });
+  await page.waitForTimeout(600);
   await page.locator('[data-material-mode="solid"]').click();
   await expect(page.locator("[data-material-status]")).toHaveText("solid / locked");
 

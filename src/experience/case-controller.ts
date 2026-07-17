@@ -710,14 +710,17 @@ export class CaseController {
     const sourceTitle = trigger?.querySelector<HTMLElement>("h3") ?? null;
     this.sourceTitle?.style.removeProperty("visibility");
     this.sourceTitle = sourceTitle;
-    const titleStart = this.titleTransform(sourceTitle);
-    // Capture the FLIP centres while the source title is still visible and the
-    // target title carries no transform (clearProps ran above).
+    // Reveal-in-place (user-directed 2026-07-17: the flying-ghost FLIP read as
+    // the headline falling in from the sky — worst when the source row sat
+    // above the viewport, but even the nominal top-anchored flight swept the
+    // name down the page). The title now rises into its slot as the drain
+    // front passes it; both flip centres collapse to the slot so
+    // renderDrainFrame's ink-colour read and the landing diagnostics stay
+    // exact without a flight path.
     const targetBounds = this.textBounds(this.title);
-    const sourceBounds = sourceTitle !== null ? this.textBounds(sourceTitle) : targetBounds;
     this.flipCentre = {
-      srcX: sourceBounds.left + sourceBounds.width / 2,
-      srcY: sourceBounds.top + sourceBounds.height / 2,
+      srcX: targetBounds.left + targetBounds.width / 2,
+      srcY: targetBounds.top + targetBounds.height / 2,
       tgtX: targetBounds.left + targetBounds.width / 2,
       tgtY: targetBounds.top + targetBounds.height / 2,
     };
@@ -781,8 +784,8 @@ export class CaseController {
     }
     // The three simultaneous choreographies are all pure functions of `progress`:
     // the drain wipe + the machine's quiet resolve (via emitMotion → setCaseMotion)
-    // are stepped in handleTransitionUpdate; the title FLIP and copy reveal are
-    // authored tweens on the same timeline. The drain completes its wipe by
+    // are stepped in handleTransitionUpdate; the title reveal and copy reveal
+    // are authored tweens on the same timeline. The drain completes its wipe by
     // DRAIN_WINDOW and un-resolves over DRAIN_EXIT so the settled machine
     // fades in on the black page behind it (renderDrainFrame).
     this.progress.value = 0;
@@ -791,8 +794,7 @@ export class CaseController {
     this.timeline
       // Linear progress so the drain wipe + machine travel play out steadily over
       // the whole duration (an eased scalar would flash the wipe through its
-      // visible band in a few frames). The title FLIP keeps its own expo.inOut
-      // sub-window below (the preserved 0.08…0.80 landing contract).
+      // visible band in a few frames).
       .to(this.progress, {
         value: 1,
         duration,
@@ -800,19 +802,18 @@ export class CaseController {
         onUpdate: this.handleTransitionUpdate,
         onComplete: this.handleTransitionUpdate,
       }, 0)
+      // Plain opacity, not autoAlpha: the title holds the dialog's open focus
+      // (#case-title, tabindex -1) from the first frame, and visibility:hidden
+      // would blur it.
       .fromTo(this.title, {
-        ...titleStart,
-        autoAlpha: immediate ? 0 : 1,
-        transformOrigin: "0 0",
+        opacity: 0,
+        y: this.options.reducedMotion.matches ? 0 : 32,
       }, {
-        x: 0,
+        opacity: 1,
         y: 0,
-        scaleX: 1,
-        scaleY: 1,
-        autoAlpha: 1,
-        duration: duration * 0.72,
-        ease: "expo.inOut",
-      }, duration * 0.08)
+        duration: duration * 0.5,
+        ease: "power3.out",
+      }, duration * 0.22)
       .fromTo(foldCopy, {
         autoAlpha: 0,
         y: this.options.reducedMotion.matches ? 0 : 24,
@@ -878,17 +879,16 @@ export class CaseController {
     this.activeVideo?.pause();
     const duration = this.options.reducedMotion.matches ? 0 : CLOSE_DURATION;
     const target = focusProject === null ? null : this.findTrigger(focusProject);
-    const animationTarget = target !== null && this.isInViewport(target) ? target : null;
-    const targetTitle = animationTarget?.querySelector<HTMLElement>("h3") ?? null;
-    const titleEnd = this.titleTransform(targetTitle);
     const copy = this.content.querySelectorAll<HTMLElement>(CASE_REVEAL_SELECTOR);
     const journeyCopy = Array.from(
       document.querySelectorAll<HTMLElement>("main [data-journey-copy]"),
     );
     // Close is `progress` played backward = the exact reverse film of the open
     // (the drain render is a pure function of progress; the origin is kept from
-    // the open so the wipe retreats to where it grew). The title FLIPs back to
-    // the destination trigger.
+    // the open so the wipe retreats to where it grew). The title sinks out in
+    // place like the rest of the copy — the old reverse FLIP streaked the
+    // giant headline across the page from wherever the case was scrolled, or
+    // parked it at 0.2 opacity and popped it off with the view.
     this.timeline = gsap.timeline({
       defaults: { overwrite: "auto" },
       onComplete: () => {
@@ -925,14 +925,17 @@ export class CaseController {
         ease: "power2.in",
       }, 0)
       .to(this.title, {
-        ...titleEnd,
-        // With an in-viewport FLIP target the ghost lands exactly on the real
-        // row title, so it must arrive at full opacity for a seamless swap;
-        // without a target it fades down instead of vanishing mid-air.
-        autoAlpha: targetTitle === null ? 0.2 : 1,
-        duration: duration * 0.78,
-        ease: "expo.inOut",
+        autoAlpha: 0,
+        y: this.options.reducedMotion.matches ? 0 : 14,
+        duration: duration * 0.35,
+        ease: "power2.in",
       }, 0)
+      // The row name comes back while the drain is still retreating, so the
+      // uncovered directory never shows a nameless row (onComplete repeats
+      // this idempotently for the duration-0 path).
+      .call(() => {
+        this.sourceTitle?.style.removeProperty("visibility");
+      }, undefined, duration * 0.4)
       .fromTo(journeyCopy, {
         visibility: "visible",
         filter: "opacity(0)",
@@ -2414,31 +2417,6 @@ export class CaseController {
     const bounds = project.getBoundingClientRect();
     const documentTop = window.scrollY + bounds.top;
     return Math.max(0, documentTop - (window.innerHeight - bounds.height) / 2);
-  }
-
-  private isInViewport(element: HTMLElement): boolean {
-    const bounds = element.getBoundingClientRect();
-    return bounds.bottom > 0
-      && bounds.top < window.innerHeight
-      && bounds.right > 0
-      && bounds.left < window.innerWidth;
-  }
-
-  private titleTransform(source: HTMLElement | null): {
-    readonly x: number;
-    readonly y: number;
-    readonly scaleX: number;
-    readonly scaleY: number;
-  } {
-    if (source === null) return { x: 0, y: 18, scaleX: 0.88, scaleY: 0.88 };
-    const sourceBounds = this.textBounds(source);
-    const targetBounds = this.textBounds(this.title);
-    return {
-      x: sourceBounds.left - targetBounds.left,
-      y: sourceBounds.top - targetBounds.top,
-      scaleX: sourceBounds.width / Math.max(1, targetBounds.width),
-      scaleY: sourceBounds.height / Math.max(1, targetBounds.height),
-    };
   }
 
   private textBounds(element: HTMLElement): DOMRect {

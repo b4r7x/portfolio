@@ -341,6 +341,9 @@ const REACTOR_JOURNEY_STATES = PROJECTS.flatMap((project, projectIndex) => (
 // The about (1) and x-ray (2) ribbon states share the mobile viewport with the
 // profile record — the states the record clearance in update() watches.
 const RECORD_CLEAR_STATES = [1, 2] as const;
+// The clearance may duck the ribbon below the record but never evict it: at
+// least this much viewport stays the organism's band on any device height.
+const MIN_RECORD_BAND_PX = 80;
 
 export type ThreadCaseView =
   | { readonly kind: "index" }
@@ -2131,13 +2134,23 @@ export class ThreadOrganism {
           // Mirror the render-time mobile camera modifiers (cameraZ * 1.05, fov + 4).
           const halfHeight = Math.tan(((lerp(from.cameraFov, to.cameraFov, mix) + 4) * Math.PI) / 360)
             * (lerp(from.cameraZ, to.cameraZ, mix) * 1.05);
-          const clearY = (1 - ((rect.bottom + 30) / viewportHeight) * 2) * halfHeight;
+          // Floored clear line: on short viewports the record's bottom rule
+          // can sit at or past the screen edge, and an unfloored target used
+          // to push the whole ribbon out of the frame — the machine keeps at
+          // least MIN_RECORD_BAND_PX of viewport, conceding a bounded record
+          // overlap only where no non-overlapping placement exists.
+          const clearPx = Math.min(rect.bottom + 30, viewportHeight - MIN_RECORD_BAND_PX);
+          const clearY = (1 - (clearPx / viewportHeight) * 2) * halfHeight;
           // Blend-weighted top, not max(): the geometry lerps sample-wise on
           // geometryMorph, so lerping the state tops on the same scalar stays
           // an upper bound (norm convexity) AND chains across segment
           // boundaries — max() switched members at statePosition 1 (debris
           // state 0 leaving the pair) and popped the clamped ribbon ~45px
           // right at the about heading.
+          // Translate only — never scale (user-directed 2026-07-17: shrinking
+          // the ribbon to fit the leftover band read as a toy). The full-size
+          // ribbon ducks below the record and bleeds off the bottom edge; the
+          // floored clear line above guarantees its top strip stays visible.
           const ribbonTop = this.root.position.y
             + lerp(this.stateTop(fromIndex), this.stateTop(toIndex), geometryMorph) * scale;
           if (ribbonTop > clearY) {

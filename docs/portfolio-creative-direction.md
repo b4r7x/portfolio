@@ -415,6 +415,56 @@ than copied visually one-to-one.
 > at its pre-flip ink). Gated by the pinned-about tests in
 > glyph-contour.spec.ts; evidence: `.nuke/shots-about-jump/`.
 
+> Addendum 2026-07-17 second mobile pass, user-directed ("jeleń ... wyladuje
+> poza viewport"; "Make the systems legible ... jest ze scrollem"): three
+> repairs. (1) The N9 record clearance is FLOORED and CONTAIN-FIT — the clear
+> line never drops below `viewport - 80px`, and when the band under the
+> record is shallower than the ribbon, the ribbon shrinks toward the fit on
+> the same copy-ink weight the push rides (thread-organism.ts), so the
+> machine always keeps a visible band instead of being pushed below the fold
+> (at 390x844 the record's mobile air was also tightened ~54px to buy the
+> band ~133px). (2) The glyph-stream morph now RUNS ON MOBILE — the deer's
+> characters visibly stream onto the on-screen ribbon strands (morphOn in
+> main.ts; still 0 under reduced motion, and 0 across the ending so the
+> tuned mobile rewind-rain reassembly is untouched — the flip is invisible,
+> morphFade saturates long before the last segment). (3) The instrument copy
+> joined the measured pin windows ON MOBILE ONLY (PINNED_BEAT_COPY_SELECTOR
+> + a !mobile gate): its fallback anchor window used to fire ~300px before
+> the dock because the about section balloons to 300svh, so the block inked
+> mid-ride and released mid-ride; desktop keeps its anchor windows untouched
+> as recorded above. Gated by the "pinned about and instrument beats" tests
+> in mobile-machine.spec.ts.
+
+> Addendum 2026-07-17 third pass, user-directed. (1) The record grows to
+> EIGHT rows and takes the wider stack (web: Next.js / TanStack Start;
+> backend: Node.js / Fastify / Hono; services: Supabase / REST / WebSockets)
+> — Next.js and Fastify are user-stated; REST/WebSockets come from
+> portfolio-old's practiced list (portfolio-old carries NO Next.js/Fastify —
+> checked, it is a React 18 + Vite SPA). (2) The mobile deer→organism
+> metamorphosis is STRETCHED: the about anchor sits at 0.66 of the 300svh
+> section (measureJourney, mobile only), so statePosition 0→1 spans ~2.7
+> viewports and every morph window stretches in lockstep; ABOUT_MORPH_HOLD
+> 0.38→0.46. (3) The record clearance is translate-ONLY again — the
+> contain-fit scale-down (same day, earlier pass) read as shrinking the
+> element to a toy and is retired; the full-size ribbon ducks below the
+> record, its top strip in the floored band, the rest bleeding off the fold.
+> (4) The instrument copy's measured pin window is now BOTH profiles — the
+> desktop anchor window mid-rode on the way UP (the "keeps its anchor
+> windows untouched" note above is superseded). (5) The scroll cue anchors
+> inside the FIRST viewport on ≤52rem (top: 100svh − 3.4rem), present from
+> the start instead of below the fold. (6) The work-index orbit takes
+> 0.72/−2.72 (was 0.4/−2.9) — it fills the clear band under the directory
+> edge-to-edge, bleeding off the bottom. (7) "Still here?" holds off: the
+> contact runway grew (row 1: 100svh + 52rem) and the copy window opens at
+> CONTACT_COPY_HOLD = 0.45 of the runway travel, so the reactor is mostly
+> eroded before the copy prints. (8) The case title FLIP flight is retired
+> in BOTH directions (open: reveal-in-place rise as the drain front passes;
+> close: the title sinks out in place and the row name returns mid-retreat)
+> — the flying ghost read as the headline falling from the sky, and the
+> reverse flight streaked or popped. (9) The horizontal strip scroll-rails
+> under the case chip strips are removed ("podwójne linie") — edge fades and
+> cut-off chips carry the affordance; ONE hairline per strip again.
+
 ### 3. Working principle / material instrument
 
 Current useful copy direction:

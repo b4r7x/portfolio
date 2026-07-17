@@ -83,13 +83,22 @@ const PAGE_PAPER_B = 235;
 // sits one hysteresis band further in.
 const PIN_EDGE_PX = 72;
 const PIN_HYSTERESIS_PX = 24;
-const PINNED_BEAT_COPY_SELECTOR = ":scope > .work-intro__copy, :scope > .chapter-copy--profile";
+const PINNED_BEAT_COPY_SELECTOR =
+  ":scope > .work-intro__copy, :scope > .chapter-copy--profile, :scope > .chapter-copy--instrument";
 // Mobile about beat (user-directed 2026-07-17): the deer→organism morph plays
 // on the pinned stage, so the first fraction of the about pin travel is a
 // copy-free morph beat — the copy engages only past this inset and the
 // remaining hold still spans well over a viewport of scroll. The about body
 // is sticky only ≤52rem; on desktop it never registers a pin window.
-const ABOUT_MORPH_HOLD = 0.38;
+// 0.46 (2026-07-17 second pass): the stretched mobile anchor slowed the rain,
+// so the copy stays away a beat longer — still safely under the 0.5 pin
+// fraction the record-density sweep samples at full ink.
+const ABOUT_MORPH_HOLD = 0.46;
+// Contact runway (≤52rem, where the copy is sticky): "Still here?" holds off
+// until the reactor→cursor-cloud erosion has visibly consumed the machine —
+// the copy used to print ~350px past the work seam, over a still-solid
+// trefoil.
+const CONTACT_COPY_HOLD = 0.45;
 // Work-stage beats (ONE pinned stage, 2026-07-17): the bodies stand still
 // for the whole container travel, so these insets exist to keep adjacent
 // windows disjoint in TIME — outgoing copy fully gone, a copy-free machine
@@ -758,7 +767,17 @@ class Experience {
         }
       }
       const bounds = node.getBoundingClientRect();
-      const center = window.scrollY + bounds.top + bounds.height / 2 - window.innerHeight / 2;
+      // Mobile stretches the deer→organism metamorphosis: the about anchor
+      // sits deeper in the 300svh pin (0.66 of the section instead of its
+      // center), so statePosition 0→1 spans ~2.7 viewports of scroll and
+      // every morph window — scatter, attract, organism ink-in, dissolve —
+      // stretches with it, staying in lockstep (all are statePosition-keyed).
+      // Bounds honored: the paper flip (~0.515) still completes well before
+      // the about center (hero-intro contract) and statePosition 1 stays
+      // inside the pin travel (glyph-contour boundary contract).
+      const anchorFraction = this.mobile && node.id === "about" ? 0.66 : 0.5;
+      const center = window.scrollY + bounds.top + bounds.height * anchorFraction
+        - window.innerHeight / 2;
       return clamp(center, 0, maximum);
     });
     // Pinned beats fade in place, never mid-ride: the anchor-distance windows
@@ -831,9 +850,15 @@ class Experience {
         const pinStart = window.scrollY + contactRunway.getBoundingClientRect().top
           - (Number.parseFloat(copyStyle.top) || 0);
         const inset = PIN_EDGE_PX + PIN_HYSTERESIS_PX;
+        // The runway opens with a copy-free stretch (the ABOUT_MORPH_HOLD
+        // grammar): the reactor's erosion toward the contact cloud owns the
+        // seam, and "Still here?" only prints once the machine has mostly
+        // dissolved — engaging at the old pin edge put full-ink copy over a
+        // still-solid trefoil.
+        const lowInset = Math.max(inset, travel * CONTACT_COPY_HOLD);
         pinWindows.set(index, {
-          releaseLow: this.journeyPositionAt(pinStart + PIN_EDGE_PX, index),
-          engageLow: this.journeyPositionAt(pinStart + inset, index),
+          releaseLow: this.journeyPositionAt(pinStart + lowInset - PIN_HYSTERESIS_PX, index),
+          engageLow: this.journeyPositionAt(pinStart + lowInset, index),
           engageHigh: this.journeyPositionAt(pinStart + travel - inset, index),
           releaseHigh: this.journeyPositionAt(pinStart + travel - PIN_EDGE_PX, index),
         });
@@ -1169,7 +1194,15 @@ class Experience {
       .copy(this.glyphDeer.root.matrix)
       .invert()
       .multiply(this.organism.root.matrix);
-    const morphOn = this.mobile || this.reducedMotion.matches ? 0 : 1;
+    // Mobile runs the glyph-stream morph too (2026-07-17: the deer must
+    // visibly become the element on the held about stage) — except the
+    // ending, whose mobile rewind-rain reassembly is tuned around the plain
+    // fall; the flip there is invisible because morphFade saturates to 1
+    // long before the last segment. Reduced motion never morphs.
+    const morphOn = this.reducedMotion.matches
+      || (this.mobile && (endingApproach > 0 || endingSnapshot.progress > 0))
+      ? 0
+      : 1;
     const morphFade = clamp((statePosition - 1.02) / 0.3);
     this.glyphDeer.root.visible = this.caseView.kind !== "case"
       && (deerScatter < 0.98 || (morphOn === 1 && morphFade < 1)

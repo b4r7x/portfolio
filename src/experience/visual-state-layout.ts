@@ -33,6 +33,11 @@ const CONTACT_REFERENCE_STATE = 7;
 // the relay's mobile footprint. Work index (state 3) drops 0.5/-1.98 ->
 // 0.4/-2.9: the 4-row directory reaches ~672px at 390x844 and the orbit
 // sculpture sat on rows 03/04 (m02 evidence).
+// 2026-07-17 (user-directed: "ma dużo miejsca a jest mały", second pass "nadal
+// za mały"): state 3 back up 0.4/-2.9 -> 0.72/-2.72 — the ONE-stage rebuild
+// left ~280px of clear band under the 4-row directory at 390x844; the orbit
+// fills it edge-to-edge, its top arc clears row 04 and its bottom bleeds off
+// the viewport edge (verified live).
 // 2026-07-16 (M4 mobile backdrop): the case-state rows (indices 8/9/10/12)
 // are dead on mobile-case — thread-organism's caseMobilePose supplies final
 // world-space endpoints there, bypassing these multipliers. Do not remove
@@ -41,8 +46,8 @@ const CONTACT_REFERENCE_STATE = 7;
 // are likewise bypassed on mobile — journeyMobilePose contain-fits each
 // machine to its section's reserved stage band. These values remain only as
 // the fallback while a band is unmeasurable.
-const REFERENCE_MOBILE_SCALES = [0.84, 0.52, 0.52, 0.4, 0.44, 0.36, 0.48, 0.8, 0.52, 0.4, 0.5, 0.38, 0.42] as const;
-const REFERENCE_MOBILE_Y_OFFSETS = [0, -1.55, -1.82, -2.9, -1.72, -2, -2.1, 0, 0, 0, 0, -2, 0] as const;
+const REFERENCE_MOBILE_SCALES = [0.84, 0.52, 0.52, 0.72, 0.44, 0.36, 0.48, 0.8, 0.52, 0.4, 0.5, 0.38, 0.42] as const;
+const REFERENCE_MOBILE_Y_OFFSETS = [0, -1.55, -1.82, -2.72, -1.72, -2, -2.1, 0, 0, 0, 0, -2, 0] as const;
 const BASE_TRANSITION_STRENGTHS = [0.34, 1, 0.72] as const;
 // 2026-07-16 (jury motion pass): both reactor-adjacent segments ran their
 // wire/point bridge pulses at near-full strength, so parking mid-band left a
