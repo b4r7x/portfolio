@@ -1,5 +1,12 @@
 import { buildProjectUrl, isUnmodifiedPrimaryClick } from "./case-routing";
 import { PROJECTS } from "./data";
+import { scrollToPosition } from "./scroll-engine";
+import {
+  measureWorkStage,
+  workBeatLanding,
+  workBeatOf,
+  workBeatStart,
+} from "./work-stage";
 
 const DECODE_GLYPHS = "</>=~#+:*.-|\\";
 const RESTING_GLYPHS = "index b4r7x..2026";
@@ -113,9 +120,107 @@ function wireDirectory(directory: HTMLElement, readout: Readout | null): void {
   if (readout !== null) readout.glyphs.textContent = RESTING_GLYPHS;
 }
 
+type Beat = {
+  readonly root: HTMLElement;
+  start: number;
+  span: number;
+  value: number;
+};
+
+// Beat scrub: scroll scrubs `--beat` (0..1 across each beat's travel) on the
+// root. The work-intro and the project articles are stacked layers inside
+// the ONE pinned work stage, so each root's travel is its slice of the
+// container's time axis (work-stage.ts; the intro is beat 0). The private
+// sticky-travel branch below only serves the static fallback layout, where
+// the intro still owns its own N6 pin. The copy reveal itself is the shared
+// journey fade (journey-copy-motion.ts) — the same grammar as the
+// material-instrument beat, mirrored into the Troika mask per frame —
+// `--beat` is the observable travel channel the beat probes read. Reduced
+// motion never engages: the copy is simply present.
+function wireBeatScrub(roots: readonly HTMLElement[]): void {
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let beats: Beat[] = [];
+  let frame = 0;
+
+  const measure = (): void => {
+    const geometry = measureWorkStage();
+    beats = roots.flatMap((root) => {
+      const beat = geometry === null ? -1 : geometry.articles.indexOf(root);
+      if (beat !== -1 && geometry !== null) {
+        return [{ root, start: workBeatStart(geometry, beat), span: geometry.slice, value: -1 }];
+      }
+      const body = root.querySelector<HTMLElement>(".work-intro__copy");
+      if (body === null) return [];
+      const offset = Number.parseFloat(getComputedStyle(body).top) || 0;
+      const travel = root.offsetHeight - body.offsetHeight;
+      if (travel <= 1) return [];
+      const start = window.scrollY + root.getBoundingClientRect().top - offset;
+      return [{ root, start, span: travel, value: -1 }];
+    });
+  };
+
+  const apply = (): void => {
+    frame = 0;
+    const y = window.scrollY;
+    for (const beat of beats) {
+      const value = Math.min(1, Math.max(0, (y - beat.start) / beat.span));
+      if (Math.abs(value - beat.value) < 0.002) continue;
+      beat.value = value;
+      beat.root.style.setProperty("--beat", value.toFixed(3));
+    }
+  };
+
+  const schedule = (): void => {
+    if (frame === 0) frame = requestAnimationFrame(apply);
+  };
+  const remeasure = (): void => {
+    measure();
+    schedule();
+  };
+
+  const start = (): void => {
+    measure();
+    apply();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", remeasure);
+  };
+  const stop = (): void => {
+    window.removeEventListener("scroll", schedule);
+    window.removeEventListener("resize", remeasure);
+    cancelAnimationFrame(frame);
+    frame = 0;
+    for (const root of roots) root.style.removeProperty("--beat");
+  };
+
+  reducedMotion.addEventListener("change", (event) => {
+    if (event.matches) stop();
+    else start();
+  });
+  if (!reducedMotion.matches) start();
+}
+
+// The directory dials into the BEAT on the stage's time axis, not the
+// section edge: a plain anchor jump would land at the container top, where
+// only the first beat has engaged. Land a third into the beat's slice —
+// title and lede printed, facts still arriving under the scrub. href keeps
+// the native fallback; the static fallback layout centers the article.
+function beatLandingFor(slug: string): number | null {
+  const geometry = measureWorkStage();
+  if (geometry !== null) {
+    const beat = workBeatOf(geometry, slug);
+    if (beat !== null) return workBeatLanding(geometry, beat);
+  }
+  const article = document.getElementById(`project-${slug}`);
+  if (!(article instanceof HTMLElement)) return null;
+  const top = window.scrollY + article.getBoundingClientRect().top;
+  return Math.max(0, top - (window.innerHeight - article.offsetHeight) / 2);
+}
+
 export function renderProjectIndex(): void {
   const index = requiredElement("project-index");
   const directory = requiredElement("work-directory");
+  // Layer 0 of the pinned stage — it must survive the article render below.
+  const intro = index.querySelector<HTMLElement>(".work-intro");
 
   const bar = document.createElement("span");
   bar.className = "work-directory__bar";
@@ -219,12 +324,51 @@ export function renderProjectIndex(): void {
       source.textContent = "Source +";
       actions.append(source);
     }
-    body.append(open, actions);
+    // Reserved machine band (W2 lineage): on mobile the WebGL machine
+    // contain-fits this rect. On the live pinned stage every body's band
+    // takes IDENTICAL absolute geometry (work-stage.ts syncWorkBandTop), so
+    // the machine slot never moves between beats; the static fallback keeps
+    // it as a flow band under the copy. Desktop hides it.
+    const stage = document.createElement("div");
+    stage.className = "project__stage";
+    stage.setAttribute("aria-hidden", "true");
+    body.append(open, actions, stage);
     article.append(body);
     return article;
   });
   directory.replaceChildren(bar, ...directoryLinks);
-  index.replaceChildren(...articles);
+  index.replaceChildren(...(intro === null ? articles : [intro, ...articles]));
+
+  directory.addEventListener("click", (event) => {
+    if (!isUnmodifiedPrimaryClick(event)) return;
+    const row = closestRow(event.target);
+    const slug = row?.dataset.directoryProject;
+    if (slug === undefined) return;
+    const landing = beatLandingFor(slug);
+    if (landing === null) return;
+    event.preventDefault();
+    scrollToPosition(landing);
+  });
+
+  // Keyboard access to the stacked layers: tabbing into a beat that is
+  // elsewhere on the time axis dials the stage there (the directory grammar),
+  // so focus never sits on invisible copy — the intro's directory rows
+  // included, since its copy now pins across the whole axis. A focus landing
+  // inside the beat's own slice (the case close restoring its trigger) never
+  // re-scrolls.
+  index.addEventListener("focusin", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const layer = event.target.closest<HTMLElement>(".project, .work-intro");
+    if (layer === null) return;
+    const geometry = measureWorkStage();
+    if (geometry === null) return;
+    const beat = geometry.articles.indexOf(layer);
+    if (beat === -1) return;
+    const start = workBeatStart(geometry, beat);
+    if (window.scrollY >= start && window.scrollY <= start + geometry.slice) return;
+    scrollToPosition(workBeatLanding(geometry, beat));
+  });
 
   wireDirectory(directory, findReadout());
+  wireBeatScrub(intro === null ? articles : [intro, ...articles]);
 }

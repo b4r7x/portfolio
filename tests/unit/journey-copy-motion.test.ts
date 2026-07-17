@@ -2,15 +2,17 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   resetJourneyCopyMotion,
   resolveJourneyCopyMotion,
+  setJourneyPinWindows,
 } from "../../src/experience/journey-copy-motion";
 
 describe("resolveJourneyCopyMotion", () => {
   beforeEach(() => {
     resetJourneyCopyMotion();
+    setJourneyPinWindows(new Map());
   });
 
   it("keeps the active chapter fixed and fully visible", () => {
-    expect(resolveJourneyCopyMotion(2, 2)).toEqual({ opacity: 1, offsetY: -0 });
+    expect(resolveJourneyCopyMotion(2, 2)).toEqual({ opacity: 1, offsetY: -0, settling: false });
   });
 
   it("clears outgoing and incoming copy around a theme transition", () => {
@@ -57,6 +59,50 @@ describe("resolveJourneyCopyMotion", () => {
     expect(resolveJourneyCopyMotion(7.52, 8, true, 0).opacity).toBe(1);
     expect(resolveJourneyCopyMotion(7.52, 8, false, 0).opacity).toBe(0);
     expect(resolveJourneyCopyMotion(7.52, 8, true, 1_000).opacity).toBe(1);
+  });
+
+  it("gives project beats a narrower window sized to their sticky pin travel", () => {
+    // Index 4 is the first project moment (N5 pinned beat); index 1 is a
+    // plain chapter. The same 0.3 distance shows the chapter but not the
+    // project — project copy may only exist while its pin holds it still.
+    expect(resolveJourneyCopyMotion(4.3, 4, false, 0).opacity).toBe(0);
+    expect(resolveJourneyCopyMotion(1.3, 1, false, 0).opacity).toBe(1);
+    resolveJourneyCopyMotion(4.18, 4, false, 1_000);
+    expect(resolveJourneyCopyMotion(4.18, 4, false, 1_150).opacity).toBe(1);
+  });
+
+  it("holds a project latch across its own hysteresis window", () => {
+    expect(resolveJourneyCopyMotion(4.2, 4, false, 0).opacity).toBe(1);
+    expect(resolveJourneyCopyMotion(4.26, 4, false, 1_000).opacity).toBe(1);
+    expect(resolveJourneyCopyMotion(4.3, 4, false, 2_000).opacity).toBe(1);
+    expect(resolveJourneyCopyMotion(4.3, 4, false, 2_150).opacity).toBe(0);
+  });
+
+  it("gates a registered pin window on the measured pin, not the anchor distance", () => {
+    // Asymmetric window as main.ts registers it: the pin starts well before
+    // the anchor and ends well after; engaged bounds sit inside released.
+    setJourneyPinWindows(new Map([
+      [4, { releaseLow: 3.8, engageLow: 3.85, engageHigh: 4.4, releaseHigh: 4.45 }],
+    ]));
+    // Inside the fallback project distance (0.18 < 0.22) but before the pin.
+    expect(resolveJourneyCopyMotion(3.82, 4, false, 0).opacity).toBe(0);
+    resolveJourneyCopyMotion(3.9, 4, false, 1_000);
+    expect(resolveJourneyCopyMotion(3.9, 4, false, 1_150).opacity).toBe(1);
+    // Riding out past the pin end releases even though the plain-chapter
+    // window (0.46 > 0.44) only just would.
+    resolveJourneyCopyMotion(4.46, 4, false, 2_000);
+    expect(resolveJourneyCopyMotion(4.46, 4, false, 2_150).opacity).toBe(0);
+  });
+
+  it("holds a registered pin latch across its hysteresis band", () => {
+    setJourneyPinWindows(new Map([
+      [4, { releaseLow: 3.8, engageLow: 3.85, engageHigh: 4.4, releaseHigh: 4.45 }],
+    ]));
+    expect(resolveJourneyCopyMotion(4, 4, false, 0).opacity).toBe(1);
+    expect(resolveJourneyCopyMotion(4.43, 4, false, 1_000).opacity).toBe(1);
+
+    resetJourneyCopyMotion();
+    expect(resolveJourneyCopyMotion(4.43, 4, false, 0).opacity).toBe(0);
   });
 
   it("never shows adjacent chapters together while scrubbing", () => {

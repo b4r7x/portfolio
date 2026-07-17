@@ -57,6 +57,21 @@ async function journeyCenter(page: Page, selector: string): Promise<number> {
   return page.locator(selector).evaluate((element) => {
     if (!(element instanceof HTMLElement)) throw new Error("Journey target is unavailable.");
     const maximum = document.documentElement.scrollHeight - innerHeight;
+    // ONE pinned work stage: a project article spans the whole container, so
+    // its beat is found mid-slice on the container's time axis instead of by
+    // centering its rect.
+    const container = element.closest(".project-index");
+    if (container instanceof HTMLElement
+      && element.offsetHeight >= container.offsetHeight - 1) {
+      const layers = Array.from(container.querySelectorAll(".work-intro, .project"));
+      const beat = layers.indexOf(element);
+      if (beat !== -1) {
+        const travel = container.offsetHeight - innerHeight;
+        const center = scrollY + container.getBoundingClientRect().top
+          + (travel / layers.length) * (beat + 0.5);
+        return Math.max(0, Math.min(maximum, center));
+      }
+    }
     const bounds = element.getBoundingClientRect();
     return Math.max(
       0,

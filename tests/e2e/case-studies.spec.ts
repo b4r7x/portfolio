@@ -7,6 +7,35 @@ async function waitForExperience(page: import("@playwright/test").Page): Promise
   ).toBe("true");
 }
 
+// The landing project sections are beats on the ONE pinned work stage: their
+// copy only accepts pointer input while the beat's slice of the time axis is
+// engaged, and the grid-stacked articles all span the whole container, so a
+// rect-centered scroll cannot find a beat. Land mid-slice instead (the
+// static fallback layout still rect-centers).
+async function centerProjectBeat(
+  page: import("@playwright/test").Page,
+  slug: string,
+): Promise<void> {
+  await page.evaluate((value) => {
+    const article = document.getElementById(`project-${value}`);
+    const container = document.querySelector(".project-index");
+    if (article === null || !(container instanceof HTMLElement)) {
+      throw new Error(`Missing section: project-${value}`);
+    }
+    if (article.offsetHeight >= container.offsetHeight - 1) {
+      const layers = Array.from(container.querySelectorAll(".work-intro, .project"));
+      const beat = layers.indexOf(article);
+      const travel = container.offsetHeight - innerHeight;
+      const start = scrollY + container.getBoundingClientRect().top;
+      scrollTo(0, start + (travel / layers.length) * (beat + 0.5));
+      return;
+    }
+    const rect = article.getBoundingClientRect();
+    scrollTo(0, scrollY + rect.top + rect.height / 2 - innerHeight / 2);
+  }, slug);
+  await page.waitForTimeout(700);
+}
+
 async function expectMaterialPreviewToSettle(
   page: import("@playwright/test").Page,
 ): Promise<void> {
@@ -39,6 +68,7 @@ test("project media is loaded on demand and released after closing", async ({ pa
   expect(mediaRequests).toEqual([]);
   await expect(page.locator("#case-view video")).toHaveCount(0);
 
+  await centerProjectBeat(page, "diffgazer");
   await page.locator('[data-case-trigger="diffgazer"]').click();
   const video = page.locator("#case-view video");
   await expect(video).toBeVisible();
@@ -150,7 +180,10 @@ test("reduced-motion case sculpture remains still after opening", async ({ page 
   expect(secondFrame.equals(firstFrame)).toBe(true);
 });
 
-test("mobile case sculpture remains still after opening", async ({ page }) => {
+// W2 (2026-07-16): the machines' semantic animation plays on touch — mobile
+// mirrors the desktop "keeps moving" contract (case pages at a half-rate
+// clock); only reduced motion freezes the scene.
+test("mobile case sculpture keeps its quiet motion clock after opening", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?project=nuke-skills");
   await waitForExperience(page);
@@ -159,10 +192,10 @@ test("mobile case sculpture remains still after opening", async ({ page }) => {
   const firstFrame = await page.locator("#experience-canvas").screenshot();
   await page.waitForTimeout(420);
   const secondFrame = await page.locator("#experience-canvas").screenshot();
-  expect(secondFrame.equals(firstFrame)).toBe(true);
+  expect(secondFrame.equals(firstFrame)).toBe(false);
 });
 
-test("mobile project sculptures settle instead of idling forever", async ({ page }) => {
+test("mobile project machines keep moving after scroll settles", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await waitForExperience(page);
@@ -173,16 +206,24 @@ test("mobile project sculptures settle instead of idling forever", async ({ page
   const firstFrame = await page.locator("#experience-canvas").screenshot();
   await page.waitForTimeout(420);
   const secondFrame = await page.locator("#experience-canvas").screenshot();
-  expect(secondFrame.equals(firstFrame)).toBe(true);
+  expect(secondFrame.equals(firstFrame)).toBe(false);
 });
 
-test("mobile material previews finish without enabling idle scene motion", async ({ page }) => {
+test("mobile material previews lock while the scene keeps moving", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await waitForExperience(page);
   await page.waitForTimeout(2_700);
 
-  await expectMaterialPreviewToSettle(page);
+  await page.locator(".material-switcher").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(240);
+  await page.locator('[data-material-mode="solid"]').click();
+  await expect(page.locator("[data-material-status]")).toHaveText("solid / locked");
+
+  const firstFrame = await page.locator("#experience-canvas").screenshot();
+  await page.waitForTimeout(420);
+  const secondFrame = await page.locator("#experience-canvas").screenshot();
+  expect(secondFrame.equals(firstFrame)).toBe(false);
 });
 
 test("reduced-motion material previews finish without enabling idle scene motion", async ({ page }) => {
@@ -263,15 +304,25 @@ test("the next-case link advances through the existing routing", async ({ page }
   await page.goto("/?project=diffgazer");
   await waitForExperience(page);
 
+  // The URL flips at settle START; the handoff stays "committed" through the
+  // ~0.9s arrival choreography and clicks in that window are swallowed by
+  // design (spec R2 — committed plays to settle). Wait for idle between hops
+  // like a reader would, instead of racing the choreography.
+  const handoffIdle = () => expect.poll(() => page.evaluate(() =>
+    (window as unknown as { __caseHandoff: { state(): string } }).__caseHandoff.state(),
+  )).toBe("idle");
+
   await page.locator(".case-view__next-link").click();
   await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("tiny-spec");
   await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await handoffIdle();
 
   // 2026-07-15: the chain follows data order — tiny-spec → agent-skills (03)
   // → nuke-skills (04), the toolbox-before-doctrine pairing.
   await page.locator(".case-view__next-link").click();
   await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("agent-skills");
   await expect(page.locator("#case-title")).toHaveText("agent-skills");
+  await handoffIdle();
 
   await page.locator(".case-view__next-link").click();
   await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("nuke-skills");
@@ -355,7 +406,7 @@ test("closing a case returns focus to the opening trigger", async ({ page }) => 
   await waitForExperience(page);
 
   const trigger = page.locator('[data-case-trigger="diffgazer"]');
-  await trigger.scrollIntoViewIfNeeded();
+  await centerProjectBeat(page, "diffgazer");
   await trigger.click();
   await expect(page.locator("#case-view")).toBeVisible();
 
@@ -405,7 +456,7 @@ async function touchSwipe(
 test.describe("coarse pointer next-case", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("touch over-scroll never arms and the trailer is honest", async ({ page }) => {
+  test("casual touch drag stays quiet and the trailer is honest", async ({ page }) => {
     await page.goto("/?project=diffgazer");
     await waitForExperience(page);
     await page.evaluate(() => {
@@ -413,18 +464,36 @@ test.describe("coarse pointer next-case", () => {
       if (view !== null) view.scrollTop = view.scrollHeight;
     });
     await page.waitForTimeout(400);
-    await touchSwipe(page, 700, 250);
-    await touchSwipe(page, 700, 250);
+    // A short residual drag at the bottom stays inside the deadzone.
+    await touchSwipe(page, 700, 670);
     await page.waitForTimeout(300);
 
     expect(await handoffTransitions(page)).toHaveLength(0);
     await expect(page.locator("[data-handoff-status]")).toHaveText(
-      "unstaged change · tap to apply",
+      "unstaged change · pull to apply",
     );
     expect(new URL(page.url()).searchParams.get("project")).toBe("diffgazer");
   });
 
-  test("tapping the trailer block opens the next case", async ({ page }) => {
+  test("deliberate touch over-scroll arms and commits the handoff", async ({ page }) => {
+    await page.goto("/?project=diffgazer");
+    await waitForExperience(page);
+    await page.evaluate(() => {
+      const view = document.getElementById("case-view");
+      if (view !== null) view.scrollTop = view.scrollHeight;
+    });
+    await page.waitForTimeout(400);
+    // 2026-07-17 budget raise: committing now takes a near-full-screen pull
+    // (~460px of finger travel through the rubber band), so the deliberate
+    // gesture is a 600px drag — the old 500px drag only grazed the threshold.
+    await touchSwipe(page, 780, 180);
+
+    await expect.poll(() => handoffTransitions(page)).toContain("armed→committed");
+    await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("tiny-spec");
+    await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  });
+
+  test("tapping the trailer block commits the handoff to the next case", async ({ page }) => {
     await page.goto("/?project=diffgazer");
     await waitForExperience(page);
     const trailer = page.locator("[data-case-handoff]");
@@ -435,8 +504,8 @@ test.describe("coarse pointer next-case", () => {
 
     await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("tiny-spec");
     await expect(page.locator("#case-title")).toHaveText("tiny-spec");
-    // A plain standard open — the morph machine never runs.
-    expect((await handoffTransitions(page)).join(",")).not.toContain("committed");
+    // The forwarded tap drives the same committed morph as a completed drag.
+    expect((await handoffTransitions(page)).join(",")).toContain("committed");
   });
 });
 
@@ -517,13 +586,17 @@ test.describe("mobile bay steppers", () => {
     // the aria-disabled arrow to become actionable.
     await next.dispatchEvent("click");
     await expect(page.locator("#case-step-position")).toHaveText("05 / 05");
-    // Active tab auto-scrolled into view (smooth — poll).
+    // Active tab auto-scrolled into view (smooth — poll), clear of the
+    // 2.25rem edge-fade masks (which only exist away from the hard ends).
     await expect.poll(() => tabs.nth(4).evaluate((tab) => {
-      const strip = tab.closest("#case-steps");
+      const strip = tab.closest<HTMLElement>("#case-steps");
       if (strip === null) return false;
+      const fade = 36;
       const stripRect = strip.getBoundingClientRect();
       const rect = tab.getBoundingClientRect();
-      return rect.left >= stripRect.left - 1 && rect.right <= stripRect.right + 1;
+      const clearLeft = stripRect.left + (strip.dataset.atStart === "true" ? 0 : fade);
+      const clearRight = stripRect.right - (strip.dataset.atEnd === "true" ? 0 : fade);
+      return rect.left >= clearLeft - 1 && rect.right <= clearRight + 1;
     })).toBe(true);
   });
 
@@ -564,11 +637,14 @@ test.describe("mobile bay steppers", () => {
       "Entry 7 of 31: react-design-patterns",
     );
     await expect.poll(() => chips.nth(6).evaluate((chip) => {
-      const strip = chip.closest("#case-registry-list");
+      const strip = chip.closest<HTMLElement>("#case-registry-list");
       if (strip === null) return false;
+      const fade = 36;
       const stripRect = strip.getBoundingClientRect();
       const rect = chip.getBoundingClientRect();
-      return rect.left >= stripRect.left - 1 && rect.right <= stripRect.right + 1;
+      const clearLeft = stripRect.left + (strip.dataset.atStart === "true" ? 0 : fade);
+      const clearRight = stripRect.right - (strip.dataset.atEnd === "true" ? 0 : fade);
+      return rect.left >= clearLeft - 1 && rect.right <= clearRight + 1;
     })).toBe(true);
 
     // Strip and detail coexist in one viewport after stepping.
@@ -671,6 +747,152 @@ test.describe("mobile bay steppers at 500px", () => {
       return rect.left >= stripRect.left - 1 && rect.right <= stripRect.right + 1;
     })).toBe(true);
   });
+});
+
+// 2026-07-16 (W4c, simplified overnight N10 — the mid-flight staging is
+// retired): the open transition is regression-gated through
+// window.__caseTransition (?diagnostics=case-transition). Gates: the FLIP
+// title lands within 1px of its slot, the drain leaves in its own cell
+// grammar (canvas opacity never fades), and a dark-origin open still paints
+// a visible glyph front instead of silently no-oping.
+
+type TransitionSample = {
+  p: number;
+  // Dark-origin gate only: sampled pixels with nonzero alpha in one mid-wipe frame.
+  paintedAlpha?: number;
+  cornerAlpha: number;
+  canvasOpacity: string;
+};
+
+declare global {
+  interface Window {
+    __caseTransition?: {
+      progress(): number;
+      flipLandingError(): number;
+      drainCoverageAt(x: number, y: number): number;
+      drainAlphaAt(x: number, y: number): number;
+    };
+    __transitionSamples?: TransitionSample[];
+  }
+}
+
+// Arms a rAF sampler that records one row per frame while the transition
+// progresses 0 → 1; installed before the click so no frame is missed.
+async function armTransitionSampler(page: import("@playwright/test").Page): Promise<void> {
+  await page.evaluate(() => {
+    window.__transitionSamples = [];
+    const step = (): void => {
+      const diagnostics = window.__caseTransition;
+      const samples = window.__transitionSamples;
+      if (diagnostics === undefined || samples === undefined) return;
+      const p = diagnostics.progress();
+      if (p > 0) {
+        const canvas = document.querySelector("[data-case-drain]");
+        samples.push({
+          p,
+          cornerAlpha: diagnostics.drainAlphaAt(window.innerWidth - 6, window.innerHeight - 6),
+          canvasOpacity: canvas === null ? "" : getComputedStyle(canvas).opacity,
+        });
+        if (p >= 1) return;
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+const transitionSamples = (page: import("@playwright/test").Page): Promise<TransitionSample[]> =>
+  page.evaluate(() => window.__transitionSamples ?? []);
+
+test("the FLIP title lands within 1px and the drain leaves in its own grammar", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/?diagnostics=case-transition");
+  await waitForExperience(page);
+
+  const trigger = page.locator('[data-case-trigger="diffgazer"]');
+  await centerProjectBeat(page, "diffgazer");
+  await page.waitForTimeout(900);
+  await armTransitionSampler(page);
+  await trigger.click();
+  await expect(page.locator("#case-view")).toBeVisible();
+  await expect.poll(
+    () => page.evaluate(() => window.__caseTransition?.progress() ?? 0),
+    { timeout: 8_000 },
+  ).toBe(1);
+
+  // FLIP landing gate (spec §10): the settled title sits on the captured slot.
+  const landingError = await page.evaluate(() => window.__caseTransition?.flipLandingError() ?? Number.NaN);
+  expect(landingError).toBeLessThanOrEqual(1);
+
+  const samples = await transitionSamples(page);
+  expect(samples.length).toBeGreaterThan(10);
+  // Exit-grammar gate (W4c): the drain never leaves via a whole-canvas fade —
+  // opacity stays 1 while cells are still painted inside the exit window.
+  expect(samples.every((sample) => sample.canvasOpacity === "1")).toBe(true);
+  const exiting = samples.filter((sample) => sample.p > 0.7 && sample.p < 0.85);
+  expect(exiting.length).toBeGreaterThan(0);
+  expect(exiting.some((sample) => sample.cornerAlpha > 0)).toBe(true);
+});
+
+test("a dark-origin open paints a visible glyph front instead of no-oping", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/?diagnostics=case-transition");
+  await waitForExperience(page);
+
+  const trigger = page.locator('[data-case-trigger="tiny-spec"]');
+  await centerProjectBeat(page, "tiny-spec");
+  // The relay journey state is the black page; wait for the damped scroll and
+  // theme snap to settle so the open really samples a dark origin.
+  await expect.poll(() => page.evaluate(() => {
+    const bg = getComputedStyle(document.documentElement).getPropertyValue("--page-bg");
+    const channels = bg.match(/\d+(?:\.\d+)?/g);
+    if (channels === null || channels.length === 0) return 255;
+    return channels.reduce((total, channel) => total + Number(channel), 0) / channels.length;
+  }), { timeout: 8_000 }).toBeLessThan(128);
+  await page.waitForTimeout(400);
+
+  // Capture one full drain frame mid-wipe: from a dark origin the fill is
+  // skipped, so any painted alpha is the light-glyph front itself.
+  await page.evaluate(() => {
+    window.__transitionSamples = [];
+    const step = (): void => {
+      const diagnostics = window.__caseTransition;
+      if (diagnostics === undefined) return;
+      const p = diagnostics.progress();
+      if (p >= 0.25 && p <= 0.55) {
+        const canvas = document.querySelector<HTMLCanvasElement>("[data-case-drain]");
+        const context = canvas?.getContext("2d");
+        if (canvas !== null && canvas !== undefined && context !== null && context !== undefined) {
+          const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          let painted = 0;
+          for (let index = 3; index < data.length; index += 16) {
+            if (data[index] > 0) painted += 1;
+          }
+          window.__transitionSamples?.push({
+            p,
+            paintedAlpha: painted,
+            cornerAlpha: 0,
+            canvasOpacity: "1",
+          });
+          return;
+        }
+      }
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+  await trigger.click();
+  await expect(page.locator("#case-view")).toBeVisible();
+  await expect.poll(
+    () => page.evaluate(() => window.__caseTransition?.progress() ?? 0),
+    { timeout: 8_000 },
+  ).toBe(1);
+
+  const samples = await transitionSamples(page);
+  expect(samples.length).toBe(1);
+  // painted = sampled pixels (every 4th) with nonzero alpha; the glyph front
+  // over a 1440x900 canvas paints thousands of them.
+  expect(samples[0].paintedAlpha ?? 0).toBeGreaterThan(500);
 });
 
 test("desktop keeps the bay steppers hidden and the registry vertical", async ({ page }) => {

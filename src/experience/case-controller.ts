@@ -21,6 +21,7 @@ import { GlyphDrain, PAPER_EDGE_HEIGHT, paintPaperEdge } from "./case-drain";
 import { bindGlyphRoll, createDecode, type DecodeHandle } from "./chrome-motion";
 import { attach as attachMediaDevelop, type MediaDevelopHandle } from "./media-develop";
 import { pauseScrollEngine, resumeScrollEngine } from "./scroll-engine";
+import { measureWorkStage, workBeatLanding, workBeatOf } from "./work-stage";
 
 type CaseMotion = {
   readonly projectIndex: number;
@@ -53,6 +54,13 @@ type Project = PortfolioProject;
 
 // `registry` is present on only some projects; `as const satisfies` drops the
 // optional key from the members that omit it, so read it through an `in` guard.
+// Window-chrome title for the media instrument frame (W5b): the real asset
+// path, home-relative, so the label never drifts from what actually ships.
+function assetWindowTitle(src: string): string {
+  const base = import.meta.env.BASE_URL;
+  return `~/${src.startsWith(base) ? src.slice(base.length) : src}`;
+}
+
 function projectRegistry(project: Project): CaseRegistry | undefined {
   return "registry" in project ? project.registry : undefined;
 }
@@ -66,21 +74,27 @@ const CASE_REVEAL_SELECTOR = ".case-view__reveal:not([data-case-close])";
 const FLIP_START = 0.08;
 const FLIP_END = 0.8;
 
-// Open choreography (2026-07-16 jury motion pass): the drain wipe is compressed
-// into the front of the transition (it completes at DRAIN_WINDOW of progress, at
-// the same real-time pace as before: 0.65·1.6s ≈ 0.83·1.25s), then the whole
-// canvas fades over the DRAIN_FADE window — so the machine's journey→fig.01
-// travel (thread-organism drives it over progress 0.3→1) plays its landing
-// visibly on the settled black page (~480ms of eased transit) instead of
-// finishing behind an opaque drain. DRAIN_FADE_START sits just after the page
-// inversion beneath completes (thread-organism's inversion stage ends at
-// rawMix 0.56 → progress 0.3 + 0.56·0.7 ≈ 0.69), so the fade never uncovers a
-// paper-toned page mid-wipe.
+// CMY snap at the FLIP landing (§6): a bell on the title's three ghost twins
+// (the hero's ghost grammar), peaking just before the name strikes its slot.
+const CMY_CENTRE = 0.76;
+const CMY_WIDTH = 0.06;
+
+// Open choreography (simplified 2026-07-16 night, user-directed N10): the
+// drain wipe is compressed into the front of the transition (it completes at
+// DRAIN_WINDOW of progress), then it leaves in its own grammar (W4c): a second
+// origin-outward wipe over the DRAIN_EXIT window un-resolves cells solid ->
+// glyph band -> transparent, so the settled black page shows through without a
+// whole-canvas fade. The machine is NOT staged mid-flight — thread-organism
+// fades it out as the wipe starts, travels it unseen, and resolves it quietly
+// at rest in the case background as the drain exit uncovers the page. The
+// inversion beneath completes well inside the wipe (thread-organism's travel
+// now ends at progress 0.75), so the exit never uncovers a paper-toned page
+// mid-wipe.
 const OPEN_DURATION = 1.6;
 const CLOSE_DURATION = 0.92;
 const DRAIN_WINDOW = 0.65;
-const DRAIN_FADE_START = 0.7;
-const DRAIN_FADE_END = 0.8;
+const DRAIN_EXIT_START = 0.7;
+const DRAIN_EXIT_END = 0.94;
 
 // Hover-intent delay before the case shell pre-builds for a project row; a
 // keyboard focus pre-builds immediately.
@@ -89,12 +103,23 @@ const PREPARE_HOVER_MS = 120;
 // Over-scroll handoff tuning (machine-handoff spec §2): raw wheel/touch delta
 // accumulates only at the true scroller bottom with rubber-band resistance;
 // crossing the threshold commits, releasing below it always springs back.
-const HANDOFF_THRESHOLD_PX = 340;
+// 2026-07-17 (user: the commit came too fast): threshold 340 → 600 raises the
+// integrated wheel travel to ~870 raw px (~8 sustained notches, was ~4-5), so
+// a casual momentum tail arms and springs back instead of committing.
+const HANDOFF_THRESHOLD_PX = 600;
 // Inertia tails at the scroller bottom stay below this band and never arm the
 // trailer — arming requires real over-scroll intent (A2 §4).
-const HANDOFF_DEADZONE_PX = 60;
+const HANDOFF_DEADZONE_PX = 90;
 const HANDOFF_ARM_BAND = 0.3;
-const HANDOFF_RELEASE_MS = 150;
+// The longer pull spends several discrete wheel notches; notch mice pause
+// 150-200ms between clicks, so the uncommitted-arm spring-back waits a beat
+// longer before firing.
+const HANDOFF_RELEASE_MS = 240;
+// Touch drags carry no wheel-style delta multiplication and stop dead at
+// finger lift (no momentum reaches touchmove), so raw finger travel is scaled
+// up to keep the commit reachable in one drag — just over half the screen
+// (~460px on 390x844; a third before the 2026-07-17 budget raise).
+const HANDOFF_TOUCH_SCALE = 1.9;
 // The machine morph occupies this sub-window of the handoff scalar; the arm
 // band below it is chrome-only (rail re-type, diff header, meter).
 const HANDOFF_MORPH_START = 0.3;
@@ -119,6 +144,23 @@ function expoInOut(x: number): number {
   return x < 0.5
     ? Math.pow(2, 20 * x - 10) / 2
     : (2 - Math.pow(2, -20 * x + 10)) / 2;
+}
+
+// Whether the live page under the case is dark right now, read from the
+// computed --page-bg (rgb components or #000; an unparsable value means the
+// paper default).
+function readDarkOrigin(): boolean {
+  const bg = getComputedStyle(document.documentElement).getPropertyValue("--page-bg");
+  const channels = bg.match(/\d+(?:\.\d+)?/g);
+  if (channels === null || channels.length === 0) return false;
+  const sum = channels.reduce((total, channel) => total + Number(channel), 0);
+  return sum / channels.length < 128;
+}
+
+// Transition diagnostics (W4c), gated behind the same ?diagnostics query
+// pattern as main.ts's glyph-contour hook; the e2e transition gates read it.
+function caseTransitionDiagnosticsRequested(): boolean {
+  return new URLSearchParams(window.location.search).get("diagnostics") === "case-transition";
 }
 
 function requiredElement<T extends HTMLElement>(
@@ -179,6 +221,7 @@ export class CaseController {
   private readonly why = requiredElement("case-why", HTMLElement);
   private readonly facts = requiredElement("case-facts", HTMLElement);
   private readonly mediaStage = requiredElement("case-media-stage", HTMLElement);
+  private readonly mediaTitle = requiredElement("case-media-title", HTMLElement);
   private readonly mediaCaption = requiredElement("case-media-caption", HTMLElement);
   private readonly figCaption = requiredElement("case-fig-caption", HTMLElement);
   private readonly orient = requiredDescendant(this.view, "[data-case-orient]", HTMLElement);
@@ -219,6 +262,12 @@ export class CaseController {
   private readonly progress = { value: 0 };
   private bodyScroll = 0;
   private drainSize = { width: 0, height: 0, dpr: 0 };
+  // Live page theme sampled at open: a dark origin (e.g. tiny-spec's journey
+  // state) flips the drain to its light-glyph variant and keeps the FLIP title
+  // white for the whole flight — dark cells and rgb(35,35,35) ink on a black
+  // page would make the signature silently no-op. Close reuses the same origin
+  // palette, so the reverse film stays symmetric.
+  private darkOrigin = false;
   // Source/target centres of the title FLIP, measured once per open, so the
   // coverage-ink sample interpolates the moving title centre without a layout
   // read each frame.
@@ -247,6 +296,10 @@ export class CaseController {
   // Readout print (#4): the bay panels' mono lines glyph-settle through these.
   private registryDecodes: DecodeHandle[] = [];
   private stepDecode: DecodeHandle | null = null;
+  // Case-file entrance: the instrument line decodes as the FLIP lands.
+  private metaDecode: DecodeHandle | null = null;
+  // Index rows whose meta spans already carry a glyph roll (bound at first open).
+  private readonly rolledMetas = new WeakSet<HTMLElement>();
   private scrolled = false;
   private readonly handoffRoot = requiredDescendant(this.view, "[data-case-handoff]", HTMLElement);
   private readonly handoffFrom = requiredDescendant(this.handoffRoot, "[data-handoff-from]", HTMLElement);
@@ -317,6 +370,25 @@ export class CaseController {
       state: () => this.handoffState,
       transitions: () => [...this.handoffTransitions],
     };
+    if (caseTransitionDiagnosticsRequested()) {
+      (window as unknown as { __caseTransition?: unknown }).__caseTransition = {
+        progress: () => this.progress.value,
+        // Distance between the settled title's text centre and the FLIP target
+        // centre captured at open — the spec's ≤1px landing gate.
+        flipLandingError: () => {
+          const bounds = this.textBounds(this.title);
+          return Math.hypot(
+            bounds.left + bounds.width / 2 - this.flipCentre.tgtX,
+            bounds.top + bounds.height / 2 - this.flipCentre.tgtY,
+          );
+        },
+        drainCoverageAt: (x: number, y: number) =>
+          this.drain.coverageAt(x, y, clamp01(this.progress.value / DRAIN_WINDOW)),
+        drainAlphaAt: (x: number, y: number) => this.drain.alphaAt(x, y),
+        // Evidence scripts scrub the live open/close timeline through this.
+        timeline: () => this.timeline,
+      };
+    }
 
     const route = parseRoute(new URL(window.location.href));
     if (route.kind === "index") {
@@ -366,6 +438,7 @@ export class CaseController {
     this.view.removeEventListener("touchend", this.handleHandoffTouchEnd);
     this.handoffRoot.removeEventListener("click", this.handleHandoffTap);
     window.removeEventListener("b4r7x:webgl-fallback", this.handleWebglFallback);
+    delete (window as unknown as { __caseTransition?: unknown }).__caseTransition;
     this.clearHandoff();
     this.releaseMedia();
     this.setBackgroundInert(false);
@@ -386,11 +459,11 @@ export class CaseController {
     // The NEXT CASE row runs the handoff choreography timeline-driven (same
     // scalar as the over-scroll path). Reduced motion returns WITHOUT
     // preventDefault — the row stays a plain link and navigates natively
-    // (spec §5). Coarse pointer / WebGL-down fall through to the standard
-    // open (fallback ladder), keeping every existing contract.
+    // (spec §5). WebGL-down falls through to the standard open (fallback
+    // ladder), keeping every existing contract.
     if (trigger.classList.contains("case-view__next-link") && this.activeProject !== null && !this.view.hidden) {
       if (this.options.reducedMotion.matches) return;
-      if (this.finePointer.matches && !this.webglDown && this.handoffState !== "committed") {
+      if (!this.webglDown && this.handoffState !== "committed") {
         event.preventDefault();
         // event.detail === 0 marks a keyboard-activated click: keep the
         // designed focus ring on the settled title for that path.
@@ -600,6 +673,11 @@ export class CaseController {
     pauseScrollEngine();
     this.setBackgroundInert(true);
     this.resizeDrain();
+    // main.ts publishes --page-bg (inversion-scaled) every rendered frame and
+    // the WebGL-down fallback pins it to #000, so the computed value IS the
+    // live inversion under the case at open.
+    this.darkOrigin = readDarkOrigin();
+    this.drain.setDarkOrigin(this.darkOrigin);
     // 2D dust behind the hero (case-ambient.ts): desktop fine-pointer only;
     // deliberately NOT gated on webglDown — with the machine down this layer
     // is the case's fallback atmosphere.
@@ -644,7 +722,18 @@ export class CaseController {
       tgtY: targetBounds.top + targetBounds.height / 2,
     };
     this.sourceTitle?.style.setProperty("visibility", "hidden");
-    const copy = this.content.querySelectorAll<HTMLElement>(CASE_REVEAL_SELECTOR);
+    const copy = Array.from(this.content.querySelectorAll<HTMLElement>(CASE_REVEAL_SELECTOR));
+    // Case-file entrance grammar: the hero copy arrives in the case's own
+    // language — the instrument line decodes as the FLIP lands, the intro and
+    // facts print behind the --print-y sweep — so only the below-fold sections
+    // keep the plain fade. Duration 0 (reduced motion, deep link) resolves
+    // everything instantly through the plain path.
+    const heroPrint = duration > 0
+      ? [this.intro, this.why, this.facts].filter((element) => !element.hidden)
+      : [];
+    const heroStaged = duration > 0 ? [this.meta, ...heroPrint] : [];
+    const foldCopy = copy.filter((element) => !heroStaged.includes(element));
+    if (heroStaged.length > 0) gsap.set(heroStaged, { autoAlpha: 0 });
     // The html[data-case-open] rule snaps the landing copy to visibility:hidden
     // the moment the case opens; ride the same timeline instead so it fades with
     // the wipe. The fade lives on `filter` (not opacity — main.ts updateCopy owns
@@ -653,12 +742,49 @@ export class CaseController {
     const journeyCopy = Array.from(
       document.querySelectorAll<HTMLElement>("main [data-journey-copy]"),
     );
+    // Radial index exit: sibling copy groups fall in distance order from the
+    // clicked row (45ms per rank, same filter fade) — the drain's front passing
+    // through the DOM copy. Trigger-less opens keep the single fade.
+    const exitDelay = new Map<HTMLElement, number>();
+    if (duration > 0 && triggerBounds !== null) {
+      const originX = triggerBounds.left + triggerBounds.width / 2;
+      const originY = triggerBounds.top + triggerBounds.height / 2;
+      journeyCopy
+        .map((element) => {
+          const bounds = element.getBoundingClientRect();
+          return {
+            element,
+            distance: Math.hypot(
+              bounds.left + bounds.width / 2 - originX,
+              bounds.top + bounds.height / 2 - originY,
+            ),
+          };
+        })
+        .sort((a, b) => a.distance - b.distance)
+        .forEach(({ element }, rank) => exitDelay.set(element, rank * 0.045));
+    }
+    const exitSpan = Math.max(0, ...exitDelay.values());
+    // The clicked row acknowledges the event: its meta spans glyph-roll once
+    // as the name lifts out (bindGlyphRoll listens on the parent meta line, so
+    // one synthetic pointerenter plays all three).
+    if (duration > 0 && trigger !== null) {
+      const rowMeta = trigger.querySelector<HTMLElement>(".project__meta");
+      if (rowMeta !== null) {
+        if (!this.rolledMetas.has(rowMeta)) {
+          this.rolledMetas.add(rowMeta);
+          for (const span of rowMeta.querySelectorAll<HTMLElement>("span")) {
+            bindGlyphRoll(span, this.options.reducedMotion, { pinLabel: false });
+          }
+        }
+        rowMeta.dispatchEvent(new PointerEvent("pointerenter"));
+      }
+    }
     // The three simultaneous choreographies are all pure functions of `progress`:
-    // the drain wipe + the machine travel/densify (via emitMotion → setCaseMotion)
+    // the drain wipe + the machine's quiet resolve (via emitMotion → setCaseMotion)
     // are stepped in handleTransitionUpdate; the title FLIP and copy reveal are
     // authored tweens on the same timeline. The drain completes its wipe by
-    // DRAIN_WINDOW and fades over DRAIN_FADE so the machine's travel lands
-    // visibly on the black page (renderDrainFrame).
+    // DRAIN_WINDOW and un-resolves over DRAIN_EXIT so the settled machine
+    // fades in on the black page behind it (renderDrainFrame).
     this.progress.value = 0;
     this.renderDrainFrame();
     this.timeline = gsap.timeline({ defaults: { overwrite: "auto" } });
@@ -687,7 +813,7 @@ export class CaseController {
         duration: duration * 0.72,
         ease: "expo.inOut",
       }, duration * 0.08)
-      .fromTo(copy, {
+      .fromTo(foldCopy, {
         autoAlpha: 0,
         y: this.options.reducedMotion.matches ? 0 : 24,
       }, {
@@ -705,8 +831,10 @@ export class CaseController {
         duration: duration * 0.3,
         ease: "power2.out",
         immediateRender: true,
+        stagger: (_index: number, target: unknown) =>
+          exitDelay.get(target as HTMLElement) ?? 0,
       }, 0)
-      .set(journeyCopy, { clearProps: "filter,visibility" }, duration * 0.32)
+      .set(journeyCopy, { clearProps: "filter,visibility" }, duration * 0.32 + exitSpan)
       // The fixed chrome (close button, orientation readout) is not part of the
       // copy stagger; give it its own progress-driven fade so it never pops in
       // fully formed at t=0 over the still-fading landing header.
@@ -721,6 +849,21 @@ export class CaseController {
       // Hand the chrome back to CSS at settle so scroll-driven rules (the
       // orient fade at the footer terminus) are not shadowed by inline opacity.
       .set([this.closeButton, this.orient], { clearProps: "opacity,visibility" }, duration);
+    if (duration > 0) {
+      // Intro, why and facts print top-to-bottom behind the sweep rule while
+      // the drain wipe settles; the instrument line decodes as the FLIP lands.
+      heroPrint.forEach((block, index) => {
+        this.timeline?.call(() => {
+          gsap.set(block, { autoAlpha: 1 });
+          this.printReadout(block);
+        }, [], duration * 0.5 + index * 0.09);
+      });
+      this.timeline.call(() => {
+        gsap.set(this.meta, { autoAlpha: 1 });
+        this.metaDecode ??= createDecode(this.meta, this.options.reducedMotion, { windowMs: 240 });
+        this.metaDecode.decodeTo(this.meta.textContent ?? "");
+      }, [], duration * 0.7);
+    }
   }
 
   private close(returnY: number, focusProject: ProjectSlug | null): void {
@@ -757,7 +900,6 @@ export class CaseController {
         this.releaseMedia();
         this.ambient.stop();
         this.drain.clear();
-        this.drainCanvas.style.opacity = "1";
         this.activeProject = null;
         this.sourceTitle?.style.removeProperty("visibility");
         this.sourceTitle = null;
@@ -819,6 +961,7 @@ export class CaseController {
     this.meta.textContent = `case ${project.slug}..${project.year} / ${project.status}`;
     this.figCaption.textContent = `fig. 01 / ${project.visual.chromeMode} / live`;
     this.title.textContent = project.name;
+    this.mountTitleGhosts(project.name);
     this.stampTitleFit();
     this.intro.textContent = project.intro;
     // The why line (#2) is mined from each project's own repo (data.ts cites
@@ -897,6 +1040,22 @@ export class CaseController {
     this.title.style.setProperty("--title-em", advance.toFixed(4));
   };
 
+  // CMY snap ghosts (§6): three aria-hidden twins of the name stacked under
+  // the crisp h2 in the hero's ghost grammar, flashed apart by --case-cmy
+  // around the FLIP landing. The name renders via ::before content so the
+  // title's textContent stays the pure project name (the dialog label and the
+  // e2e title assertions read it). Rebuilt every populate (textContent wipes
+  // them).
+  private mountTitleGhosts(name: string): void {
+    for (const channel of ["c", "m", "y"]) {
+      const ghost = document.createElement("span");
+      ghost.className = `case-view__title-ghost case-view__title-ghost--${channel}`;
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.dataset.text = name;
+      this.title.append(ghost);
+    }
+  }
+
   // The media stage attaches at open, never at pre-build. activateStep re-runs
   // so the freshly built [data-trace-step] nodes and step panel pick up the
   // selection that renderSteps armed while the stage was still empty.
@@ -918,7 +1077,8 @@ export class CaseController {
   }
 
   // Diff-hunk section dividers: every present content section is numbered
-  // `@@ NN / MM label @@` in document order, so the case reads as an ordered
+  // `@@ NN / MM label` in document order (open grammar — the hairline is the
+  // closing delimiter), so the case reads as an ordered
   // patch. Hidden sections (the findings registry on tiny-spec) drop out of the
   // count. Each section also carries its own `NN / MM · label` for the fixed
   // orientation readout.
@@ -946,7 +1106,7 @@ export class CaseController {
       }
       const nn = String(index + 1).padStart(2, "0");
       const mm = String(total).padStart(2, "0");
-      hunk.textContent = `@@ ${nn} / ${mm} ${label} @@`;
+      hunk.textContent = `@@ ${nn} / ${mm} ${label}`;
       const section = hunk.closest<HTMLElement>("[data-case-section]");
       section?.setAttribute("data-orient-index", `${nn} / ${mm}`);
       section?.setAttribute("data-orient-label", label);
@@ -1002,7 +1162,7 @@ export class CaseController {
     const rail = document.createElement("p");
     rail.className = "case-view__footer-rail";
     rail.setAttribute("aria-hidden", "true");
-    rail.textContent = `case ${project.slug}..${project.year}  ·  @@ end of file @@`;
+    rail.textContent = `case ${project.slug}..${project.year}  ·  @@ end of file`;
 
     const children: Node[] = [rail];
 
@@ -1068,6 +1228,10 @@ export class CaseController {
 
   private renderMedia(project: Project): void {
     const media = project.media;
+    this.mediaTitle.textContent =
+      media.kind === "video" ? assetWindowTitle(media.sources[0].src)
+        : media.kind === "mark" || media.kind === "chart" ? assetWindowTitle(media.src)
+        : `~/${project.slug}/system.map / live`;
     this.mediaCaption.replaceChildren(document.createTextNode(media.caption));
     this.mediaCaption.dataset.mediaKind = media.kind;
 
@@ -1357,6 +1521,10 @@ export class CaseController {
       return button;
     });
     this.steps.replaceChildren(...buttons);
+    // Repopulation keeps the strip's old scroll offset (same chip widths), so
+    // a previously swiped strip would reopen with the active first chip
+    // off-screen; the recenter can't run against the hidden view.
+    this.steps.scrollLeft = 0;
     this.activateStep(0, true);
   }
 
@@ -1407,16 +1575,25 @@ export class CaseController {
   // the strip's proximity snap dragged the stepped-to chip ~20px back out of
   // view wherever the strip width is not a chip-width multiple (500px-wide
   // viewports). Scrolling the strip itself to the chip's own snap offset gives
-  // the snap nothing to correct; a chip already fully in view stays put, and
-  // the desktop lists (no horizontal overflow) fall out at the first guard.
+  // the snap nothing to correct; a chip already clear stays put, and the
+  // desktop lists (no horizontal overflow) fall out at the first guard.
   // Keyboard activations focus the tab first, so the block axis stays covered.
+  // The strip's scroll-padding is the single clearance contract: it holds the
+  // snap offset past the 2.25rem edge-fade masks, and this recenter reads it
+  // back so a stepped-to chip never lands with glyphs under a fade. Fades only
+  // exist away from the hard ends (data-at-start/at-end), so the guard relaxes
+  // to the true edge there.
   private recenterStripChip(strip: HTMLElement, chip: HTMLElement | undefined): void {
     if (chip === undefined || strip.scrollWidth <= strip.clientWidth) return;
+    const inset = parseFloat(getComputedStyle(strip).scrollPaddingLeft) || 0;
+    const limit = strip.scrollWidth - strip.clientWidth;
     const stripBounds = strip.getBoundingClientRect();
     const chipBounds = chip.getBoundingClientRect();
-    if (chipBounds.left >= stripBounds.left && chipBounds.right <= stripBounds.right) return;
+    const clearLeft = stripBounds.left + (strip.scrollLeft <= 1 ? 0 : inset);
+    const clearRight = stripBounds.right - (strip.scrollLeft >= limit - 1 ? 0 : inset);
+    if (chipBounds.left >= clearLeft && chipBounds.right <= clearRight) return;
     strip.scrollTo({
-      left: strip.scrollLeft + (chipBounds.left - stripBounds.left),
+      left: strip.scrollLeft + (chipBounds.left - stripBounds.left) - inset,
       behavior: this.options.reducedMotion.matches ? "auto" : "smooth",
     });
   }
@@ -1486,6 +1663,9 @@ export class CaseController {
       });
       return button;
     }));
+    // Same as renderSteps: drop any scroll offset carried over from the
+    // previously open project's strip.
+    this.registryList.scrollLeft = 0;
 
     this.activateRegistryEntry(0, true);
   }
@@ -1659,6 +1839,7 @@ export class CaseController {
     for (const decode of this.registryDecodes) decode.stop();
     this.registryDecodes = [];
     this.stepDecode?.stop();
+    this.metaDecode?.stop();
     this.releaseMediaStage();
     this.prepared = null;
   }
@@ -1744,7 +1925,6 @@ export class CaseController {
     return this.activeProject !== null
       && !this.view.hidden
       && !this.options.reducedMotion.matches
-      && this.finePointer.matches
       && !this.handoffSettling;
   }
 
@@ -1782,17 +1962,17 @@ export class CaseController {
     if (!this.atScrollBottom()) return;
     if (delta <= 0 && this.handoffState !== "armed") return;
     event.preventDefault();
-    this.accumulateHandoff(delta);
+    this.accumulateHandoff(delta * HANDOFF_TOUCH_SCALE);
   };
 
   private readonly handleHandoffTouchEnd = (): void => {
     this.handoffTouchY = null;
+    if (this.handoffState === "armed") this.springBackHandoff();
   };
 
-  // Coarse pointer: the whole trailer is a pointer-only enlargement of the
-  // adjacent NEXT CASE link (the over-scroll machine is fine-pointer-only).
-  // The forwarded click re-enters handleDocumentClick and takes the standard
-  // Phase B open — never the morph timeline. The trailer stays aria-hidden;
+  // Coarse pointer shortcut: a tap on the trailer forwards to the adjacent
+  // NEXT CASE link, which re-enters handleDocumentClick and commits the same
+  // morph timeline as a completed drag. The trailer stays aria-hidden;
   // keyboard/AT users already have the fully labeled next-case link.
   private readonly handleHandoffTap = (): void => {
     if (this.finePointer.matches) return;
@@ -1800,12 +1980,12 @@ export class CaseController {
     this.actions.querySelector<HTMLAnchorElement>(".case-view__next-link")?.click();
   };
 
-  // Rest status may only promise what the profile can deliver: the over-scroll
-  // arm needs a fine pointer with motion; coarse taps the trailer; reduced
-  // motion keeps the next-case row a plain link.
+  // Rest status may only promise what the profile can deliver: reduced motion
+  // keeps the next-case row a plain link; touch pulls (or taps the trailer);
+  // wheel keeps scrolling.
   private handoffRestStatus(): string {
-    if (!this.finePointer.matches) return "unstaged change · tap to apply";
     if (this.options.reducedMotion.matches) return "unstaged change · open next case to apply";
+    if (!this.finePointer.matches) return "unstaged change · pull to apply";
     return "unstaged change · keep scrolling to apply";
   }
 
@@ -1842,7 +2022,8 @@ export class CaseController {
     );
     window.clearTimeout(this.handoffReleaseTimer);
     this.handoffReleaseTimer = window.setTimeout(() => {
-      if (this.handoffState === "armed") this.springBackHandoff();
+      // A resting finger holds the arm — touch springs back on touchend.
+      if (this.handoffState === "armed" && this.handoffTouchY === null) this.springBackHandoff();
     }, HANDOFF_RELEASE_MS);
   }
 
@@ -2076,8 +2257,18 @@ export class CaseController {
     // close fades it back out symmetrically.
     this.view.style.setProperty(
       "--case-ambient",
-      smoothstep(DRAIN_FADE_START, DRAIN_FADE_END, this.progress.value).toFixed(3),
+      smoothstep(DRAIN_EXIT_START, DRAIN_EXIT_END, this.progress.value).toFixed(3),
     );
+    // CMY snap (§6): a restrained bell on the title's ghost twins around the
+    // FLIP landing — a pure function of progress, so the close replays the
+    // reverse film. Off under reduced motion and on coarse pointers (the
+    // hard-no list); duration-0 opens jump p straight to 1, where the bell is
+    // already zero.
+    const t = (this.progress.value - CMY_CENTRE) / CMY_WIDTH;
+    const snap = this.options.reducedMotion.matches || !this.finePointer.matches
+      ? 0
+      : Math.exp(-t * t);
+    this.title.style.setProperty("--case-cmy", snap < 0.01 ? "0" : snap.toFixed(3));
   };
 
   private readonly handleResize = (): void => {
@@ -2120,16 +2311,18 @@ export class CaseController {
   }
 
   // The drain is a pure function of `progress`, compressed so its wipe
-  // completes at DRAIN_WINDOW; the whole-canvas opacity then fades over
-  // DRAIN_FADE so the black page and the machine — still mid-travel toward the
-  // fig.01 dock — show through for the rest of the transition (the drain would
-  // otherwise occlude the WebGL canvas that sits behind the case view until
-  // the travel is over). Symmetric, so close reverses it.
+  // completes at DRAIN_WINDOW; a second origin-outward wipe over DRAIN_EXIT
+  // then un-resolves the cells (solid -> glyph band -> transparent) so the
+  // black page shows through in the drain's own grammar, not a canvas fade —
+  // and the machine (on the WebGL canvas behind the case view) resolves
+  // quietly there, already at rest in its case pose (thread-organism N10).
+  // Symmetric, so close reverses it: the cells re-resolve from the far
+  // corners back toward the origin before retreating.
   private renderDrainFrame(): void {
     const p = this.progress.value;
     const wipe = clamp01(p / DRAIN_WINDOW);
-    this.drain.render(wipe, performance.now());
-    this.drainCanvas.style.opacity = (1 - smoothstep(DRAIN_FADE_START, DRAIN_FADE_END, p)).toFixed(3);
+    const exit = clamp01((p - DRAIN_EXIT_START) / (DRAIN_EXIT_END - DRAIN_EXIT_START));
+    this.drain.render(wipe, exit, performance.now());
     // Title ink follows the theme under it (the §6 coverage-driven fallback).
     // The drain is transparent where the wipe has not yet arrived, so a
     // mix-blend-mode:difference title reads light-on-paper there; drive the
@@ -2143,7 +2336,9 @@ export class CaseController {
       lerp(this.flipCentre.srcY, this.flipCentre.tgtY, e),
       wipe,
     );
-    const ink = Math.round(lerp(35, 255, coverage));
+    // A dark origin starts (and stays) white — there is no paper under the
+    // flight for ink to read against.
+    const ink = Math.round(lerp(this.darkOrigin ? 255 : 35, 255, coverage));
     this.title.style.color = `rgb(${ink}, ${ink}, ${ink})`;
   }
 
@@ -2206,6 +2401,14 @@ export class CaseController {
   }
 
   private projectScrollPosition(slug: ProjectSlug): number {
+    // The beats live on the pinned work stage's time axis: land a third into
+    // the slice (the directory dial-in grammar) so the restored copy is
+    // engaged. The static fallback layout centers the article instead.
+    const geometry = measureWorkStage();
+    if (geometry !== null) {
+      const beat = workBeatOf(geometry, slug);
+      if (beat !== null) return Math.max(0, workBeatLanding(geometry, beat));
+    }
     const project = document.querySelector<HTMLElement>(`[data-project="${slug}"]`);
     if (project === null) return 0;
     const bounds = project.getBoundingClientRect();

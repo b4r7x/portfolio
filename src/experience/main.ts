@@ -25,7 +25,13 @@ import {
   type TrailMode,
 } from "./trail-mode";
 import { WebGLCopy } from "./webgl-copy";
-import { createGlyphBlockDeer, type GlyphBlockDeer, type GlyphBlockDeerState } from "./glyph-block-deer";
+import {
+  createGlyphBlockDeer,
+  endingPoseSettle,
+  endingReassemble,
+  type GlyphBlockDeer,
+  type GlyphBlockDeerState,
+} from "./glyph-block-deer";
 import { createHeroAmbientField, type HeroAmbientField, type HeroAmbientFieldState } from "./hero-ambient-field";
 import {
   EndingStateMachine,
@@ -38,9 +44,14 @@ import {
   type ThreadCaseView,
 } from "./thread-organism";
 import { clamp, damp, smooth } from "./math";
-import { resolveJourneyCopyMotion } from "./journey-copy-motion";
+import {
+  type JourneyPinWindow,
+  resolveJourneyCopyMotion,
+  setJourneyPinWindows,
+} from "./journey-copy-motion";
 import { isEngineAnimating, pauseScrollEngine, resumeScrollEngine } from "./scroll-engine";
 import { createVisualStateLayout } from "./visual-state-layout";
+import { measureWorkStage, syncWorkBandTop, workBeatStart } from "./work-stage";
 
 const VISUAL_LAYOUT = createVisualStateLayout(PROJECTS.map((project) => project.visual.kind));
 const JOURNEY_COUNT = VISUAL_LAYOUT.journeyStateCount;
@@ -65,6 +76,28 @@ const PAGE_PAPER_R = 241;
 const PAGE_PAPER_G = 240;
 const PAGE_PAPER_B = 235;
 
+// Pinned-beat engage windows (reveal unification, 2026-07-17): the index
+// copy may only fade while its sticky body is pinned, so the window lives
+// inside the measured pin travel. The release edge keeps this much scroll of
+// pinned runway for the 150ms settle to finish on a stationary block; engage
+// sits one hysteresis band further in.
+const PIN_EDGE_PX = 72;
+const PIN_HYSTERESIS_PX = 24;
+const PINNED_BEAT_COPY_SELECTOR = ":scope > .work-intro__copy, :scope > .chapter-copy--profile";
+// Mobile about beat (user-directed 2026-07-17): the deer→organism morph plays
+// on the pinned stage, so the first fraction of the about pin travel is a
+// copy-free morph beat — the copy engages only past this inset and the
+// remaining hold still spans well over a viewport of scroll. The about body
+// is sticky only ≤52rem; on desktop it never registers a pin window.
+const ABOUT_MORPH_HOLD = 0.38;
+// Work-stage beats (ONE pinned stage, 2026-07-17): the bodies stand still
+// for the whole container travel, so these insets exist to keep adjacent
+// windows disjoint in TIME — outgoing copy fully gone, a copy-free machine
+// beat, then incoming copy — since the compositions now share one place.
+// 0.18 of a slice per release edge leaves a ~36%-of-slice machine solo
+// between beats.
+const WORK_BEAT_INSET = 0.18;
+
 type PortfolioDiagnostics = {
   freezeMotion(value: boolean): void;
   setThemePreview(tone: "dark" | "paper" | null): void;
@@ -75,6 +108,15 @@ type PortfolioDiagnostics = {
   getRendererTextureCount(): number;
   probeGlyphRendererStateRestoration(): boolean;
   requestFrame(): void;
+  readScrollSmoothing(): { readonly target: number; readonly position: number };
+  readOrganismPose(): {
+    readonly statePosition: number;
+    readonly x: number;
+    readonly y: number;
+    readonly scale: number;
+    readonly cameraZ: number;
+    readonly cameraFov: number;
+  };
 };
 
 declare global {
@@ -148,6 +190,11 @@ class Experience {
   private deerScale = 3.85;
   private deerX = 2.24;
   private deerY = 0.05;
+  // Mobile ending pose: the hero band parks the animal in the lower third,
+  // behind the footer links, so the footer approach lifts it into the empty
+  // band under the pinned diff header (blended by reassemble in render()).
+  private deerEndScale = 3.85;
+  private deerEndY = 0.05;
   private readonly morphMatrix = new Matrix4();
   private readonly journeyCopies: readonly HTMLElement[];
   // The footer remains a scroll-revealed DOM rail, while the animal ending has
@@ -157,6 +204,7 @@ class Experience {
   private readonly ending = new EndingStateMachine();
   private endingReportedKind: EndingStateKind | null = null;
   private endingReportedBucket = -1;
+  private publishedEndingMorph = -1;
   private journeyAnchors: readonly number[] = [];
   private scrollPosition = 0;
   private scrollTarget = 0;
@@ -172,6 +220,7 @@ class Experience {
   private diagnosticsFrozen = false;
   private diagnosticToneOverride: 0 | 1 | null = null;
   private caseView: ThreadCaseView = { kind: "index" };
+  private copySettling = false;
   private trailMode: TrailMode = { kind: "direct" };
   // Reused per-frame carriers: render() mutates these instead of allocating a
   // fresh object each frame (contract 6). The consumers read them synchronously
@@ -196,6 +245,7 @@ class Experience {
     morphOn: 0,
     morphMatrix: this.morphMatrix,
     morphFade: 0,
+    reassemble: 0,
     paper: 0,
     prism: 0,
     splitX: 0,
@@ -230,8 +280,16 @@ class Experience {
     );
     this.geometryScene.add(this.organism.root);
     // Journey state 1 (about) is where the hero metamorphosis lands, so the
-    // deer flies its glyphs onto that state's real strand centerlines.
-    this.glyphDeer = createGlyphBlockDeer(deerSource, this.organism.strandCenters(1));
+    // deer flies its glyphs onto that state's real strand centerlines. The
+    // footer reassembly flies them back FROM the last project machine's
+    // strands — the nuke trefoil the viewer watches erode — so the ending
+    // reads trefoil -> glyph stream -> deer, one material (2026-07-16 night,
+    // user-directed N7; supersedes the contact-cloud source).
+    this.glyphDeer = createGlyphBlockDeer(
+      deerSource,
+      this.organism.strandCenters(1),
+      this.organism.strandCenters(VISUAL_LAYOUT.journeyState(PROJECTS.length - 1)),
+    );
     this.geometryScene.add(this.glyphDeer.root);
     this.ambientField = createHeroAmbientField(this.camera);
     this.geometryScene.add(this.ambientField.root);
@@ -245,6 +303,10 @@ class Experience {
     this.bindEvents();
     this.resize();
     this.handleScroll();
+    // A restored scroll (pageshow, deep link) must not glide the follower in
+    // from 0 through every intermediate journey state on the first frame.
+    this.scrollPosition = this.scrollTarget;
+    this.previousScrollPosition = this.scrollTarget;
   }
 
   static async start(): Promise<Experience> {
@@ -270,6 +332,11 @@ class Experience {
       experience.activate();
       experience.installDiagnostics();
       document.documentElement.dataset.experienceReady = "true";
+      // The ready flip activates the pinned work-stage layout; anchors and
+      // pin windows measured during construction saw the static fallback
+      // boxes. The synthetic resize re-measures every consumer (this
+      // experience and site-chrome) — the pageshow pattern in bootstrap.ts.
+      window.dispatchEvent(new Event("resize"));
       gsap.to(experience.loader, {
         autoAlpha: 0,
         duration: experience.reducedMotion.matches ? 0.01 : 0.8,
@@ -542,6 +609,9 @@ class Experience {
       this.pointerTarget.set(0, 0);
     }
     this.syncTrailMode();
+    // The preference flips the work section between the pinned stage and the
+    // static fallback layout — the journey anchors move with it.
+    this.measureJourney();
     this.requestRender();
   };
 
@@ -579,7 +649,10 @@ class Experience {
     // mobile framing on the same side of the line as the layout (2026-07-14).
     this.mobile = width < 832;
     this.syncTrailMode();
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, this.mobile ? 1 : 1.35);
+    // Mobile renders at up to 2x: the machines are full-band compositions
+    // there now (W2) and the 1x cap left their glyph sprites as mush on 3x
+    // phones. The point/line workload holds this budget.
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, this.mobile ? 2 : 1.35);
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
@@ -600,12 +673,61 @@ class Experience {
     // fills the black panel — antlers near the top edge, legs bleeding past the
     // bottom — instead of a right-half illustration. World width scales with
     // aspect, so the offset must too or the deer drifts on wide screens.
-    // Mobile: the deer lives in the black band under the stacked paper copy
-    // block (~384px tall), so it sits lower and smaller than the desktop
-    // framing to keep head + antlers inside the band.
-    this.deerScale = this.mobile ? 2.7 : 5.45;
-    this.deerX = this.mobile ? 0 : 1.15 * this.camera.aspect;
-    this.deerY = this.mobile ? -1.12 : -0.12;
+    // Mobile (W2; one-ground 2026-07-17): the deer contain-fits the band
+    // under the stacked hero copy, measured from the copy's real bottom —
+    // the old fixed -1.12 offset parked most of the deer behind the copy,
+    // leaving a crown sliver that read as noise at the fold. Copy and deer
+    // now share one black ground, but the band still starts below the copy
+    // so geometry never crosses the readout.
+    if (this.mobile) {
+      const heroCopy = document.querySelector<HTMLElement>(".chapter-copy--hero");
+      const height = Math.max(1, window.innerHeight);
+      const copyBottom = heroCopy === null
+        ? height * 0.6
+        : heroCopy.getBoundingClientRect().bottom + window.scrollY;
+      const bandTop = clamp(copyBottom, 0, height * 0.85);
+      const bandHeight = height - bandTop;
+      // Mirror the render-time mobile camera modifiers on the hero state
+      // (organism update(): cameraZ 10.6 * 1.05, fov 33 + 4).
+      const halfH = Math.tan((37 * Math.PI) / 360) * (10.6 * 1.05);
+      const worldPerPx = (2 * halfH) / height;
+      this.deerScale = bandHeight * 0.92 * worldPerPx;
+      this.deerX = 0;
+      this.deerY = (1 - ((bandTop + bandHeight / 2) / height) * 2) * halfH;
+      // THE DIFF ending: the reassembled deer / wolf is the footer's
+      // signature, so it owns the whole clear stage between the pinned diff
+      // header and the colophon trailer, measured live like the hero band
+      // above (offset* geometry, so the header's reveal translate and the
+      // colophon stagger never skew it). The old fixed 19-46svh band parked
+      // the animal small in the upper middle with a ~24svh void over the
+      // trailer on 390x844. 1.5rem breathing seams on both edges; the
+      // near-square deer frame also caps at 0.92 viewport width so antlers
+      // never bleed off a 390px screen. tests/e2e/ending.spec.ts reads the
+      // published data-ending-band — the frame the animal actually spans.
+      const width = Math.max(1, window.innerWidth);
+      const header = document.querySelector<HTMLElement>(".ending-header");
+      const colophon = document.querySelector<HTMLElement>(".site-footer__identity");
+      const seam = 24;
+      const stageTop = header === null
+        ? height * 0.19
+        : header.offsetTop + header.offsetHeight + seam;
+      const stageBottom = colophon === null || this.footer === null
+        ? height * 0.46
+        : height - this.footer.offsetHeight + colophon.offsetTop - seam;
+      const stagePx = Math.min(stageBottom - stageTop, width * 0.92);
+      const stageCenter = (stageTop + stageBottom) / 2;
+      this.deerEndScale = stagePx * worldPerPx;
+      this.deerEndY = (1 - (stageCenter / height) * 2) * halfH;
+      document.documentElement.dataset.endingBand =
+        `${Math.round(stageCenter - stagePx / 2)},${Math.round(stageCenter + stagePx / 2)}`;
+    } else {
+      this.deerScale = 5.45;
+      this.deerX = 1.15 * this.camera.aspect;
+      this.deerY = -0.12;
+      this.deerEndScale = this.deerScale;
+      this.deerEndY = this.deerY;
+      delete document.documentElement.dataset.endingBand;
+    }
     this.glyphDeer.root.scale.setScalar(this.deerScale);
     this.glyphDeer.root.position.set(this.deerX, this.deerY, 0);
     // Storm spawn ellipse: the viewport half-extents at the deer's plane,
@@ -622,26 +744,131 @@ class Experience {
 
   private measureJourney(): void {
     const maximum = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    // ONE pinned work stage: the grid-stacked project articles all read the
+    // same container box, so their anchors live on the container's time axis
+    // instead — beat i is exact at the center of its slice of the travel.
+    const workStage = measureWorkStage();
     this.journeyAnchors = this.journeyNodes.map((node, index) => {
       if (index === 0) return 0;
       if (index === this.journeyNodes.length - 1) return maximum;
+      if (workStage !== null) {
+        const beat = workStage.articles.indexOf(node);
+        if (beat !== -1) {
+          return clamp(workBeatStart(workStage, beat + 0.5), 0, maximum);
+        }
+      }
       const bounds = node.getBoundingClientRect();
       const center = window.scrollY + bounds.top + bounds.height / 2 - window.innerHeight / 2;
       return clamp(center, 0, maximum);
     });
+    // Pinned beats fade in place, never mid-ride: the anchor-distance windows
+    // do not know where the sticky pin actually starts and ends (that moves
+    // with section heights, copy heights and the viewport), so each beat's
+    // window is measured from its real pin travel — same geometry as
+    // project-index.ts wireBeatScrub — and registered in position units.
+    // Stage-covered nodes (the intro rides the container's time axis as beat
+    // 0 now) get their windows from the work-stage loop below instead.
+    const pinWindows = new Map<number, JourneyPinWindow>();
+    this.journeyNodes.forEach((node, index) => {
+      if (workStage !== null && workStage.articles.includes(node)) return;
+      const body = node.querySelector<HTMLElement>(PINNED_BEAT_COPY_SELECTOR);
+      if (body === null) return;
+      const bodyStyle = getComputedStyle(body);
+      // A body that does not pin has no stationary travel to measure — the
+      // about copy matches the selector but is only sticky ≤52rem.
+      if (bodyStyle.position !== "sticky") return;
+      const travel = node.offsetHeight - body.offsetHeight;
+      if (travel <= (PIN_EDGE_PX + PIN_HYSTERESIS_PX) * 2) return;
+      const stickyTop = Number.parseFloat(bodyStyle.top) || 0;
+      const pinStart = window.scrollY + node.getBoundingClientRect().top - stickyTop;
+      const inset = PIN_EDGE_PX + PIN_HYSTERESIS_PX;
+      // The about beat opens with a copy-free stretch of pin travel where the
+      // deer→organism morph owns the stage; its copy engages past that hold.
+      const lowInset = body.classList.contains("chapter-copy--profile")
+        ? Math.max(inset, travel * ABOUT_MORPH_HOLD)
+        : inset;
+      pinWindows.set(index, {
+        releaseLow: this.journeyPositionAt(pinStart + lowInset - PIN_HYSTERESIS_PX, index),
+        engageLow: this.journeyPositionAt(pinStart + lowInset, index),
+        engageHigh: this.journeyPositionAt(pinStart + travel - inset, index),
+        releaseHigh: this.journeyPositionAt(pinStart + travel - PIN_EDGE_PX, index),
+      });
+    });
+    // Work-stage beats: the bodies stand still across the whole axis, so
+    // each window sits strictly inside its slice — the insets keep adjacent
+    // windows disjoint in time (the compositions share one place now) and
+    // keep the first/last window inside the section, so entry and exit ride
+    // only ever moves invisible copy.
+    if (workStage !== null) {
+      const releaseInset = workStage.slice * WORK_BEAT_INSET;
+      const engageInset = releaseInset + PIN_HYSTERESIS_PX;
+      workStage.articles.forEach((article, beat) => {
+        const index = this.journeyNodes.indexOf(article);
+        if (index === -1) return;
+        const start = workBeatStart(workStage, beat);
+        pinWindows.set(index, {
+          releaseLow: this.journeyPositionAt(start + releaseInset, index),
+          engageLow: this.journeyPositionAt(start + engageInset, index),
+          engageHigh: this.journeyPositionAt(start + workStage.slice - engageInset, index),
+          releaseHigh: this.journeyPositionAt(start + workStage.slice - releaseInset, index),
+        });
+      });
+    }
+    // Contact (≤52rem): the copy is sticky inside the runway wrapper — the
+    // section's first grid row — so its pin window is the wrapper's travel,
+    // same geometry as the loop above. Desktop never matches (the copy stays
+    // position:relative there) and keeps the fallback final window.
+    const contactRunway = this.journeyNodes.at(-1)
+      ?.querySelector<HTMLElement>(":scope > .contact-runway");
+    const contactCopy = contactRunway
+      ?.querySelector<HTMLElement>(".chapter-copy--contact");
+    if (contactRunway != null && contactCopy != null) {
+      const copyStyle = getComputedStyle(contactCopy);
+      const travel = contactRunway.offsetHeight - contactCopy.offsetHeight;
+      if (copyStyle.position === "sticky"
+        && travel > (PIN_EDGE_PX + PIN_HYSTERESIS_PX) * 2) {
+        const index = this.journeyNodes.length - 1;
+        const pinStart = window.scrollY + contactRunway.getBoundingClientRect().top
+          - (Number.parseFloat(copyStyle.top) || 0);
+        const inset = PIN_EDGE_PX + PIN_HYSTERESIS_PX;
+        pinWindows.set(index, {
+          releaseLow: this.journeyPositionAt(pinStart + PIN_EDGE_PX, index),
+          engageLow: this.journeyPositionAt(pinStart + inset, index),
+          engageHigh: this.journeyPositionAt(pinStart + travel - inset, index),
+          releaseHigh: this.journeyPositionAt(pinStart + travel - PIN_EDGE_PX, index),
+        });
+      }
+    }
+    setJourneyPinWindows(pinWindows);
+    syncWorkBandTop(workStage);
+  }
+
+  // Inverse of getJourneyProgress around one anchor: a scroll offset mapped
+  // into the piecewise-linear position scale, capped at the neighbor anchors.
+  private journeyPositionAt(scrollY: number, index: number): number {
+    const anchor = this.journeyAnchors[index] ?? 0;
+    if (scrollY < anchor) {
+      const previous = this.journeyAnchors[index - 1] ?? anchor;
+      return index - clamp((anchor - scrollY) / Math.max(1, anchor - previous));
+    }
+    const next = this.journeyAnchors[index + 1] ?? anchor;
+    return index + clamp((scrollY - anchor) / Math.max(1, next - anchor));
   }
 
   private updateCopy(position: number): void {
     if (this.reducedMotion.matches) {
+      this.copySettling = false;
       this.resetCopy();
       return;
     }
+    let settling = false;
     this.journeyCopies.forEach((copy, index) => {
       // The final moment (contact) is anchored at max scroll; its copy resolves
       // on a wider window so it reaches full contrast while still framed
       // (see journey-copy-motion.ts).
       const isFinal = index === this.journeyCopies.length - 1;
-      const { opacity, offsetY } = resolveJourneyCopyMotion(position, index, isFinal);
+      const motion = resolveJourneyCopyMotion(position, index, isFinal);
+      const { opacity, offsetY } = motion;
       // The hero copy (index 0) also gates on the intro reveal channel so the
       // ink registers only after the sheet has printed across the column. On
       // mobile the entrance is CSS-staged, not reveal-driven, so it stays full.
@@ -649,13 +876,19 @@ class Experience {
         ? opacity * this.introChannels.reveal
         : opacity;
       const hidden = revealed < 0.08;
+      const midFlight = revealed > 0.002 && revealed < 0.998;
+      settling ||= motion.settling;
       copy.style.opacity = revealed.toFixed(3);
       copy.style.transform = `translate3d(0, ${offsetY.toFixed(2)}px, 0)`;
-      copy.style.willChange = revealed > 0.002 && revealed < 0.998
-        ? "transform, opacity"
-        : "auto";
+      copy.style.willChange = midFlight ? "transform, opacity" : "auto";
       copy.style.pointerEvents = hidden ? "none" : "";
     });
+    // The latch settle is a 150ms wall-clock tween: a programmatic jump that
+    // lands and rests in a single frame (skip link, scrollIntoView, tests)
+    // used to freeze every mid-flight copy at its first written value because
+    // nothing pumped another render. render() keeps a frame scheduled while
+    // any group is mid-settle; binary rest values end the pump on their own.
+    this.copySettling = settling;
   }
 
   private resetCopy(): void {
@@ -687,7 +920,6 @@ class Experience {
     const progress = snapshot.progress.toFixed(3);
     document.documentElement.dataset.endingState = snapshot.kind;
     document.documentElement.dataset.endingProgress = progress;
-    document.documentElement.style.setProperty("--ending-morph", progress);
     if (this.footer !== null) {
       this.footer.dataset.endingState = snapshot.kind;
       this.footer.dataset.endingProgress = progress;
@@ -724,7 +956,28 @@ class Experience {
     // one-frame lag between the DOM paint and the WebGL/CSS-var choreography.
     const maximum = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     this.scrollTarget = clamp(window.scrollY, 0, maximum);
-    this.scrollPosition = this.scrollTarget;
+    // Touch scroll is native (the scroll engine smooths wheel only), so the
+    // scrollY sampled here arrives in uneven 25-50ms steps on phone-class
+    // CPUs — 0.03-0.09 journey units per frame during a flick, wider than the
+    // ~0.1 material bridge pulses, so the metamorphosis played as flashes.
+    // Mobile therefore consumes a damped follower (tau ~83ms; time-based, so
+    // a hitchy frame never doubles the visual step) and needsImmediateFrame
+    // below keeps the loop hot until it settles. Response 12 measured on
+    // captured 390x844 touch traces: velocity jerk 0.205->0.104 (4x CPU)
+    // and 0.620->0.181 (fast flick) state/s per frame, settle tail ~440ms,
+    // peak lag 0.21 state units at 4000px/s — a critically damped spring at
+    // the same lag budget measured no smoother. Jumps past 1.5 viewports are
+    // teleports (skip link, case restore), not scrolling. Desktop stays raw:
+    // Lenis already eases wheel input there and double-smoothing would lag
+    // it. Reduced motion stays raw too — no new motion.
+    const smoothTouch = this.mobile && !this.reducedMotion.matches && !this.diagnosticsFrozen;
+    this.scrollPosition = !smoothTouch
+      || Math.abs(this.scrollTarget - this.scrollPosition) > window.innerHeight * 1.5
+      ? this.scrollTarget
+      : damp(this.scrollPosition, this.scrollTarget, 12, delta);
+    if (Math.abs(this.scrollTarget - this.scrollPosition) < 0.25) {
+      this.scrollPosition = this.scrollTarget;
+    }
     const scrollDelta = this.scrollPosition - this.previousScrollPosition;
     this.previousScrollPosition = this.scrollPosition;
     // Deltas past half a viewport in one frame are teleports (index nav
@@ -749,29 +1002,50 @@ class Experience {
       : rawStatePosition;
     this.updateCopy(statePosition);
 
-    // "THE DIFF" ending: across the final journey segment the scattered contact
-    // cloud re-converges into the deer. Once the document is actually at its
+    // "THE DIFF" ending: across the final journey segment the nuke machine's
+    // glyphs re-converge into the deer. Once the document is actually at its
     // bottom, a separate timed controller owns the deer -> wolf change so the
     // user never has to hunt for another few pixels of scroll.
     const endingApproach = clamp(statePosition - (this.journeyNodes.length - 2));
-    const endingEnabled = !this.mobile
-      && !this.reducedMotion.matches
+    const endingEnabled = !this.reducedMotion.matches
       && !this.diagnosticsFrozen
       && this.caseView.kind !== "case";
     const endingAtBottom = this.isAtDocumentEnd();
     const endingSnapshot = this.ending.update(timestamp, endingAtBottom, endingEnabled);
     this.publishEnding(endingSnapshot);
-    this.organism.setContactResolve(smooth(endingApproach / 0.85));
+    // The diff header's morph meter and ignite ride this scalar; unlike the
+    // bucketed dataset/event publish above it must fill continuously, so it
+    // is written per frame (guarded, so idle frames never touch style).
+    if (endingSnapshot.progress !== this.publishedEndingMorph) {
+      this.publishedEndingMorph = endingSnapshot.progress;
+      document.documentElement.style.setProperty(
+        "--ending-morph",
+        endingSnapshot.progress.toFixed(3),
+      );
+    }
+    // The machine's erosion completes at 0.62 of the approach: fully dissolved
+    // before its geometry blend smears trefoil -> contact cloud (rawMix 0.42+)
+    // and before the theme flip at 0.5, so the seam never shows a half-morphed
+    // gray smear — the visible organism is only ever the eroding trefoil, and
+    // past the flip the dark stage belongs to the condensing deer.
+    this.organism.setContactResolve(smooth(endingApproach / 0.62));
 
-    const motionEnabled = !this.mobile
-      && !this.reducedMotion.matches
+    // Split motion gating (W2): the machines' semantic animation plays on
+    // touch too — only the pointer prism/tilt stays desktop-only (trailMode
+    // and the per-axis pointer gates already handle that). Reduced motion
+    // still freezes everything.
+    const motionEnabled = !this.reducedMotion.matches
       && !this.diagnosticsFrozen
       && !document.hidden
       && document.documentElement.dataset.indexOpen !== "true";
     // Ambient drift and the deer's flicker/idle-float/survivor-slide ride one
     // gated clock, frozen alongside the organism's motion so freezeMotion
-    // probes read bit-identical frames.
-    if (motionEnabled) this.motionTime += delta;
+    // probes read bit-identical frames. Mobile case pages run it at half
+    // rate — one quiet ambient motion that must not distract from reading.
+    if (motionEnabled) {
+      this.motionTime += delta
+        * (this.mobile && this.caseView.kind === "case" ? 0.5 : 1);
+    }
     this.frameState.statePosition = statePosition;
     this.frameState.mobile = this.mobile;
     this.frameState.time = timestamp / 1_000;
@@ -868,6 +1142,27 @@ class Experience {
     // fades over the next stretch of scroll (uMorphFade), so the deer's
     // characters visibly become the organism instead of dissolving beside
     // it; the deer root therefore stays visible until they are gone.
+    // Reassembly: over the final segment each glyph winds its own exit
+    // channels (scatter, survivor fade — saturated to "streamed away" by now)
+    // back to the assembled pose, crown first, inside the shader's staggered
+    // uReassemble windows — a positional build spread across the whole
+    // approach, not a gate that pops the set in at once. Pure functions of
+    // endingApproach (endingReassemble / endingPoseSettle), so scrolling up
+    // scatters them again along the same path. Mobile waits for the pose lift
+    // below before building, so glyphs only ever materialize at the settled
+    // stage instead of sliding up with a half-built animal.
+    const reassemble = endingReassemble(endingApproach, this.mobile);
+    // Mobile ending reframe: the approach lifts the animal from the hero band
+    // pose into the footer's clear band (layoutGlyphDeer) on an early-settling
+    // curve, so the frame is in place before glyph mass appears and the deer /
+    // wolf never forms behind the footer links. Desktop end pose equals the
+    // hero pose, so this is a no-op there.
+    const poseSettle = endingPoseSettle(endingApproach);
+    this.glyphDeer.root.scale.setScalar(
+      this.deerScale + (this.deerEndScale - this.deerScale) * poseSettle,
+    );
+    this.glyphDeer.root.position.y =
+      this.deerY + (this.deerEndY - this.deerY) * poseSettle;
     this.organism.root.updateMatrix();
     this.glyphDeer.root.updateMatrix();
     this.morphMatrix
@@ -876,14 +1171,6 @@ class Experience {
       .multiply(this.organism.root.matrix);
     const morphOn = this.mobile || this.reducedMotion.matches ? 0 : 1;
     const morphFade = clamp((statePosition - 1.02) / 0.3);
-    // Reassembly: over the final segment the deer's exit channels (scatter,
-    // morph, survivor fade — all saturated to "streamed away" by now) are wound
-    // back to their assembled-pose values, so the shed glyphs fly back into the
-    // silhouette instead of popping. reassemble is a pure function of
-    // endingApproach, so scrolling up scatters them again along the same path;
-    // reassembleGate multiplies each saturated channel down to 0 as it arrives.
-    const reassemble = smooth(endingApproach);
-    const reassembleGate = 1 - reassemble;
     this.glyphDeer.root.visible = this.caseView.kind !== "case"
       && (deerScatter < 0.98 || (morphOn === 1 && morphFade < 1)
         || endingApproach > 0 || endingSnapshot.progress > 0);
@@ -895,11 +1182,16 @@ class Experience {
     // uPrism which is already 0 in those modes.
     this.deerState.stormOn = this.mobile || this.reducedMotion.matches ? 0 : 1;
     this.deerState.pulse = this.introChannels.pulse;
-    this.deerState.scatter = deerScatter * reassembleGate;
-    this.deerState.morph = smooth((deerScatter - 0.34) / 0.46) * reassembleGate;
+    this.deerState.scatter = deerScatter;
+    this.deerState.morph = smooth((deerScatter - 0.34) / 0.46);
     this.deerState.morphOn = morphOn;
-    this.deerState.morphFade = morphFade * reassembleGate;
-    this.deerState.paper = inversion;
+    this.deerState.morphFade = morphFade;
+    this.deerState.reassemble = reassemble;
+    // Over the ending the deer's ink snaps with the theme flip instead of
+    // lerping through it: mix(light, dark, 0.5) equals the mid-flip page gray,
+    // so a smooth ramp made the half-built deer vanish into the background for
+    // the width of the flip. Elsewhere the smooth inversion stands.
+    this.deerState.paper = endingApproach > 0 ? (inversion >= 0.5 ? 1 : 0) : inversion;
     this.deerState.prism = this.trailMode.kind === "interactive" ? 1 : 0;
     this.deerState.splitX = splitX;
     // The timed ending starts only after the deer has landed at the document
@@ -930,6 +1222,8 @@ class Experience {
       || endingSnapshot.needsFrame
       || this.pixelTrail.hasEnergy()
       || this.scrollPrismEnergy > 0.004
+      || this.scrollPosition !== this.scrollTarget
+      || this.copySettling
       || isEngineAnimating();
     if (!this.reducedMotion.matches && needsImmediateFrame) {
       this.requestRender();
@@ -1006,6 +1300,20 @@ class Experience {
       getRendererTextureCount: () => this.renderer.info.memory.textures,
       probeGlyphRendererStateRestoration: () => this.probeGlyphRendererStateRestoration(),
       requestFrame: () => this.requestRender(),
+      // The touch scroll follower's observable pair: specs assert the
+      // consumed position trails the raw target smoothly instead of stepping.
+      readScrollSmoothing: () => ({
+        target: this.scrollTarget,
+        position: this.scrollPosition,
+      }),
+      readOrganismPose: () => ({
+        statePosition: this.frameState.statePosition,
+        x: this.organism.root.position.x,
+        y: this.organism.root.position.y,
+        scale: this.organism.root.scale.x,
+        cameraZ: this.camera.position.z,
+        cameraFov: this.camera.fov,
+      }),
     };
   }
 

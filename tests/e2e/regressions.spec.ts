@@ -10,6 +10,30 @@ async function waitForExperience(page: Page): Promise<void> {
   ).toBe("true");
 }
 
+// ONE pinned work stage: the grid-stacked project articles span the whole
+// container, so a beat is reached by landing mid-slice on the container's
+// time axis (rect math still applies to the static fallback layout).
+async function centerProjectBeat(page: Page, slug: string): Promise<void> {
+  await page.evaluate((value) => {
+    const article = document.getElementById(`project-${value}`);
+    const container = document.querySelector(".project-index");
+    if (article === null || !(container instanceof HTMLElement)) {
+      throw new Error(`Missing section: project-${value}`);
+    }
+    if (article.offsetHeight >= container.offsetHeight - 1) {
+      const layers = Array.from(container.querySelectorAll(".work-intro, .project"));
+      const beat = layers.indexOf(article);
+      const travel = container.offsetHeight - innerHeight;
+      const start = scrollY + container.getBoundingClientRect().top;
+      scrollTo(0, start + (travel / layers.length) * (beat + 0.5));
+      return;
+    }
+    const rect = article.getBoundingClientRect();
+    scrollTo(0, scrollY + rect.top + rect.height / 2 - innerHeight / 2);
+  }, slug);
+  await page.waitForTimeout(700);
+}
+
 async function journeyAnchors(page: Page): Promise<readonly number[]> {
   return page.evaluate(() => {
     const maximum = document.documentElement.scrollHeight - innerHeight;
@@ -137,7 +161,7 @@ test("project chrome starts after the data-driven index is mounted", async ({ pa
   await page.goto("/");
   await waitForExperience(page);
 
-  await page.locator('[data-project="tiny-spec"]').scrollIntoViewIfNeeded();
+  await centerProjectBeat(page, "tiny-spec");
   await expect(page.locator("[data-chrome-section]")).toHaveText("tiny-spec");
   await expect(page.locator("[data-chrome-mode]")).toHaveText("plan / build");
 });
@@ -216,7 +240,8 @@ test("case view receives focus immediately and restores the trigger on close", a
 
   const trigger = page.locator('[data-case-trigger="diffgazer"]');
   const footer = page.locator(".site-footer");
-  await trigger.scrollIntoViewIfNeeded();
+  // Land mid-slice so the beat's copy is engaged before the trigger click.
+  await centerProjectBeat(page, "diffgazer");
   await expect(footer).toHaveAttribute("data-revealed", "false");
   await expect.poll(() => footer.evaluate((element) => element.inert)).toBe(true);
   await trigger.click();
@@ -271,7 +296,7 @@ test("mobile project copy clears the fixed header before its title enters", asyn
   await page.goto("/");
   await waitForExperience(page);
   await page.waitForTimeout(2_700);
-  await page.locator('[data-project="diffgazer"]').scrollIntoViewIfNeeded();
+  await centerProjectBeat(page, "diffgazer");
   await page.waitForTimeout(320);
 
   const spacing = await page.evaluate(() => {

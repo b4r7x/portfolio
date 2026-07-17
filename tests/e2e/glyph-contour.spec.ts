@@ -32,6 +32,14 @@ declare global {
       getRendererTextureCount(): number;
       probeGlyphRendererStateRestoration(): boolean;
       requestFrame(): void;
+      readOrganismPose(): {
+        readonly statePosition: number;
+        readonly x: number;
+        readonly y: number;
+        readonly scale: number;
+        readonly cameraZ: number;
+        readonly cameraFov: number;
+      };
     };
   }
 }
@@ -82,8 +90,27 @@ async function scrollJourneyTo(page: Page, selector: string): Promise<void> {
   await page.locator(selector).evaluate((element) => {
     if (!(element instanceof HTMLElement)) throw new Error("Journey target is unavailable.");
     const maximum = document.documentElement.scrollHeight - innerHeight;
-    const bounds = element.getBoundingClientRect();
-    const center = scrollY + bounds.top + bounds.height / 2 - innerHeight / 2;
+    // ONE pinned work stage: the grid-stacked layers span the whole container,
+    // so a target's rect no longer localizes the beat — resolve the target to
+    // its owning layer (#work-directory sits inside the .work-intro layer,
+    // beat 0) and land mid-slice on the container's time axis instead.
+    let center: number | null = null;
+    const layer = element.closest<HTMLElement>(".work-intro, .project") ?? element;
+    const container = layer.closest(".project-index");
+    if (container instanceof HTMLElement
+      && layer.offsetHeight >= container.offsetHeight - 1) {
+      const layers = Array.from(container.querySelectorAll(".work-intro, .project"));
+      const beat = layers.indexOf(layer);
+      if (beat !== -1) {
+        const travel = container.offsetHeight - innerHeight;
+        center = scrollY + container.getBoundingClientRect().top
+          + (travel / layers.length) * (beat + 0.5);
+      }
+    }
+    if (center === null) {
+      const bounds = element.getBoundingClientRect();
+      center = scrollY + bounds.top + bounds.height / 2 - innerHeight / 2;
+    }
     const previousScrollBehavior = document.documentElement.style.scrollBehavior;
     document.documentElement.style.scrollBehavior = "auto";
     scrollTo(0, Math.max(0, Math.min(maximum, center)));
@@ -188,8 +215,11 @@ test("exposes contour diagnostics only through the explicit query mode", async (
   })).toBe(true);
 
   await page.goto("/");
+  // Same readiness wait as waitForExperience: the default 5s poll flakes on
+  // a loaded machine while the plain page warms up (~11s observed).
   await expect.poll(
     () => page.locator("html").getAttribute("data-experience-ready"),
+    { timeout: 15_000 },
   ).toBe("true");
   expect(await page.evaluate(() => window.__portfolioDiagnostics)).toBeUndefined();
 });
@@ -465,6 +495,220 @@ test("keeps the work-index status band free of organism ink at desktop widths", 
 });
 // ═══════════════════════════ end rez-W1a block ══════════════════════════════
 
+// ═══════════════════════════════════════════════════════════════════════════
+// 2026-07-16 night — N9 fix pass (profile record vs about/x-ray ribbon).
+// DENSITY CONTRACT like the rez-W1a block above, at mobile width. The record
+// grew to seven rows (N9) and no longer fits over the ribbon at 390x844, so
+// thread-organism's update() rides the ribbon below the record's bottom rule
+// while the record is READABLE — "every line readable" (direction doc).
+// 2026-07-17 (pinned about beat): the composition pins for the whole hold, so
+// the record no longer parks at arbitrary viewport fractions — the sweep now
+// samples scroll positions across the inked stretch of the measured pin
+// travel, asserting the copy is actually resolved at each (the clamp is
+// ink-gated now; an uninked record carries no readability contract).
+// ═══════════════════════════════════════════════════════════════════════════
+test("keeps the profile record rows free of organism ink at mobile width", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  type RecordMetrics = {
+    readonly fraction: number;
+    readonly ink: number;
+    readonly band: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+    readonly bandPixels: number;
+    readonly bandInkPixels: number;
+    readonly bandInkRatio: number;
+    readonly organismInkPixels: number;
+  };
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  await waitForExperience(page);
+  await freezeMotion(page);
+
+  const sweep: RecordMetrics[] = [];
+  for (const fraction of [0.5, 0.62, 0.75, 0.88]) {
+    const metrics = await page.evaluate(async (frac): Promise<RecordMetrics> => {
+      const api = window.__portfolioDiagnostics;
+      const canvas = document.querySelector("#experience-canvas");
+      const facts = document.querySelector(".profile-facts");
+      if (api === undefined || !(canvas instanceof HTMLCanvasElement) || facts === null) {
+        throw new Error("Diagnostics, canvas, or profile facts are unavailable.");
+      }
+      const gl = canvas.getContext("webgl2");
+      if (gl === null) throw new Error("WebGL2 is unavailable.");
+
+      // The about pin travel, measured like main.ts measureJourney: the copy
+      // body is sticky, so the record stands still from pinStart for
+      // (section - body) of scroll. frac lands inside the inked hold.
+      const section = document.querySelector("#about");
+      const body = document.querySelector(".chapter-copy--profile");
+      if (!(section instanceof HTMLElement) || !(body instanceof HTMLElement)) {
+        throw new Error("About pin geometry is unavailable.");
+      }
+      const travel = section.offsetHeight - body.offsetHeight;
+      const pinStart = scrollY + section.getBoundingClientRect().top
+        - (Number.parseFloat(getComputedStyle(body).top) || 0);
+      const target = pinStart + travel * frac;
+      const previousScrollBehavior = document.documentElement.style.scrollBehavior;
+      document.documentElement.style.scrollBehavior = "auto";
+      scrollTo(0, Math.max(0, target));
+      dispatchEvent(new Event("scroll"));
+      document.documentElement.style.scrollBehavior = previousScrollBehavior;
+      // Let the damped scroll pose, the copy settle and the record clearance
+      // finish (the clamp rides the copy's 150ms print).
+      for (let frame = 0; frame < 60; frame += 1) {
+        api.requestFrame();
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 220));
+      api.requestFrame();
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+      const canvasRect = canvas.getBoundingClientRect();
+      const factsRect = facts.getBoundingClientRect();
+      const bandLeft = Math.max(canvasRect.left, factsRect.left - 4);
+      const bandRight = Math.min(canvasRect.right, factsRect.right + 4);
+      const bandTop = Math.max(canvasRect.top, factsRect.top - 4);
+      const bandBottom = Math.min(canvasRect.bottom, factsRect.bottom + 4);
+      const scale = gl.drawingBufferWidth / canvasRect.width;
+      const x = Math.floor((bandLeft - canvasRect.left) * scale);
+      const y = Math.floor((canvasRect.bottom - bandBottom) * scale);
+      const w = Math.floor((bandRight - bandLeft) * scale);
+      const h = Math.floor((bandBottom - bandTop) * scale);
+      if (w <= 0 || h <= 0) throw new Error("Record band does not intersect the canvas.");
+
+      const read = async (rx: number, ry: number, rw: number, rh: number): Promise<Uint8Array> => (
+        new Promise((resolve) => {
+          api.requestFrame();
+          requestAnimationFrame(() => {
+            const pixels = new Uint8Array(rw * rh * 4);
+            gl.readPixels(rx, ry, rw, rh, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+            resolve(pixels);
+          });
+        })
+      );
+
+      const band = await read(x, y, w, h);
+      const full = await read(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      let bandInkPixels = 0;
+      for (let offset = 3; offset < band.length; offset += 4) {
+        if (band[offset] > 8) bandInkPixels += 1;
+      }
+      let organismInkPixels = 0;
+      for (let offset = 3; offset < full.length; offset += 4) {
+        if (full[offset] > 8) organismInkPixels += 1;
+      }
+      const copy = document.querySelector<HTMLElement>(".chapter-copy--profile");
+      return {
+        fraction: frac,
+        ink: copy === null || copy.style.opacity === "" ? 1 : Number(copy.style.opacity),
+        band: { x, y, w, h },
+        bandPixels: band.length / 4,
+        bandInkPixels,
+        bandInkRatio: bandInkPixels / (band.length / 4),
+        organismInkPixels,
+      };
+    }, fraction);
+    sweep.push(metrics);
+    // Precondition: the sample sits inside the inked hold — an invisible
+    // record would make the density assertion vacuous.
+    expect(metrics.ink, JSON.stringify(metrics)).toBeGreaterThan(0.9);
+    expect(metrics.bandInkRatio, JSON.stringify(metrics)).toBeLessThan(0.001);
+  }
+
+  // Non-vacuous: the ribbon must actually render somewhere in the sweep — the
+  // clearance rides it below the record, it must not blank it out.
+  expect(
+    Math.max(...sweep.map((metrics) => metrics.organismInkPixels)),
+    JSON.stringify(sweep),
+  ).toBeGreaterThan(10_000);
+  await testInfo.attach("profile record band density sweep", {
+    body: JSON.stringify(sweep, null, 2),
+    contentType: "application/json",
+  });
+  await context.close();
+});
+
+// 2026-07-17 — pinned about beat (user-directed: the deer→organism morph is
+// the payoff and plays on a held stage; the copy appears in place). The
+// contract, sampled across the measured pin travel at 390x844:
+//   - the pin opens copy-free (the morph beat) and the copy resolves to full
+//     ink deeper in the hold;
+//   - the organism's settled pose is STILL between consecutive samples —
+//     including across the statePosition-1 segment boundary, where the old
+//     max(stateTop) clamp reference popped the ribbon ~45px in one frame;
+//   - the one sanctioned move is the ink transition itself (the clamp rides
+//     the copy's 150ms print settle to duck below the record), so pairs
+//     where the ink changed are exempt from the stillness bound.
+test("holds the about morph stage still and resolves its copy in place at mobile width", async ({
+  browser,
+}) => {
+  test.setTimeout(60_000);
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  await waitForExperience(page);
+  await freezeMotion(page);
+
+  const samples = await page.evaluate(async () => {
+    const api = window.__portfolioDiagnostics;
+    if (api === undefined) throw new Error("Pose diagnostics are unavailable.");
+    const section = document.querySelector("#about");
+    const body = document.querySelector(".chapter-copy--profile");
+    if (!(section instanceof HTMLElement) || !(body instanceof HTMLElement)) {
+      throw new Error("About pin geometry is unavailable.");
+    }
+    const travel = section.offsetHeight - body.offsetHeight;
+    const pinStart = scrollY + section.getBoundingClientRect().top
+      - (Number.parseFloat(getComputedStyle(body).top) || 0);
+    document.documentElement.style.scrollBehavior = "auto";
+    const out: { sp: number; y: number; ink: number }[] = [];
+    for (let step = 0; step <= 16; step += 1) {
+      scrollTo(0, Math.max(0, pinStart + (travel * step) / 16));
+      dispatchEvent(new Event("scroll"));
+      api.freezeMotion(true);
+      api.requestFrame();
+      // Outlast the 150ms copy settle so every sample is a rested frame.
+      await new Promise<void>((resolve) => setTimeout(resolve, 230));
+      api.requestFrame();
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+      const pose = api.readOrganismPose();
+      out.push({
+        sp: pose.statePosition,
+        y: pose.y,
+        ink: body.style.opacity === "" ? 1 : Number(body.style.opacity),
+      });
+    }
+    return out;
+  });
+
+  const detail = JSON.stringify(samples);
+  // The pin opens as the copy-free morph stage and resolves to full ink.
+  expect(samples[0].ink, detail).toBeLessThan(0.05);
+  expect(Math.max(...samples.map((sample) => sample.ink)), detail).toBeGreaterThan(0.99);
+  let boundaryCovered = false;
+  for (let index = 1; index < samples.length; index += 1) {
+    const previous = samples[index - 1];
+    const current = samples[index];
+    if (Math.abs(current.ink - previous.ink) > 0.01) continue;
+    const delta = Math.abs(current.y - previous.y);
+    expect(delta, `${index}: ${detail}`).toBeLessThan(0.2);
+    if (previous.sp < 1 && current.sp >= 1) boundaryCovered = true;
+  }
+  // Non-vacuous: the sweep must cross the statePosition-1 boundary inside a
+  // constant-ink stretch — that crossing is where the old clamp popped.
+  expect(boundaryCovered, detail).toBe(true);
+  await context.close();
+});
+// ═══════════════════════════ end N9 record block ════════════════════════════
+
 test("boosts contour strength on paper", async ({ page }) => {
   await page.setViewportSize({ width: 1_440, height: 900 });
   await waitForExperience(page);
@@ -631,7 +875,8 @@ test("mobile, coarse, reduced-motion, and case modes hold no full mask target", 
   const casePage = await caseContext.newPage();
   await waitForExperience(casePage);
   expect((await getDiagnostics(casePage)).resourcesAllocated).toBe(true);
-  await casePage.locator('[data-project="diffgazer"]').scrollIntoViewIfNeeded();
+  await scrollJourneyTo(casePage, '[data-project="diffgazer"]');
+  await casePage.waitForTimeout(700);
   await casePage.locator('[data-case-trigger="diffgazer"]').click();
   await expect(casePage.locator("html")).toHaveAttribute("data-trail-mode", "direct");
   expect(await getDiagnostics(casePage)).toMatchObject({

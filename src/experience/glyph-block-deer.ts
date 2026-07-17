@@ -23,6 +23,7 @@ import {
 import { MeshSurfaceSampler } from "three/addons/math/MeshSurfaceSampler.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { clamp, smooth } from "./math";
 
 const ATLAS_GRID = 8;
 const ATLAS_CELL = 96;
@@ -46,10 +47,12 @@ const END_ADDITION_FRACTION = 0.16;
 const END_CLASS_TRAVEL = 0;
 const END_CLASS_DELETION = 1;
 const END_CLASS_ADDITION = 2;
-// 225 deg yaw. In pure profile the low-poly wolf reads as an arrow; the
-// three-quarter view gives a clear muzzle and ear and aims the snout left,
-// back toward where the deer stood. (Prototype iteration 2.)
-const WOLF_YAW = 3.93;
+// 240 deg yaw. At 225 the head sat too close to frontal and the muzzle
+// foreshortened into a blob; 240 is the near-profile where the muzzle, jaw
+// notch and both ears all separate, the flat neck cut stays edge-on and the
+// snout aims left, back toward where the deer stood. (Yaw sweep evidence:
+// .nuke/shots/wolf-yaw-fine.png.)
+const WOLF_YAW = 4.19;
 const WOLF_MODEL_URL = "3d/wolf_head.glb";
 
 export type GlyphBlockDeerState = {
@@ -64,6 +67,7 @@ export type GlyphBlockDeerState = {
   morphOn: number;
   morphMatrix: Matrix4;
   morphFade: number;
+  reassemble: number;
   paper: number;
   prism: number;
   splitX: number;
@@ -103,6 +107,25 @@ export function anatomyOrder(position: Vector3, seed: number): number {
   return Math.min(1, Math.max(0, order));
 }
 
+// THE DIFF reassembly timeline, shared by main's render wiring. The footer
+// approach is one overlapped sequence — machine erodes, glyphs stream, deer
+// condenses — with no dead beat and no teleport:
+//  - the end-pose blend settles early (mobile lifts the animal into its band
+//    before any glyph mass exists; on desktop end pose == hero pose, no-op);
+//  - desktop condenses across the whole segment, overlapping the erosion;
+//  - mobile's rain rewind waits for the settled pose, so a half-built deer
+//    never slides across the contact copy, and still lands exactly at 1 with
+//    the document bottom so the wolf morph always starts from a finished deer.
+export function endingPoseSettle(approach: number): number {
+  return smooth(clamp(approach / 0.38));
+}
+
+export function endingReassemble(approach: number, mobile: boolean): number {
+  return mobile
+    ? smooth(clamp((approach - 0.32) / 0.68))
+    : smooth(clamp(approach));
+}
+
 // Deterministic PRNG so the glyph cloud (fly-in directions, seeds, cells,
 // shades, sizes, release order) is identical on every load.
 function mulberry32(seed: number): () => number {
@@ -136,9 +159,11 @@ const vertexShader = /* glsl */ `
   uniform float uMorph;
   uniform float uMorphOn;
   uniform sampler2D uMorphTargets;
+  uniform sampler2D uReassembleTargets;
   uniform vec2 uMorphGrid;
   uniform mat4 uMorphMatrix;
   uniform float uMorphFade;
+  uniform float uReassemble;
   uniform float uWolfMorph;
   uniform vec3 uWolfCenter;
 
@@ -182,11 +207,30 @@ const vertexShader = /* glsl */ `
     // a ridge rather than a bloom; storm-gated so mobile/reduced never see it.
     vLock = uStormOn * pow(clamp(k * (1.0 - k) * 4.0, 0.0, 1.0), 2.5);
 
+    // THE DIFF reassembly (footer approach): each glyph rewinds its OWN exit
+    // channels inside a staggered window — crown first, hooves last — so the
+    // deer re-forms as a positional event spread across the whole segment
+    // instead of the old global gate, which pushed every glyph through the
+    // narrow scatter-top appearance windows at once (a blink). A pure
+    // function of uReassemble, so scrolling back up erodes along the same
+    // per-glyph path.
+    float build = smoothstep(
+      (1.0 - aFall) * 0.55,
+      (1.0 - aFall) * 0.55 + 0.45,
+      uReassemble
+    );
+    // Footer regather gate: engages with the first sliver of uReassemble and
+    // rides the whole reassembly, so the loom source swap, the on-loom tatter
+    // and the transit condensation below never leak into the mid-page morph.
+    float regather = smoothstep(0.0, 0.02, uReassemble);
+    float scatter = uScatter * (1.0 - build);
+    float morphFade = uMorphFade * (1.0 - build);
+
     // Scroll release: low glyphs let go first, so the deer erodes from the
     // legs upward and the antler contour is the last thing holding shape.
     // Everything below is a pure function of the uniforms, so scrubbing back
     // reassembles exactly.
-    float r = smoothstep(aFall * 0.55, aFall * 0.55 + 0.3, uScatter);
+    float r = smoothstep(aFall * 0.55, aFall * 0.55 + 0.3, scatter);
 
     // Metamorphosis progress: the thread organism materializes slightly
     // ahead of uMorph, so a released glyph leaves the fall and streams
@@ -217,9 +261,10 @@ const vertexShader = /* glsl */ `
     );
     vCell = mix(aCell, noiseCell, unsettled);
 
-    // Spin on the way in and while falling.
+    // Spin on the way in and while falling. The footer regather damps it:
+    // returning characters lay down into the deer instead of whirling home.
     float angle = (1.0 - k) * (aSeed - 0.5) * 6.0
-      + r * (aSeed - 0.5) * 14.0 * (1.0 - 0.85 * settle);
+      + r * (aSeed - 0.5) * 14.0 * (1.0 - 0.85 * settle) * (1.0 - 0.6 * regather);
     float ca = cos(angle);
     float sa = sin(angle);
     vec3 p = position;
@@ -234,8 +279,12 @@ const vertexShader = /* glsl */ `
     float shrink = mix(
       1.0 - smoothstep(0.55, 1.0, r),
       (1.0 - 0.4 * settle)
-        * (1.0 - smoothstep(0.86, 0.99, uScatter) * (1.0 - survivor))
-        * (1.0 - uMorphFade * survivor),
+        // Regathering glyphs ride the loom at near thread-dash scale so they
+        // read as the machine's own material, growing back to deer scale only
+        // as they detach and fly home (settle dies with r).
+        * (1.0 - 0.38 * settle * regather)
+        * (1.0 - smoothstep(0.86, 0.99, scatter) * (1.0 - survivor))
+        * (1.0 - morphFade * survivor),
       uMorphOn
     );
     vec3 center = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -275,8 +324,11 @@ const vertexShader = /* glsl */ `
     // them instead of raining out of the page.
     float drop = r * r;
     float budget = max(center.y + 0.88, 0.0);
+    // The regather squashes the plain fall (the mobile rewind path): the deer
+    // condenses from a tight halo inside its stage band instead of trailing a
+    // full-viewport rain column over the contact copy below.
     pos.y -= mix(
-      drop * (0.9 + aSeed * 0.9),
+      drop * (0.9 + aSeed * 0.9) * (1.0 - 0.55 * regather),
       budget * (0.78 + 0.2 * aSeed) * (1.0 - exp(-2.6 * drop)),
       uMorphOn
     );
@@ -295,12 +347,20 @@ const vertexShader = /* glsl */ `
     float tScaled = tSlot * (uMorphGrid.x - 1.0);
     float tBase = floor(tScaled);
     float rowV = (strandRow + 0.5) / uMorphGrid.y;
-    vec3 pA = texture2D(uMorphTargets, vec2((tBase + 0.5) / uMorphGrid.x, rowV)).xyz;
-    vec3 pB = texture2D(
-      uMorphTargets,
-      vec2((min(tBase + 1.0, uMorphGrid.x - 1.0) + 0.5) / uMorphGrid.x, rowV)
-    ).xyz;
-    vec3 loom = (uMorphMatrix * vec4(mix(pA, pB, tScaled - tBase), 1.0)).xyz;
+    vec2 uvA = vec2((tBase + 0.5) / uMorphGrid.x, rowV);
+    vec2 uvB = vec2((min(tBase + 1.0, uMorphGrid.x - 1.0) + 0.5) / uMorphGrid.x, rowV);
+    vec3 aboutSlot = mix(texture2D(uMorphTargets, uvA).xyz, texture2D(uMorphTargets, uvB).xyz, tScaled - tBase);
+    vec3 sourceSlot = mix(texture2D(uReassembleTargets, uvA).xyz, texture2D(uReassembleTargets, uvB).xyz, tScaled - tBase);
+    // Mid-page the loom is the about-state strands the organism rises into;
+    // over the footer the target swaps to the REASSEMBLY source — the nuke
+    // machine's strand lines, the trefoil the viewer is watching erode — so
+    // returning glyphs peel off the machine and fly home from it. The swap
+    // completes below uReassemble 0.02, before any glyph has re-materialized,
+    // so it is never seen as a jump. The seek below carries uMorphOn (via m),
+    // so this loom source is the interactive-desktop path; mobile and reduced
+    // motion re-form by rewinding the plain rain fall instead.
+    vec3 loomSlot = mix(aboutSlot, sourceSlot, regather);
+    vec3 loom = (uMorphMatrix * vec4(loomSlot, 1.0)).xyz;
     // Ease into the attractor with a swirling arc that peaks mid-transit and
     // dies as the glyph settles, so the stream reads as a current that lays
     // the characters down on their strands instead of smearing them.
@@ -325,18 +385,27 @@ const vertexShader = /* glsl */ `
       smoothstep(0.5, 0.95, r),
       max(
         mix(
-          smoothstep(0.8 + 0.16 * fract(aSeed * 29.3), 0.985, uScatter),
-          uMorphFade,
+          smoothstep(0.8 + 0.16 * fract(aSeed * 29.3), 0.985, scatter),
+          morphFade,
           survivor
         ),
-        0.35 * smoothstep(0.25, 0.7, r) * (1.0 - settle)
+        max(
+          0.35 * smoothstep(0.25, 0.7, r) * (1.0 - settle),
+          // Regather: a glyph waiting on the loom stays more than half eroded,
+          // matching the dimming machine texture it is part of, and only
+          // solidifies to full deer ink on the flight home.
+          0.55 * settle * regather
+        )
       ),
       uMorphOn
     );
     // The prism is a detachment pulse: chroma flares as a glyph lets go and
     // dies mid-fall, so the long transit stays monochrome. At rest the deer
-    // is pure monochrome too.
-    vFringe = smoothstep(0.04, 0.25, r) * (1.0 - smoothstep(0.45, 0.8, r));
+    // is pure monochrome too. The footer regather suppresses it — returning
+    // glyphs sweep r backwards through the same band, and the ending's only
+    // sanctioned chroma is the wolf apply snap (uEndPulse).
+    vFringe = smoothstep(0.04, 0.25, r) * (1.0 - smoothstep(0.45, 0.8, r))
+      * (1.0 - regather);
 
     // --------------------------------------------------------------------
     //  THE DIFF ending. The settled deer is rewritten into a wolf head,
@@ -521,9 +590,11 @@ type GlyphUniforms = {
   uMorph: { value: number };
   uMorphOn: { value: number };
   uMorphTargets: { value: DataTexture };
+  uReassembleTargets: { value: DataTexture };
   uMorphGrid: { value: Vector2 };
   uMorphMatrix: { value: Matrix4 };
   uMorphFade: { value: number };
+  uReassemble: { value: number };
   uPaper: { value: number };
   uPrism: { value: number };
   uSplitX: { value: number };
@@ -806,13 +877,15 @@ function sampleWolfTargets(source: Group, count: number): Vector3[] {
   const size = bounds.getSize(new Vector3());
   const center = bounds.getCenter(new Vector3());
   const span = Math.max(size.x, size.y);
-  const scale = span > 0 ? 1 / span : 1;
+  // 0.88 of the deer frame, nudged down: at 1.0 the ear tips clipped the top
+  // of the 1440x900 viewport, and the ears carry the silhouette read.
+  const scale = (span > 0 ? 1 / span : 1) * 0.88;
   const cos = Math.cos(WOLF_YAW);
   const sin = Math.sin(WOLF_YAW);
   const targets: Vector3[] = [];
   for (let i = 0; i < count; i += 1) {
     const x = (raw[i * 3] - center.x) * scale;
-    const y = (raw[i * 3 + 1] - center.y) * scale;
+    const y = (raw[i * 3 + 1] - center.y) * scale - 0.03;
     const z = (raw[i * 3 + 2] - center.z) * scale;
     targets.push(new Vector3(x * cos + z * sin, y, -x * sin + z * cos));
   }
@@ -867,9 +940,20 @@ function assignWolfTargets(
   return centroid;
 }
 
-export function createGlyphBlockDeer(source: Group, targets: StrandTargets): GlyphBlockDeer {
+// `reassemblyTargets` is the footer stream's launch grid: the LAST project
+// machine's strand lines (the nuke trefoil), so the deer re-forms out of the
+// machine the viewer just watched — not an unrelated cloud (2026-07-16 night,
+// user-directed N7). The loom path is gated by uMorphOn, so this mechanism is
+// desktop-only; mobile / reduced motion rewind the rain fall under the same
+// eroding trefoil.
+export function createGlyphBlockDeer(
+  source: Group,
+  targets: StrandTargets,
+  reassemblyTargets: StrandTargets,
+): GlyphBlockDeer {
   const atlas = createGlyphAtlas();
   const targetTexture = createTargetTexture(targets);
+  const reassemblyTexture = createTargetTexture(reassemblyTargets);
   const uniforms: GlyphUniforms = {
     uAtlas: { value: atlas.texture },
     uCell: { value: 1 / ATLAS_GRID },
@@ -883,9 +967,11 @@ export function createGlyphBlockDeer(source: Group, targets: StrandTargets): Gly
     uMorph: { value: 0 },
     uMorphOn: { value: 0 },
     uMorphTargets: { value: targetTexture },
+    uReassembleTargets: { value: reassemblyTexture },
     uMorphGrid: { value: new Vector2(targets.samples, targets.strands) },
     uMorphMatrix: { value: new Matrix4() },
     uMorphFade: { value: 0 },
+    uReassemble: { value: 0 },
     uPaper: { value: 0 },
     uPrism: { value: 0 },
     uSplitX: { value: 0 },
@@ -960,6 +1046,7 @@ export function createGlyphBlockDeer(source: Group, targets: StrandTargets): Gly
       uniforms.uMorphOn.value = state.morphOn;
       uniforms.uMorphMatrix.value.copy(state.morphMatrix);
       uniforms.uMorphFade.value = state.morphFade;
+      uniforms.uReassemble.value = state.reassemble;
       uniforms.uPaper.value = state.paper;
       uniforms.uPrism.value = state.prism;
       uniforms.uSplitX.value = state.splitX;
@@ -981,6 +1068,7 @@ export function createGlyphBlockDeer(source: Group, targets: StrandTargets): Gly
       material.dispose();
       atlas.texture.dispose();
       targetTexture.dispose();
+      reassemblyTexture.dispose();
     },
   };
 }

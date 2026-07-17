@@ -11,6 +11,14 @@
      column, the header divider and the render-loop splitX all read 38vw. */
   --hero-seam: 38vw;
   --mono: "Fragment Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Diff semantics (user-directed 2026-07-16 night, N2 — amber rejected;
+     tightened 2026-07-17): green/red only where the content IS a diff line —
+     the +++/--- pairs of the case handoff trailer and the footer ending,
+     igniting while the change is live. No live-signal dots or cursors; every
+     cursor/rail/seam stays mono. Both read on the black stage and the paper
+     column. */
+  --diff-add: #2ea043;
+  --diff-del: #e5534b;
   /* One hover physics, site-wide: ink swaps (color/background/border/opacity)
      ride --motion-ink; structural moves (transform/padding/gap/size) ride
      --motion-structural. Interactive elements must not invent other timings. */
@@ -77,12 +85,26 @@ html.has-rail .case-view::-webkit-scrollbar {
   display: none;
 }
 
+html.has-rail .case-view__steps,
+html.has-rail .case-view__registry-list {
+  scrollbar-width: none;
+}
+
+html.has-rail .case-view__steps::-webkit-scrollbar,
+html.has-rail .case-view__registry-list::-webkit-scrollbar {
+  display: none;
+}
+
 /* Diff gutter rail: hairline track, journey-anchor ticks, EOF double-tick and
    a square-ended thumb in a 14px pointer band. White under
    mix-blend-mode:difference — ink over the paper column, white over the black
    stage, per-pixel, the same trick the journey copy uses. Decoration only
    (aria-hidden): keyboard, AT and native scrolling never depend on it. */
 .scroll-rail {
+  /* Distance from the true viewport edge to the thumb; the whole drawn stack
+     hangs off this one token while the 14px hit band stays put. */
+  --rail-inset: 2px;
+
   position: fixed;
   inset: 0 0 0 auto;
   z-index: 12;
@@ -97,14 +119,14 @@ html.has-rail .case-view::-webkit-scrollbar {
 .scroll-rail::before {
   content: "";
   position: absolute;
-  inset: 0 6px 0 auto;
+  inset: 0 calc(var(--rail-inset) + 1px) 0 auto;
   width: 1px;
   background: rgb(255 255 255 / 18%);
 }
 
 .scroll-rail__tick {
   position: absolute;
-  right: 4px;
+  right: calc(var(--rail-inset) - 1px);
   width: 5px;
   height: 1px;
   background: rgb(255 255 255 / 44%);
@@ -112,7 +134,7 @@ html.has-rail .case-view::-webkit-scrollbar {
 
 .scroll-rail__eof {
   position: absolute;
-  right: 4px;
+  right: calc(var(--rail-inset) - 1px);
   bottom: 0;
   width: 5px;
   height: 4px;
@@ -123,7 +145,7 @@ html.has-rail .case-view::-webkit-scrollbar {
 .scroll-rail__thumb {
   position: absolute;
   top: 0;
-  right: 5px;
+  right: var(--rail-inset);
   width: 3px;
   background: currentColor;
   will-change: transform;
@@ -150,7 +172,7 @@ html.has-rail .case-view::-webkit-scrollbar {
 
   .scroll-rail:hover .scroll-rail__thumb,
   .scroll-rail[data-dragging] .scroll-rail__thumb {
-    right: 4px;
+    right: calc(var(--rail-inset) - 1px);
     width: 5px;
   }
 
@@ -168,6 +190,49 @@ html[data-case-open="true"] .scroll-rail--root {
 
 .scroll-rail--case {
   z-index: 4;
+}
+
+/* Every rail thumb is the same pure-white difference ink (N2): on the case
+   rails' near-black ground the blend is a near no-op, on the root document it
+   inverts per-pixel through the paper scenes. No color on rails. */
+
+/* Horizontal variant under the mobile chip strips (steps / registry): the same
+   grammar laid on its side — hairline track, EOF double-tick, a thumb that is
+   a pure function of scrollLeft. In-flow right after its strip; site-chrome
+   hides it whenever the strip has no overflow (the desktop vertical lists). */
+.scroll-rail--strip {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  width: auto;
+  height: 9px;
+  margin-top: 0.55rem;
+}
+
+.scroll-rail--strip::before {
+  inset: auto 0 calc(var(--rail-inset) + 1px) 0;
+  width: auto;
+  height: 1px;
+}
+
+.scroll-rail--strip .scroll-rail__eof {
+  top: auto;
+  right: 0;
+  bottom: calc(var(--rail-inset) - 1px);
+  width: 4px;
+  height: 5px;
+  border: 0;
+  border-right: 1px solid rgb(255 255 255 / 44%);
+  border-left: 1px solid rgb(255 255 255 / 44%);
+}
+
+.scroll-rail--strip .scroll-rail__thumb {
+  inset: auto auto var(--rail-inset) 0;
+  height: 3px;
+}
+
+.scroll-rail--strip .scroll-rail__label {
+  display: none;
 }
 
 a {
@@ -1130,10 +1195,19 @@ html[data-intro-state="settled"] .chapter-copy--hero > *:nth-child(5) { transiti
   align-self: start;
 }
 
+/* The runway wrapper is the copy's sticky containing block on mobile — a
+   sticky grid child would constrain against the whole section's content box
+   (both rows), never unpinning before the ending runway ends. Desktop just
+   centers the copy in the same grid area the copy used to occupy. */
+.contact-runway {
+  display: grid;
+  grid-row: 1;
+  grid-column: 1 / span 5;
+  align-items: center;
+}
+
 .chapter-copy--contact {
   z-index: 3;
-  grid-column: 1 / span 5;
-  grid-row: 1;
 }
 
 .meta {
@@ -1331,6 +1405,8 @@ html:not([data-trail-mode="interactive"]) .stage-tag--pointer {
   display: none;
 }
 
+/* White under difference — the same per-pixel inversion as .scroll-rail — so
+   the cue reads as ink once the paper panel sweeps full-bleed beneath it. */
 .scroll-cue {
   position: absolute;
   right: 3.2vw;
@@ -1340,7 +1416,8 @@ html:not([data-trail-mode="interactive"]) .stage-tag--pointer {
   gap: 0.55rem;
   align-items: center;
   margin: 0;
-  color: rgb(255 255 255 / 0.66);
+  color: #fff;
+  mix-blend-mode: difference;
   font-family: var(--mono);
   font-size: 0.62rem;
   letter-spacing: 0.1em;
@@ -1363,8 +1440,10 @@ html:not([data-trail-mode="interactive"]) .stage-tag--pointer {
   }
 }
 
+/* The fade rides the whole inversion stage (--hero-exit lands at 1 as the
+   paper sweeps full-bleed); difference keeps it legible the entire way. */
 html[data-experience-ready="true"] .scroll-cue {
-  opacity: calc(1 - var(--hero-exit, 0) * 2.4);
+  opacity: calc(1 - var(--hero-exit, 0));
 }
 
 /* Final beat: the scroll cue and the move-pointer tag are held out through the
@@ -1382,27 +1461,36 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 
 .work {
   position: relative;
-  /* 2026-07-15: 440svh -> 564svh. The 4th project (agent-skills, 03) STRETCHES
-     the work budget by one ~124svh project unit; per-project pacing is
-     preserved, never compressed (decided policy, creative-direction addendum). */
+  /* Floor only — the live height is the ONE pinned stage container (100svh
+     + 5x110svh of travel on desktop, 5x130svh on mobile; the intro is beat
+     0), holding the total 650svh/750svh budget the 150svh intro + 4-beat
+     stage used to add up to. The floor covers the static fallback layout. */
   min-height: 564svh;
   padding: 0 var(--edge);
 }
 
-/* Top-aligned with a top pad that clears the fixed header (~89px): centering
-   this block parked "Current work." inside the header band, where the BARTEK
-   mark bled through it (both are dark ink + difference on paper). Reading now
-   flows heading -> directory downward and the title lands below the header. */
+/* Work-intro copy (N6 lineage): the copy pins below the fixed header — the
+   sticky top carries the old header-clearing pad, so the title still lands
+   under the header band — while the shared journey fade
+   (journey-copy-motion.ts) resolves the whole block in place, the same
+   reveal grammar as the material-instrument beat. On the live layout the
+   intro is beat 0 of the pinned stage (grid-stacked below), so the copy
+   stands for the whole container travel and dissolves before beat 1 — its
+   old private 150svh pin released right at the intro→stage seam and rode
+   the copy up the page. The 150svh min-height is the static fallback
+   travel. */
 .work-intro {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  align-content: start;
-  min-height: 72svh;
-  padding: clamp(7rem, 14vh, 9.5rem) 0 6rem;
+  min-height: 150svh;
 }
 
 .work-intro__copy {
   grid-column: 1 / -1;
+  position: sticky;
+  top: clamp(7rem, 14vh, 9.5rem);
+  z-index: 3;
+  align-self: start;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   align-items: start;
@@ -1604,6 +1692,56 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   position: relative;
 }
 
+/* ONE pinned work stage (2026-07-17, user-directed; supersedes the N5
+   per-project sticky beats): the intro header and the four articles are
+   grid-stacked over the FULL height of one tall container, and every
+   layer's sticky body pins at its hang line for the whole container travel
+   — scroll across the container is purely a time axis. Copy resolves in
+   place through the shared journey fade and NOTHING composed ever rides a
+   sticky release: every per-beat pin boundary is gone — the intro's own
+   release at the intro→stage seam included — and the machine owns the
+   viewport between beats. The pin stays ON the blended body itself — a
+   sticky wrapper above it would open a stacking context and isolate the
+   difference blend (the .work-intro__copy lesson). Height = one viewport
+   + 5x110svh of travel, holding the old 150svh intro + ~4x124svh budget.
+   Gated on the live experience: no-JS, WebGL fallback and reduced motion
+   read the plain stacked sections (all copy present, no empty stage). */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-experience-ready="true"] .project-index {
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: 650svh;
+  }
+
+  /* Stacked layers: every layer spans the whole container, so the shell
+     must never eat pointer input meant for a sibling layer — only its body
+     is interactive (updateCopy re-disables that per frame while the beat's
+     copy is dark). */
+  html[data-experience-ready="true"] .work-intro,
+  html[data-experience-ready="true"] .project {
+    grid-area: 1 / 1;
+    min-height: 0;
+    align-items: start;
+    pointer-events: none;
+  }
+
+  html[data-experience-ready="true"] .work-intro__copy {
+    pointer-events: auto;
+  }
+
+  html[data-experience-ready="true"] .project__body {
+    /* The composition holds the N5 pose — pinned at the 18svh hang line,
+       64svh tall, facts/actions docked to the beat floor — but the pin now
+       spans the WHOLE container, so the body is stationary from well before
+       its first engaged frame to well past its last. */
+    position: sticky;
+    top: 18svh;
+    align-self: start;
+    height: min(64svh, 40rem);
+    pointer-events: auto;
+  }
+}
+
 .project {
   position: relative;
   display: grid;
@@ -1615,35 +1753,51 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 
 .project__body {
   grid-column: 1 / span 5;
-  /* Page-hang (PATCHBAY PROOF, B1): all four projects hang at one height
-     (~18svh) instead of floating centered; the machine stays centered. */
-  align-self: start;
+  /* The blended copy group sits above the fixed canvas; the difference
+     blend must live on this element (see the .work-intro__copy stacking
+     note in the 52rem block). Meta/title/lede hold the top of the
+     composition; facts and actions dock to its floor (margin-top auto on
+     the facts) whenever the pinned stage gives the body its fixed height. */
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   max-width: 37rem;
-  padding-top: clamp(7rem, 18svh, 13rem);
 }
 
 .project__open {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   color: inherit;
   text-decoration: none;
 }
 
-.project:nth-child(even) .project__body {
+/* Reserved machine stage: on ≤52rem this band (inside the pinned body, after
+   the copy strata) is what the WebGL machine contain-fits; desktop machines
+   keep their canvas-anchored side placement. */
+.project__stage {
+  display: none;
+}
+
+/* nth-of-type, not nth-child: the intro header is the container's first
+   child, and it must not shift which projects read right-aligned. */
+.project:nth-of-type(even) .project__body {
   grid-column: 8 / span 5;
   justify-self: end;
   max-width: 28rem;
 }
 
-/* Folio top line (B2): serial left, year+status pushed right; the rule spans
-   only the 28rem copy measure — no rule may meet the object. */
+/* Folio (B2; its top rule was removed 2026-07-17 line-subtraction — the
+   case-hero meta is the model: bare mono eyebrow, the facts ledger below is
+   the beat's one ruled instrument): serial left, year+status pushed right. */
 .project__meta {
   display: flex;
   gap: 1.2rem;
   max-width: 28rem;
   margin: 0 0 1.2rem;
-  padding-top: 0.95rem;
-  border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
   font-family: var(--mono);
   font-size: 0.62rem;
   /* Readability floor over live machine glyphs (Phase A addendum): wider
@@ -1676,10 +1830,13 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 .project__preview-facts {
   display: grid;
   gap: 0;
-  /* Facts adopt the lede's measure; the column reads as three strata with two
-     equal breaks (meta+title+lede / facts / actions). */
+  /* Facts adopt the lede's measure. The auto margin docks facts + actions to
+     the pinned beat's floor (N5): meta/title/lede hold the top, editorial air
+     falls between. The ≤52rem block restores a fixed break — the mobile beat
+     gives its spare height to the machine band instead. */
   max-width: 28rem;
-  margin: clamp(2.25rem, 3.2vw, 3rem) 0 0;
+  margin: auto 0 0;
+  padding-top: clamp(2.25rem, 3.2vw, 3rem);
 }
 
 .project__preview-facts > div {
@@ -1731,7 +1888,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   margin-top: clamp(2.25rem, 3.2vw, 3rem);
 }
 
-/* Hierarchy on the terminal row by ink, not size: the case link carries full
+/* Hierarchy on the actions row by ink, not size: the case link carries full
    ink, the source link rests lighter and rises on intent. */
 .project__actions .project__link {
   opacity: 0.66;
@@ -1824,10 +1981,12 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 /* The paper→black theme drain (case-drain.ts): a cell-quantized glyph wipe that
    emanates from the clicked row, replacing the opaque curtain. It sits inside
    .case-view (z 0, below the content) so the title's mix-blend-mode:difference
-   composites against it and resolves ink-on-paper / white-on-black. The
-   whole-canvas opacity is driven from the controller (renderDrainFrame) so the
-   drain fades out at settle and the black page + the fig.01 machine show
-   through. A 2D canvas, so it survives WebGL context loss. */
+   composites against it and resolves ink-on-paper / white-on-black. Canvas
+   opacity stays 1 for the whole transition (N10): the drain leaves via a
+   second origin-outward cell wipe over the DRAIN_EXIT window (case-controller
+   renderDrainFrame), un-resolving solid → glyph band → transparent so the
+   black page + machine show through in the drain's own grammar, not a fade.
+   A 2D canvas, so it survives WebGL context loss. */
 .case-view__drain {
   position: fixed;
   inset: 0;
@@ -1838,9 +1997,10 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 }
 
 /* The case's 2D ambient dust (case-ambient.ts), under the drain so the wipe
-   paints over it. Materializes as the drain lifts (--case-ambient follows the
-   DRAIN_FADE window) and stays on for the whole case scroll — the docked
-   machine leaves with the hero; this layer is the case's background. */
+   paints over it. Materializes as the drain's exit wipe un-resolves
+   (--case-ambient follows the DRAIN_EXIT window) and stays on for the whole
+   case scroll — the docked machine leaves with the hero; this layer is the
+   case's background. */
 .case-view__ambient {
   position: fixed;
   inset: 0;
@@ -1870,6 +2030,9 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   --case-slot: 9rem;
   --case-hair: rgb(255 255 255 / 16%);
   --case-rule: rgb(255 255 255 / 24%);
+  /* One shared rule width for the footer's underline seams (source link,
+     handoff meter) wherever they cannot sit on the chassis columns. */
+  --case-seam: min(100%, 22rem);
 
   position: relative;
   z-index: 1;
@@ -1975,7 +2138,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   border-color: #fff;
 }
 
-/* Designed focus: a tight mono-accent ring plus the site's inset ink-bar
+/* Designed focus: a tight mono white ring plus the site's inset ink-bar
    underline — not the wide default rectangle. Deliberately does not invert the
    background so it stays legible in the scrolled/collapsed state too. */
 .case-view__close:focus-visible {
@@ -2026,7 +2189,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   content: "";
   flex: 1 1 auto;
   height: 1px;
-  background: rgb(255 255 255 / 16%);
+  background: var(--case-hair);
 }
 
 /* Hunk typeset (#7): until the one-shot IO stamps data-hunk-live the hairline
@@ -2076,6 +2239,10 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 }
 
 .case-view h2 {
+  position: relative;
+  /* Own stacking context so the CMY ghosts' z-index -1 stays inside the h2
+     (never behind the drain canvas) while the crisp name paints on top. */
+  isolation: isolate;
   max-width: none;
   margin: 1.2rem 0 0;
   /* Fit-the-field (#3): sized per name from the controller-measured advance
@@ -2115,6 +2282,48 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   box-shadow: none;
 }
 
+/* CMY snap at the FLIP landing (§6): three ghost twins of the name in the
+   hero's ghost grammar, driven by --case-cmy (a bell around p≈0.76, written
+   by the case controller's transition update). Inks are the glyph-contour
+   production plates with the dark-theme lift, so they read on the settled
+   black page; at rest the var is 0 and the ghosts are spent. */
+.case-view__title-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  opacity: calc(var(--case-cmy, 0) * 0.42);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The name lives in content, not textContent — #case-title must keep reading
+   as the pure project name. */
+.case-view__title-ghost::before {
+  content: attr(data-text);
+}
+
+.case-view__title-ghost--c {
+  color: rgb(0 178 196);
+  transform: translate(calc(var(--case-cmy, 0) * -4px), calc(var(--case-cmy, 0) * 2px));
+}
+
+.case-view__title-ghost--m {
+  color: rgb(237 0 123);
+  transform: translate(calc(var(--case-cmy, 0) * 3px), calc(var(--case-cmy, 0) * -2px));
+}
+
+.case-view__title-ghost--y {
+  color: rgb(200 151 0);
+  transform: translate(calc(var(--case-cmy, 0) * 2px), calc(var(--case-cmy, 0) * 3px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .case-view__title-ghost {
+    display: none;
+  }
+}
+
 .case-view__intro {
   max-width: 52ch;
   margin: 1.8rem 0 0;
@@ -2141,8 +2350,8 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   gap: clamp(2rem, 4vw, 3.2rem);
 }
 
-/* Reserved fig.01 instrument slot: a hairline frame with box-drawing
-   registration corners over the live (dim) machine. Phase C brightens and
+/* Reserved fig.01 instrument slot: a hairline frame with inset registration
+   corners over the live (dim) machine. Phase C brightens and
    reparents the machine into this region; Phase A reserves and captions it. */
 .case-view__fig {
   display: grid;
@@ -2157,19 +2366,22 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1;
-  border: 1px solid rgb(255 255 255 / 14%);
+  border: 1px solid var(--case-hair);
 }
 
+/* Registration L-marks drawn inset over the frame border (the hero
+   .registration grammar) — never hung outside the frame. */
 .case-view__fig-corner {
   position: absolute;
-  font: 0.85rem / 1 var(--mono);
-  color: rgb(255 255 255 / 52%);
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 0 solid rgb(255 255 255 / 58%);
 }
 
-.case-view__fig-corner--tl { top: -0.62rem; left: -0.28rem; }
-.case-view__fig-corner--tr { top: -0.62rem; right: -0.28rem; }
-.case-view__fig-corner--bl { bottom: -0.58rem; left: -0.28rem; }
-.case-view__fig-corner--br { bottom: -0.58rem; right: -0.28rem; }
+.case-view__fig-corner--tl { top: -1px; left: -1px; border-top-width: 1px; border-left-width: 1px; }
+.case-view__fig-corner--tr { top: -1px; right: -1px; border-top-width: 1px; border-right-width: 1px; }
+.case-view__fig-corner--bl { bottom: -1px; left: -1px; border-bottom-width: 1px; border-left-width: 1px; }
+.case-view__fig-corner--br { bottom: -1px; right: -1px; border-bottom-width: 1px; border-right-width: 1px; }
 
 /* Sealed as the dock's attached status bar: the device reads as one closed
    instrument while the frame interior stays clear of text. */
@@ -2185,7 +2397,8 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 
 /* The spec bar: the facts leave the heading column and run the full field
    width under both the headline and the fig.01 dock — the faceplate's shared
-   bottom edge (equal-width cells, hairline verticals between them). */
+   bottom edge (equal-width cells on one shared top rule; the bracketed
+   labels and the column air carry the cell separation). */
 #case-facts {
   grid-column: 2 / -1;
   display: grid;
@@ -2200,11 +2413,6 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   display: block;
   padding: 1.05rem 1.4rem 1.05rem 0;
   border-top: 0;
-}
-
-.case-view__fact + .case-view__fact {
-  padding-left: 1.4rem;
-  border-left: 1px solid var(--case-hair);
 }
 
 .case-view__fact dt,
@@ -2243,25 +2451,42 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 }
 
 /* The demo plays at full contrast inside an instrument frame: hairline ring,
-   box-drawing corner marks and a mono caption bar attached beneath. */
+   inset registration corner marks and a mono caption bar attached beneath. */
 .case-view__media-frame {
   grid-column: 2 / -1;
   position: relative;
-  border: 1px solid rgb(255 255 255 / 16%);
+  border: 1px solid var(--case-hair);
+}
+
+/* W5b window grammar: a file-path title bar tops the frame; the caption bar
+   beneath stays the status line (source / ●REC / duration). */
+.case-view__media-title {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  margin: 0;
+  padding: 0.55rem 0.95rem;
+  border-bottom: 1px solid var(--case-hair);
+  color: rgb(255 255 255 / 66%);
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .case-view__frame-corner {
   position: absolute;
   z-index: 3;
-  font: 0.95rem / 1 var(--mono);
-  color: rgb(255 255 255 / 55%);
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 0 solid rgb(255 255 255 / 58%);
   pointer-events: none;
 }
 
-.case-view__frame-corner--tl { top: -0.66rem; left: -0.3rem; }
-.case-view__frame-corner--tr { top: -0.66rem; right: -0.3rem; }
-.case-view__frame-corner--bl { bottom: -0.62rem; left: -0.3rem; }
-.case-view__frame-corner--br { bottom: -0.62rem; right: -0.3rem; }
+.case-view__frame-corner--tl { top: -1px; left: -1px; border-top-width: 1px; border-left-width: 1px; }
+.case-view__frame-corner--tr { top: -1px; right: -1px; border-top-width: 1px; border-right-width: 1px; }
+.case-view__frame-corner--bl { bottom: -1px; left: -1px; border-bottom-width: 1px; border-left-width: 1px; }
+.case-view__frame-corner--br { bottom: -1px; right: -1px; border-bottom-width: 1px; border-right-width: 1px; }
 
 .case-view__media-stage {
   position: relative;
@@ -2278,7 +2503,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   align-items: center;
   margin: 0;
   padding: 0.7rem 0.95rem;
-  border: 1px solid rgb(255 255 255 / 16%);
+  border: 1px solid var(--case-hair);
   border-top: 0;
   color: rgb(255 255 255 / 66%);
   font: 0.62rem / 1.5 var(--mono);
@@ -2525,7 +2750,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 .case-view__registry-list {
   grid-column: 2 / 9;
   align-self: start;
-  border-top: 1px solid rgb(255 255 255 / 24%);
+  border-top: 1px solid var(--case-rule);
 }
 
 .case-view__registry-row {
@@ -2540,7 +2765,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   padding: 1.05rem 0.4rem 1.05rem 0;
   color: rgb(255 255 255 / 66%);
   border: 0;
-  border-bottom: 1px solid rgb(255 255 255 / 16%);
+  border-bottom: 1px solid var(--case-hair);
   background: transparent;
   font: inherit;
   text-align: left;
@@ -2609,10 +2834,10 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 
 /* Pinned against the .case-view scrollport while the long list column scrolls:
    the containing grid row ends with the list, so the panel parks at the body's
-   bottom edge and can never intrude into the system section. Framed as a bay
-   device (hairline ring + corner marks); the scroll lives on the inner fields
-   block so the corner marks are never clipped by an overflow box — the sticky
-   offset and max-height budget are unchanged. */
+   bottom edge and can never intrude into the system section. The bay opens on
+   one bright top rule, level with the list's opening rule (the ring box was
+   removed 2026-07-17 line-subtraction); the scroll lives on the inner fields
+   block — the sticky offset and max-height budget are unchanged. */
 .case-view__registry-detail {
   grid-column: 9 / -1;
   position: sticky;
@@ -2621,26 +2846,52 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   flex-direction: column;
   align-self: start;
   max-height: calc(100svh - 6.5rem); /* 4.5rem offset + 2rem bottom air */
-  padding: 1.2rem 1.3rem 1.6rem;
-  border: 1px solid var(--case-hair);
-  border-top-color: rgb(255 255 255 / 58%);
+  padding: 1.2rem 0 1.6rem;
+  border-top: 1px solid rgb(255 255 255 / 58%);
 }
 
 .case-view__registry-fields {
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+}
+
+/* The sticky bay's max-height only needs an inner scroller on fine pointers,
+   where a wheel inside the panel is deliberate and the thin rail makes the
+   overflow visible. Touch never scrolls inside the card — an auto scroller
+   with contain swallows the drag even at zero overflow, trapping the page. */
+@media (pointer: fine) {
+  .case-view__registry-fields {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 52%) transparent;
+  }
+}
+
+/* Coarse pointer at any width: the card sizes to its content and the page
+   owns scrolling, so the desktop height budget never clips unscrollably. */
+@media (pointer: coarse) {
+  .case-view__registry-detail {
+    position: static;
+    max-height: none;
+  }
 }
 
 /* Readout print (#4): the controller tweens --print-y 0→1 on activation; the
    body reveals top-to-bottom behind a 1px sweep rule riding the clip edge. At
-   rest the var falls back to 1, so the panel is whole without any tween. */
+   rest the var falls back to 1, so the panel is whole without any tween. The
+   hero's intro/why/facts join the grammar for the open transition (W4b). */
+.case-view__intro,
+.case-view__why,
+#case-facts,
 .case-view__registry-fields,
 .case-view__step-body {
   position: relative;
   clip-path: inset(0 0 calc((1 - var(--print-y, 1)) * 100%) 0);
 }
 
+.case-view__intro::after,
+.case-view__why::after,
+#case-facts::after,
 .case-view__registry-fields::after,
 .case-view__step-body::after {
   content: "";
@@ -2739,7 +2990,29 @@ html[data-intro-state="printing"] .stage-tag--pointer {
     display: flex;
     overflow-x: auto;
     border-top: 0;
+    /* ONE track hairline under the strip (= steps strip); chips drop their
+       per-chip bottom borders and the white seam marks the active segment. */
+    border-bottom: 1px solid var(--case-hair);
     scroll-snap-type: x proximity;
+    /* = steps strip: snap and recenter clear the edge fade. */
+    scroll-padding-inline: 2.75rem;
+
+    /* Same edge-fade contract as the steps strip. */
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--strip-fade-start, 0px),
+      #000 calc(100% - var(--strip-fade-end, 0px)),
+      transparent
+    );
+  }
+
+  .case-view__registry-list[data-at-start="false"] {
+    --strip-fade-start: 2.25rem;
+  }
+
+  .case-view__registry-list[data-at-end="false"] {
+    --strip-fade-end: 2.25rem;
   }
 
   .case-view__registry-row,
@@ -2751,6 +3024,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
        list's scroll clip and drags the page scroller 7000px wide. */
     position: relative;
     padding: 1rem 1rem 1rem 0;
+    border-bottom: 0;
     scroll-snap-align: start;
   }
 
@@ -2795,6 +3069,10 @@ html[data-intro-state="printing"] .stage-tag--pointer {
     min-height: 16rem; /* damps caption jitter across entry lengths */
     max-height: none;
     overflow: visible;
+    /* The strip's track hairline is the section's one line — the bay frame
+       is desktop grammar. */
+    padding: 1.2rem 0 0;
+    border: 0;
   }
 
   /* Double class: the base display:none for the registry nav sits later in
@@ -2855,7 +3133,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 .case-view__steps {
   grid-column: 2 / 9;
   align-self: start;
-  border-top: 1px solid rgb(255 255 255 / 24%);
+  border-top: 1px solid var(--case-rule);
 }
 
 .case-view__step {
@@ -2866,7 +3144,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   padding: 1.2rem 0;
   color: rgb(255 255 255 / 66%);
   border: 0;
-  border-bottom: 1px solid rgb(255 255 255 / 18%);
+  border-bottom: 1px solid var(--case-hair);
   background: transparent;
   font: inherit;
   text-align: left;
@@ -2889,7 +3167,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   line-height: 1.35;
 }
 
-/* Right-edge terminal — identical voice to .case-view__registry-loc, so the
+/* Right-edge closer — identical voice to .case-view__registry-loc, so the
    step ledger closes its rows the same way the registry above it does. */
 .case-view__step-key {
   grid-area: 1 / 3;
@@ -2916,15 +3194,14 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   outline-offset: 0.25rem;
 }
 
-/* Framed identically to the registry detail: the bay's device grammar. */
+/* Opens identically to the registry detail: one bright top rule. */
 .case-view__step-panel {
   grid-column: 9 / -1;
   position: relative;
   align-self: start;
   min-height: 16rem;
-  padding: 1.2rem 1.3rem 1.6rem;
-  border: 1px solid var(--case-hair);
-  border-top-color: rgb(255 255 255 / 58%);
+  padding: 1.2rem 0 1.6rem;
+  border-top: 1px solid rgb(255 255 255 / 58%);
 }
 
 .case-view__step-position {
@@ -3059,9 +3336,9 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   color: rgb(35 35 35 / 88%);
 }
 
-/* A full-width 3-gang plate: cells share hairline verticals instead of
-   floating gutters (FRAME LAW: decisions get verticals only — first accessory
-   to remove if the file reads engraved). */
+/* A full-width 3-gang plate on one shared top rule; the column air alone
+   separates the cells (the FRAME LAW verticals were the first accessory to
+   remove — removed 2026-07-17 when the file read engraved). */
 .case-view__decision-list {
   grid-column: 2 / -1;
   display: grid;
@@ -3073,11 +3350,6 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   padding-top: 1.15rem;
   padding-right: 1.6rem;
   border-top: 1px solid var(--case-rule);
-}
-
-.case-view__decision + .case-view__decision {
-  padding-left: 1.6rem;
-  border-left: 1px solid var(--case-hair);
 }
 
 .case-view__decision > p:first-child {
@@ -3105,8 +3377,10 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   line-height: 1.55;
 }
 
-/* The quiet annunciator strip before the loud footer. The dashed rules are the
-   file's ONLY dashed hairlines: provisional — the content's own claim. */
+/* The quiet annunciator strip before the loud footer. No rule of its own —
+   the hunk divider already opens the section, and the "provisional" claim
+   lives in the copy, not a line grammar (column rules removed 2026-07-17
+   line-subtraction). */
 .case-view__limits {
   display: grid;
   grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
@@ -3121,8 +3395,6 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 #case-limits-title {
   grid-column: 2 / 4;
   margin: 0;
-  padding-top: 1.1rem;
-  border-top: 1px dashed var(--case-rule);
   font: 0.62rem / 1.4 var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -3133,8 +3405,6 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   grid-column: 4 / 10;
   max-width: 60ch;
   margin: 0;
-  padding-top: 1.1rem;
-  border-top: 1px dashed var(--case-rule);
   font-size: clamp(1rem, 1.4vw, 1.22rem);
   line-height: 1.55;
   color: rgb(255 255 255 / 88%);
@@ -3146,7 +3416,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   gap: 2.2rem var(--case-gap);
   margin-top: var(--case-slot);
   padding-top: clamp(3rem, 7vh, 5rem);
-  border-top: 1px solid rgb(255 255 255 / 22%);
+  border-top: 1px solid var(--case-rule);
 }
 
 .case-view__footer-rail {
@@ -3191,11 +3461,11 @@ html[data-intro-state="printing"] .stage-tag--pointer {
 /* At rest the trailer is monochrome dim; the arm gesture ignites the diff
    colors through the energy ramp. */
 .case-view__handoff-diff [data-handoff-from] {
-  color: color-mix(in srgb, rgb(255 255 255 / 52%) calc((1 - var(--hk)) * 100%), rgb(255 128 128 / 85%) calc(var(--hk) * 100%));
+  color: color-mix(in srgb, rgb(255 255 255 / 52%) calc((1 - var(--hk)) * 100%), var(--diff-del) calc(var(--hk) * 100%));
 }
 
 .case-view__handoff-diff [data-handoff-to] {
-  color: color-mix(in srgb, rgb(255 255 255 / 52%) calc((1 - var(--hk)) * 100%), rgb(140 255 175 / 88%) calc(var(--hk) * 100%));
+  color: color-mix(in srgb, rgb(255 255 255 / 52%) calc((1 - var(--hk)) * 100%), var(--diff-add) calc(var(--hk) * 100%));
 }
 
 .case-view__handoff-status {
@@ -3225,25 +3495,13 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   background: #fff;
 }
 
-/* Coarse pointer: the trailer is the tap affordance (the controller forwards
-   the tap to the NEXT CASE link), so the press performs the arm ignition —
-   --hk is only ever set by class rule, never inline, so :active wins cleanly.
-   Never .is-apply: the CMY snap stays banned on coarse. */
+/* Coarse pointer: the over-scroll drag drives the real meter (same
+   accumulation scalar as wheel); the trailer also stays a tap affordance
+   forwarded to the NEXT CASE link. Never .is-apply on press: the CMY snap
+   only fires from the committed timeline. */
 @media (pointer: coarse) {
   .case-view__handoff {
     -webkit-tap-highlight-color: transparent;
-  }
-
-  .case-view__handoff:active {
-    --hk: 1;
-  }
-
-  .case-view__handoff:active .case-view__handoff-meter > span {
-    width: 100%;
-  }
-
-  .case-view__handoff-meter > span {
-    transition: width 240ms ease-out;
   }
 }
 
@@ -3293,7 +3551,7 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   flex-wrap: wrap;
   justify-self: start;
   padding: 0.9rem 1.1rem;
-  border: 1px solid rgb(255 255 255 / 18%);
+  border: 1px solid var(--case-hair);
   background: rgb(255 255 255 / 3%);
 }
 
@@ -3321,20 +3579,34 @@ html[data-intro-state="printing"] .stage-tag--pointer {
   align-items: end;
 }
 
+/* Underline hugs label + arrow at every width — the NEXT CASE link grammar.
+   The seam voices of this footer are the rail rule and the next-case rule +
+   meter pair; a link's underline never stretches to fake a seam. */
 .case-view__source-link {
   grid-column: 1 / 5;
   display: inline-flex;
-  gap: clamp(2rem, 6vw, 6rem);
+  gap: 0.9rem;
   align-items: center;
-  justify-content: space-between;
-  min-width: min(100%, 22rem);
+  justify-self: start;
+  width: max-content;
   padding: 1.2rem 0;
   color: #fff;
-  border-bottom: 1px solid #fff;
+  border-bottom: 1px solid rgb(255 255 255 / 40%);
   font: 0.68rem / 1 var(--mono);
   letter-spacing: 0.05em;
   text-decoration: none;
   text-transform: uppercase;
+  transition: border-color var(--motion-ink);
+}
+
+.case-view__source-link:hover,
+.case-view__source-link:focus-visible {
+  border-color: #fff;
+}
+
+.case-view__source-link:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: 0.35rem;
 }
 
 .case-view__source-state {
@@ -3438,11 +3710,6 @@ html[data-intro-state="printing"] .stage-tag--pointer {
     border-top: 1px solid var(--case-hair);
   }
 
-  .case-view__fact + .case-view__fact {
-    padding-left: 0;
-    border-left: 0;
-  }
-
   .case-view__registry-detail {
     position: static;
     max-height: none;
@@ -3466,21 +3733,18 @@ html[data-intro-state="printing"] .stage-tag--pointer {
     grid-column: 2 / -1;
   }
 
+  /* No seam grid below this width: the meter is the footer's one full-width
+     closing rule while the link underlines hug their content. */
   .case-view__handoff-meter {
-    width: min(20rem, 60%);
+    width: 100%;
   }
 }
 
 @media (max-width: 52rem) {
-  /* The existing mobile block stacks decisions and the footer links in one
-     column — the desktop plate verticals have no seam to sit on there. */
+  /* The existing mobile block stacks decisions in one column — no column
+     air to reserve there. */
   .case-view__decision {
     padding-right: 0;
-  }
-
-  .case-view__decision + .case-view__decision {
-    padding-left: 0;
-    border-left: 0;
   }
 }
 
@@ -3520,11 +3784,11 @@ html[data-intro-state="printing"] .stage-tag--pointer {
     grid-template-columns: 6rem 1fr;
     gap: 1rem;
     padding: 1.05rem 0;
-    border-top: 1px solid rgb(255 255 255 / 14%);
+    border-top: 1px solid var(--case-hair);
   }
 
   .case-view__fact:last-child {
-    border-bottom: 1px solid rgb(255 255 255 / 14%);
+    border-bottom: 1px solid var(--case-hair);
   }
 
   .case-view__fact dd {
@@ -3546,14 +3810,42 @@ html[data-case-open="true"] body {
    column so it holds against the wolf while the morph plays (an absolute header
    in #contact scrolls off the top before the footer reveal lands the change).
    Authentic lowercase git output: the deletion line is dim, the addition line is
-   bright, and the note is dim. The block waits until the contact copy has left
-   the viewport; line emphasis follows the same applied-state decoder as the
+   bright, and the status line is dim. The block waits until the contact copy has
+   left the viewport; line emphasis follows the same applied-state decoder as the
    footer status. */
-.ending-diff {
+/* 2026-07-16 night (user-directed N8, supersedes W5b): the terminal window
+   chrome is gone. The header is the same plain hairline block as the case
+   handoff trailer (.case-view__handoff): diff lines, a status line swapping on
+   the applied-state decoder, and a hairline meter driven by the --ending-morph
+   scalar main.ts publishes (paint-only, never geometry). The reveal rides the
+   wrapper; .ending-diff keeps its own opacity channel because the ending suite
+   reads it directly. */
+.ending-header {
   position: fixed;
   top: clamp(4.5rem, 12svh, 11rem);
   left: var(--edge);
   z-index: 3;
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(1.1rem);
+  transition:
+    opacity 0.55s ease,
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"] .ending-header {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ending-diff {
+  /* Live-change ignite, the handoff trailer's ramp: monochrome at rest, diff
+     red/green while the morph is actually rewriting the animal. */
+  --ek: min(1, var(--ending-morph, 0) * 3.4);
+
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -3564,17 +3856,18 @@ html[data-case-open="true"] body {
   letter-spacing: 0.04em;
   text-align: left;
   text-transform: none;
-  pointer-events: none;
   opacity: 0;
-  transform: translateY(1.1rem);
-  transition:
-    opacity 0.55s ease,
-    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.55s ease;
 }
 
 html[data-experience-ready="true"][data-ending-visible="true"] .ending-diff {
   opacity: 1;
-  transform: translateY(0);
+}
+
+/* Applied = settled ink: the colors are a live-add signal only (N2), so the
+   resting wolf frame returns to the monochrome dim/bright decoder. */
+html[data-ending-applied="true"] .ending-diff {
+  --ek: 0;
 }
 
 .ending-diff > span {
@@ -3584,12 +3877,14 @@ html[data-experience-ready="true"][data-ending-visible="true"] .ending-diff {
 
 .ending-diff > span:first-child {
   opacity: 1;
+  color: color-mix(in srgb, #fff calc((1 - var(--ek)) * 100%), var(--diff-del) calc(var(--ek) * 100%));
 }
 
 /* Dim tier floor: 0.52 white on black measures 5.7:1 (0.4 sat at 3.7:1, under
    the 4.5:1 floor). The dim/bright swap still reads as the applied state. */
 .ending-diff > span:nth-child(2) {
   opacity: 0.52;
+  color: color-mix(in srgb, #fff calc((1 - var(--ek)) * 100%), var(--diff-add) calc(var(--ek) * 100%));
 }
 
 html[data-ending-applied="true"] .ending-diff > span:first-child {
@@ -3602,6 +3897,45 @@ html[data-ending-applied="true"] .ending-diff > span:nth-child(2) {
 
 .ending-diff > span:last-child {
   color: rgb(255 255 255 / 52%);
+}
+
+/* The status line swaps on the applied-state decoder, same as the footer
+   caption; stacked spans so the swap never reflows. */
+.ending-diff__status {
+  display: grid;
+}
+
+.ending-diff__status > span {
+  grid-area: 1 / 1;
+  transition: opacity 0.35s ease;
+}
+
+.ending-diff__status > span:last-child {
+  opacity: 0;
+}
+
+html[data-ending-applied="true"] .ending-diff__status > span:first-child {
+  opacity: 0;
+}
+
+html[data-ending-applied="true"] .ending-diff__status > span:last-child {
+  opacity: 1;
+}
+
+/* The morph meter: the handoff trailer's closing hairline, filled by the
+   ending's progress scalar. */
+.ending-header__meter {
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 14%);
+}
+
+.ending-header__meter > span {
+  display: block;
+  height: 100%;
+  width: calc(var(--ending-morph, 0) * 100%);
+  background: #fff;
 }
 
 .site-footer {
@@ -3845,7 +4179,10 @@ noscript {
 
 @media (max-width: 52rem) {
   :root {
-    --footer-floor: clamp(24rem, 55svh, 30rem);
+    /* 20rem min (was 24rem): keeps the reveal short on short phones. The
+       animal's ending stage is measured from the colophon's real position
+       (main.ts layoutGlyphDeer), so the floor can never collide them. */
+    --footer-floor: clamp(20rem, 55svh, 30rem);
   }
 
   .site-header {
@@ -3909,11 +4246,14 @@ noscript {
   .chapter-copy--hero,
   .chapter-copy--profile,
   .chapter-copy--instrument,
-  .chapter-copy--contact {
+  .contact-runway {
     grid-column: 1 / -1;
   }
 
-  /* Stacked hero: full-width paper copy block first, black deer panel below. */
+  /* Stacked hero on ONE ground (user-directed 2026-07-17): copy block first,
+     the deer band below, both on the shared black stage — the paper copy
+     sheet is retired, and the black→paper change is the existing scroll
+     inversion instead of a static split. */
   .chapter--hero {
     flex-direction: column;
     min-height: 100svh;
@@ -3931,11 +4271,43 @@ noscript {
     display: none;
   }
 
+  /* The copy joins the journey difference grammar here (the desktop column
+     keeps its literal ink-on-paper): white source ink over the black stage,
+     resolving to dark the moment the inversion flips the page to paper — no
+     tone can ever collide, even mid-flip or under reduced motion. */
   .chapter-copy--hero {
     align-self: stretch;
     width: 100%;
     max-width: none;
-    background: rgb(241 240 235);
+    color: #fff;
+    mix-blend-mode: difference;
+  }
+
+  /* The column's ink ladder, re-based on the white source ink. */
+  .hero-eyebrow {
+    color: rgb(255 255 255 / 0.62);
+  }
+
+  .hero-lede {
+    color: rgb(255 255 255 / 0.86);
+  }
+
+  .hero-qualifier {
+    color: rgb(255 255 255 / 0.56);
+  }
+
+  /* The stacked hero drops the footer rule: with the readout collapsed up
+     against the mantra it read as an underline, not the desktop paper seam. */
+  .hero-instrument {
+    border-top: 0;
+    color: rgb(255 255 255 / 0.78);
+  }
+
+  /* White source ink under difference selects like every other journey copy:
+     the global page swap, not the desktop column's literal ink/paper pair. */
+  .chapter-copy--hero ::selection {
+    color: var(--page-bg);
+    background: color-mix(in srgb, var(--page-fg) 99%, transparent);
   }
 
   .hero-copy {
@@ -3975,14 +4347,24 @@ noscript {
     transition-delay: 0.4s;
   }
 
+  /* Pinned about beat (user-directed 2026-07-17): the deer→organism morph is
+     the payoff and may not scroll out mid-play, so the section is a 300svh
+     unit whose copy composition pins for the whole travel. The first stretch
+     of the pin is a copy-free morph stage (window measured in main.ts
+     measureJourney); the copy then resolves IN PLACE like the work index and
+     holds for well over a viewport of scroll before releasing. */
   .chapter--afterimage {
-    min-height: 145svh;
+    min-height: 300svh;
   }
 
   .chapter-copy--profile {
+    position: sticky;
+    top: 0;
     align-self: start;
     max-width: 100%;
-    padding-top: 8svh;
+    /* Pinned for the whole hold, so the meta line must clear the opaque
+       4.75rem header permanently, not just in passing. */
+    padding-top: 6rem;
   }
 
   .profile-facts {
@@ -4026,14 +4408,17 @@ noscript {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  /* Pinned mobile index beat (N6): same 150svh unit as the project beats —
+     the copy pins under the fixed header while the journey fade resolves
+     it in place. */
   .work-intro {
     position: relative;
-    min-height: 82svh;
+    min-height: 150svh;
   }
 
   .work-intro__copy,
   .project__body,
-  .project:nth-child(even) .project__body {
+  .project:nth-of-type(even) .project__body {
     grid-column: 1 / -1;
   }
 
@@ -4045,7 +4430,8 @@ noscript {
      backdrop again — dark on paper, inverted white over the organism — the
      same way .chapter-copy carries its own z-index. */
   .work-intro__copy {
-    position: relative;
+    position: sticky;
+    top: 5.5rem;
     z-index: 3;
     display: block;
   }
@@ -4069,32 +4455,83 @@ noscript {
     display: none;
   }
 
+  /* Mobile restack (static fallback base): body flows under the fixed
+     header, machine band under the copy in reading order. The live pinned
+     stage overrides below. */
   .project__body {
-    position: relative;
-    z-index: 3;
-    align-self: start;
-    max-width: 22rem;
-    padding-top: calc(13svh + 3.25rem);
-    padding-bottom: 0;
+    max-width: none;
+    padding-top: 5.5rem;
+    padding-bottom: max(2.5svh, 1.25rem);
   }
 
   /* The desktop even rule outranks the mobile reset above — undo its
      right-anchoring here. */
-  .project:nth-child(even) .project__body {
+  .project:nth-of-type(even) .project__body {
     justify-self: auto;
+    max-width: none;
+  }
+
+  .project__open,
+  .project__actions {
+    flex: 0 0 auto;
     max-width: 22rem;
   }
 
+  /* The mobile beat gives its spare height to the machine band, not to
+     editorial air — restore the fixed facts break. */
+  .project__preview-facts {
+    max-width: 20rem;
+    margin-top: clamp(2.25rem, 3.2vw, 3rem);
+    padding-top: 0;
+  }
+
+  /* The machine band (W2 lineage), fallback form: a flow band below the
+     copy that the WebGL pose contain-fits. */
+  .project__stage {
+    display: block;
+    height: 44svh;
+    margin-top: 1.5rem;
+  }
+
   .project {
-    min-height: 128svh;
+    min-height: 100svh;
+  }
+
+  /* The live pinned stage, restacked (after the desktop stage rules in the
+     cascade): each body is a full-viewport pinned composition and every
+     band takes IDENTICAL absolute geometry inside it — copy strata above
+     --work-band-top (measured past the tallest copy stack by
+     work-stage.ts), ONE machine slot below, so the machine never moves
+     vertically between beats. The 11rem floor keeps a real stage on short
+     viewports at the cost of the seam. 750svh = one viewport + 5x130svh of
+     travel with the intro as beat 0, holding the old 150svh + 600svh
+     total. */
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-experience-ready="true"] .project-index {
+      grid-template-rows: 750svh;
+    }
+
+    html[data-experience-ready="true"] .project__body {
+      top: 0;
+      height: 100svh;
+    }
+
+    html[data-experience-ready="true"] .project__stage {
+      position: absolute;
+      top: min(
+        var(--work-band-top, 56svh),
+        calc(100svh - 11rem - max(2.5svh, 1.25rem))
+      );
+      right: 0;
+      bottom: max(2.5svh, 1.25rem);
+      left: 0;
+      height: auto;
+      margin-top: 0;
+    }
   }
 
   .project h3 {
     font-size: clamp(2.65rem, 12vw, 3.5rem);
-  }
-
-  .project__preview-facts {
-    max-width: 20rem;
   }
 
   .case-view__content {
@@ -4123,10 +4560,17 @@ noscript {
     margin-top: 2.5rem;
   }
 
-  /* The reserved fig slot is desktop-only; on mobile the machine is not framed
-     there, so drop it rather than ship an empty box. */
+  /* The fig.01 slot becomes a full-width band under the hero copy (W2): the
+     machine docks into this frame on mobile too, riding out of view with the
+     hero instead of watermarking the whole case. */
   .case-view__fig {
-    display: none;
+    width: 100%;
+    margin: 0;
+  }
+
+  .case-view__fig-frame {
+    aspect-ratio: auto;
+    height: clamp(17rem, 40svh, 24rem);
   }
 
   .case-view__fact {
@@ -4170,13 +4614,40 @@ noscript {
     gap: 0;
     overflow-x: auto;
     border-top: 0;
+    /* ONE track hairline under the strip; the white active seam is the only
+       other line voice (chips drop their per-chip bottom borders). */
+    border-bottom: 1px solid var(--case-hair);
     scroll-snap-type: x proximity;
+    /* Snap (and recenterStripChip, which reads this back) parks the chip past
+       the 2.25rem fade with 0.5rem of air, so an activated chip never settles
+       with glyphs under the mask. */
+    scroll-padding-inline: 2.75rem;
+
+    /* Edge fades hint at clipped chips: a fade only where more content exists
+       (site-chrome writes data-at-start/data-at-end from the scroll listener,
+       flipping each side's width; no-JS keeps both edges hard). */
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--strip-fade-start, 0px),
+      #000 calc(100% - var(--strip-fade-end, 0px)),
+      transparent
+    );
+  }
+
+  .case-view__steps[data-at-start="false"] {
+    --strip-fade-start: 2.25rem;
+  }
+
+  .case-view__steps[data-at-end="false"] {
+    --strip-fade-end: 2.25rem;
   }
 
   .case-view__step {
     flex: 0 0 min(72vw, 15rem);
     display: block;
     padding: 1rem 1rem 1rem 0;
+    border-bottom: 0;
     scroll-snap-align: start;
   }
 
@@ -4207,6 +4678,10 @@ noscript {
   .case-view__step-panel {
     min-height: 12rem;
     margin-top: 3rem;
+    /* The strip's track hairline is the section's one line — the bay frame
+       is desktop grammar. */
+    padding: 1.2rem 0 0;
+    border: 0;
   }
 
   .case-view__bay-nav {
@@ -4283,22 +4758,63 @@ noscript {
     gap: 2rem;
   }
 
+  /* One seam width in the stack: the next-case rule and the handoff meter
+     both run edge to edge, label left / name+arrow right on the spread. */
+  .case-view__next-link {
+    display: flex;
+    width: 100%;
+  }
+
+  /* Contact copy appears IN PLACE (2026-07-17): sticky inside the runway
+     wrapper (row 1), hanging at the lower third — clear of the ending stage
+     band above — so "Still here?" prints, stands ~1.3 viewports while the
+     trefoil erodes and the deer condenses, and only then rides out. The
+     journey fade runs on the measured pin window (main.ts measureJourney),
+     so the copy is invisible during both rides. Row 2 keeps the copy-free
+     exit runway, +8rem so the copy box clears the viewport top with the same
+     tail ahead of the footer reveal as before. overflow: clip because a
+     hidden-overflow section is a scroll container and would eat the pin. */
+  .chapter--contact {
+    grid-template-rows:
+      calc(100svh + 36rem)
+      max(4rem, calc(100svh - var(--footer-reveal) + 12rem));
+    overflow: clip;
+  }
+
+  /* Block flow, not grid: every engine agrees a plain block parent is the
+     sticky constraint box; grid areas are not portable across engines. */
+  .contact-runway {
+    display: block;
+  }
+
+  .chapter-copy--contact {
+    position: sticky;
+    top: calc(100svh - 16rem);
+  }
+
   .site-footer {
     grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(7rem, 1fr) auto auto auto;
-    gap: 1.5rem;
-    align-content: end;
+    /* One bottom-anchored colophon: trailer / note / links on a 3rem lattice.
+       The leftover footer height collects into the 1fr row behind the animal's
+       ending stage, which is measured down to 1.5rem above the trailer
+       (main.ts layoutGlyphDeer) — no dead spacer between stage and colophon. */
+    grid-template-rows: 1fr auto auto auto;
+    gap: 3rem;
     min-height: var(--footer-floor);
     padding-top: 1.5rem;
     padding-bottom: 1.5rem;
   }
 
+  /* One status voice on this viewport: the pinned diff header's third line
+     already speaks the unstaged/applied swap, and stacked at 390px the
+     caption row repeated it verbatim on the same screen. The caption stays
+     desktop frame grammar only. */
   .site-footer__current-status {
-    grid-row: 1;
+    display: none;
   }
 
   .site-footer__identity {
-    grid-row: 3;
+    grid-row: 2;
   }
 
   .site-footer__note {
@@ -4306,7 +4822,7 @@ noscript {
     right: auto;
     bottom: auto;
     left: auto;
-    grid-row: 4;
+    grid-row: 3;
     grid-column: 1;
     max-width: 22rem;
     text-align: left;
@@ -4324,16 +4840,30 @@ noscript {
   }
 
   .site-footer__actions {
-    grid-row: 5;
+    grid-row: 4;
     grid-column: 1;
     justify-content: flex-start;
   }
 
-  /* The diff header stays viewport-pinned on mobile too (top-left, in the empty
-     space above the wolf) so it reads while the morph plays, rather than scrolling
-     out of the contact section before the footer reveal drives the change. */
+  /* The diff header stays viewport-pinned on mobile too (top-left, above the
+     animal's stage) so it reads while the morph plays, rather than scrolling
+     out of the contact section before the footer reveal drives the change.
+     The ending stage measures down from this block's real bottom (main.ts
+     layoutGlyphDeer), so however tall it runs the animal starts 1.5rem below.
+     No meter row: mobile keeps the bare pinned diff, one status voice. */
+  .ending-header {
+    /* Flush under the opaque 4.75rem header: the old 9svh clamp parked the
+       first diff line behind it on short phones (390x664). */
+    top: 4.75rem;
+  }
+
   .ending-diff {
-    top: clamp(3.5rem, 9svh, 6rem);
+    gap: 0.2rem;
+    line-height: 1.4;
+  }
+
+  .ending-header__meter {
+    display: none;
   }
 }
 
@@ -4353,6 +4883,8 @@ noscript {
     scroll-behavior: auto;
   }
 
+  .ending-header,
+  .ending-diff__status > span,
   .ending-diff,
   .ending-diff > span,
   .site-footer__current-status,

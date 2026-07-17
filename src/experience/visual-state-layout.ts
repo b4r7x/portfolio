@@ -37,6 +37,10 @@ const CONTACT_REFERENCE_STATE = 7;
 // are dead on mobile-case — thread-organism's caseMobilePose supplies final
 // world-space endpoints there, bypassing these multipliers. Do not remove
 // the rows: the indices are shared with the journey/contact states.
+// 2026-07-16 (W2 mobile recomposition): the journey machine rows (4/5/6/11)
+// are likewise bypassed on mobile — journeyMobilePose contain-fits each
+// machine to its section's reserved stage band. These values remain only as
+// the fallback while a band is unmeasurable.
 const REFERENCE_MOBILE_SCALES = [0.84, 0.52, 0.52, 0.4, 0.44, 0.36, 0.48, 0.8, 0.52, 0.4, 0.5, 0.38, 0.42] as const;
 const REFERENCE_MOBILE_Y_OFFSETS = [0, -1.55, -1.82, -2.9, -1.72, -2, -2.1, 0, 0, 0, 0, -2, 0] as const;
 const BASE_TRANSITION_STRENGTHS = [0.34, 1, 0.72] as const;

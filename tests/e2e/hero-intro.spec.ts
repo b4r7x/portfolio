@@ -171,3 +171,32 @@ test("the 700-831 band stays a chroma-free mobile hero", async ({ page }) => {
   // the mobile composition never invites a pointer that would fire chroma.
   await expect(page.locator(".stage-tag--pointer")).toBeHidden();
 });
+
+test("the stacked mobile hero is one black ground that flips to paper on scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await waitForExperience(page);
+  await expect.poll(() => introState(page), { timeout: SETTLE_TIMEOUT }).toBe("settled");
+
+  // One ground (user-directed 2026-07-17): the copy block carries no paper
+  // sheet of its own — white source ink under difference on the shared black
+  // stage, the same grammar as every other journey copy group.
+  const copy = page.locator(".chapter-copy--hero");
+  await expect(copy).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(copy).toHaveCSS("mix-blend-mode", "difference");
+  await expect(copy).toHaveCSS("color", "rgb(255, 255, 255)");
+  const pageBackground = (): Promise<string> =>
+    page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(await pageBackground()).toBe("rgb(0, 0, 0)");
+
+  // The color change is the scroll-driven inversion. The staged copy contract
+  // holds around it: the hero copy has fully released before the page ground
+  // flips to paper, so no white ink is left to collide with the new ground.
+  await page.evaluate(() => {
+    document.querySelector("#about")?.scrollIntoView({ behavior: "instant", block: "center" });
+  });
+  await expect.poll(pageBackground).toBe("rgb(241, 240, 235)");
+  await expect.poll(() =>
+    copy.evaluate((el) => Number(getComputedStyle(el).opacity)),
+  ).toBeLessThan(0.05);
+});

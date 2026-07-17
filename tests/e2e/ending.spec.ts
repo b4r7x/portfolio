@@ -67,16 +67,20 @@ test("ending waits at the bottom, auto-morphs, and returns on scroll", async ({ 
   // 2026-07-16: dim tier raised 0.4 -> 0.52 for the >=4.5:1 contrast floor
   // (jury move 7b; measured 5.66:1). The protected hierarchy is unchanged:
   // the deletion line stays visibly dimmer than the full-ink addition line.
-  await expect.poll(() => page.locator("[data-ending-diff] span:first-child")
+  await expect.poll(() => page.locator("[data-ending-diff] > span:first-child")
     .evaluate((element) => Number(getComputedStyle(element).opacity))).toBeCloseTo(0.52, 1);
-  await expect.poll(() => page.locator("[data-ending-diff] span:nth-child(2)")
+  await expect.poll(() => page.locator("[data-ending-diff] > span:nth-child(2)")
     .evaluate((element) => Number(getComputedStyle(element).opacity))).toBe(1);
   await expect(page.locator("[data-ending-diff]")).toBeVisible();
+  // 2026-07-16 night (N8): the diff header speaks the case-handoff grammar —
+  // status line at rest, swapping to "patch applied cleanly" on the decoder.
   await expect(page.locator("[data-ending-diff] span")).toContainText([
     "--- a/deer",
     "+++ b/wolf",
-    "you're looking at unstaged changes.",
+    "unstaged change · keep scrolling to apply",
   ]);
+  await expect(page.locator(".ending-diff__status > span:last-child"))
+    .toHaveText("patch applied cleanly");
   await expect.poll(() => endingDiffOpacity(page)).toBeGreaterThan(0.5);
 
   // Reverse to mid-document: leaving the bottom interrupts autoplay and the
@@ -125,6 +129,12 @@ test("reduced motion signs off statically", async ({ page }) => {
 });
 
 test("ending diff and footer wait until contact copy exits", async ({ page }) => {
+  // 2026-07-16 (W5b): the pre-arrival choreography (intro settle, the 0.96
+  // beat, then arrival) no longer fits the 20s default when the dev server is
+  // under load — the unstaged-state window (~4s before autoplay applies the
+  // patch) was being sampled after the test budget ran out. Assertions are
+  // unchanged; the test just gets Playwright's slow-test allowance.
+  test.slow();
   await page.setViewportSize({ width: 1_440, height: 900 });
   await page.goto("/");
   await waitForExperience(page);
@@ -160,9 +170,9 @@ test("ending diff and footer wait until contact copy exits", async ({ page }) =>
   // shows the UNSTAGED state first (applied=false, deletion full ink,
   // addition dim at the 0.52 contrast-floor tier — raised from 0.4, jury 7b).
   await expect(page.locator("html")).toHaveAttribute("data-ending-applied", "false");
-  await expect.poll(() => page.locator("[data-ending-diff] span:first-child")
+  await expect.poll(() => page.locator("[data-ending-diff] > span:first-child")
     .evaluate((element) => Number(getComputedStyle(element).opacity))).toBe(1);
-  await expect.poll(() => page.locator("[data-ending-diff] span:nth-child(2)")
+  await expect.poll(() => page.locator("[data-ending-diff] > span:nth-child(2)")
     .evaluate((element) => Number(getComputedStyle(element).opacity))).toBeCloseTo(0.52, 1);
   await expect.poll(() => endingDiffOpacity(page)).toBeGreaterThan(0.9);
   await expect.poll(() => page.locator(".site-footer__current-status")
@@ -250,6 +260,122 @@ test("footer is never clipped and links work at desktop + mobile", async ({ page
   }
 });
 
+// 2026-07-16 (W3c): touch profiles run the full deer -> wolf ending.
+// 2026-07-17 (mobile stage re-author): the fixed 19-46svh band is retired — it
+// parked the animal small in the upper middle with a ~24svh void over the
+// colophon on 390x844. main.ts layoutGlyphDeer now measures the stage live
+// (diff-header bottom + 1.5rem -> colophon trailer top - 1.5rem, scale capped
+// at 0.92 viewport width) and publishes the frame the animal actually spans as
+// data-ending-band ("topPx,bottomPx"). The copy zones must stay clear of that
+// band through the whole away -> waiting -> morphing -> wolf sequence; the
+// zones are the pinned diff header plus the colophon rows (the mobile status
+// caption is gone — one status voice).
+function publishedBand(page: Page): Promise<{ top: number; bottom: number }> {
+  return page.evaluate(() => {
+    const [top, bottom] = (document.documentElement.dataset.endingBand ?? "")
+      .split(",")
+      .map(Number);
+    return { top, bottom };
+  });
+}
+
+// The copy zones are static CSS layout, so one measurement per viewport covers
+// every phase of the sequence. The 12px guard asserts the seams keep real
+// breathing room, not bare non-overlap.
+function bandCollisions(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const [top, bottom] = (document.documentElement.dataset.endingBand ?? "")
+      .split(",")
+      .map(Number);
+    const zones = [
+      ".ending-diff",
+      ".site-footer__identity",
+      ".site-footer__note",
+      ".site-footer__actions",
+    ];
+    if (!Number.isFinite(top) || !Number.isFinite(bottom)) return ["no-band"];
+    return zones.filter((selector) => {
+      const rect = document.querySelector(selector)?.getBoundingClientRect();
+      return rect !== undefined && rect.bottom > top - 12 && rect.top < bottom + 12;
+    });
+  });
+}
+
+// The stage is the footer's signature: it must keep real presence (>=32svh of
+// the viewport) instead of floating in the old upper-middle band, and the air
+// between its lower seam and the colophon trailer must stay subordinate to the
+// colophon it separates, or it reads as leftover void instead of a quiet beat.
+async function expectComposedStage(page: Page): Promise<void> {
+  const band = await publishedBand(page);
+  const composition = await page.evaluate((frame) => {
+    const trailer = document.querySelector(".site-footer__identity");
+    if (trailer === null) return null;
+    const trailerTop = trailer.getBoundingClientRect().top;
+    return {
+      presence: (frame.bottom - frame.top) / innerHeight,
+      air: trailerTop - frame.bottom,
+      cluster: innerHeight - trailerTop,
+    };
+  }, band);
+  expect(composition).not.toBeNull();
+  expect(composition!.presence).toBeGreaterThan(0.32);
+  expect(composition!.air).toBeGreaterThan(0);
+  expect(composition!.air).toBeLessThan(composition!.cluster);
+}
+
+test("mobile ending reaches wolf and copy stays clear of the scene band", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await waitForExperience(page);
+  await scrollToEnd(page);
+
+  // The state machine runs on mobile: arrival holds/morphs, then lands on wolf.
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-ending-state",
+    /^(waiting|morphing|wolf)$/,
+  );
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", "wolf", {
+    timeout: 7_000,
+  });
+  await expect(page.locator("html")).toHaveAttribute("data-ending-applied", "true", {
+    timeout: 5_000,
+  });
+
+  // One status voice at this width: the pinned diff header speaks the
+  // unstaged/applied swap; the footer caption row (which repeated it verbatim
+  // on the stacked screen) is desktop frame grammar and stays hidden.
+  await expect(page.locator(".site-footer__current-status")).toBeHidden();
+  await expect(page.locator(".ending-diff__status > span:last-child"))
+    .toHaveText("patch applied cleanly");
+
+  // No copy block intersects the animal's screen-space band, and the stage
+  // keeps its presence with the air under it subordinate to the colophon.
+  expect(await bandCollisions(page)).toEqual([]);
+  await expectComposedStage(page);
+});
+
+// The 390x664 short phone squeezes the stage hardest (the diff header bottoms
+// at ~18.7svh, the trailer tops at ~61svh); the 430x932 tall phone is where
+// the retired fixed band wasted the most space. Both get the geometry pin (no
+// wolf wait needed; the zones are laid out once the ending reveals).
+for (const viewport of [{ width: 390, height: 664 }, { width: 430, height: 932 }]) {
+  test(`${viewport.width}x${viewport.height} copy zones stay clear of the scene band`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await waitForExperience(page);
+    await scrollToEnd(page);
+
+    await expect(page.locator("html")).toHaveAttribute("data-ending-visible", "true");
+    // The reveal rides a 0.7s translateY(1.1rem -> 0) on .ending-header; measure
+    // the settled geometry, not the mid-transition rect.
+    await expect.poll(() => page.locator(".ending-header")
+      .evaluate((element) => getComputedStyle(element).transform))
+      .toBe("matrix(1, 0, 0, 1, 0, 0)");
+    expect(await bandCollisions(page)).toEqual([]);
+    await expectComposedStage(page);
+  });
+}
+
 test("revealed footer keeps the ending canvas visible behind its text", async ({ page }) => {
   await page.setViewportSize({ width: 1_440, height: 900 });
   await page.goto("/");
@@ -273,6 +399,11 @@ test("removed systems stay removed", async ({ page }) => {
   await expect(page.locator("[data-patch-current]")).toHaveCount(0);
   await expect(page.locator(".contact-glyph-field")).toHaveCount(0);
   await expect(page.locator(".contact-glyph-basin")).toHaveCount(0);
+  // 2026-07-16 night (N8): the footer's terminal window box is gone — the diff
+  // header is a plain hairline block in the case-footer grammar.
+  await expect(page.locator(".ending-terminal")).toHaveCount(0);
+  await expect(page.locator(".ending-header .term-window__title")).toHaveCount(0);
+  await expect(page.locator(".ending-header .term-window__corner")).toHaveCount(0);
 });
 
 test("an open case study keeps the ending inert", async ({ page }) => {

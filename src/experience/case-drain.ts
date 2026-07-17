@@ -1,11 +1,14 @@
 // Cell-quantized glyph drain: the paper->black theme wipe rendered in the
 // project's own glyph material, replacing the opaque case curtain. It emanates
 // radially from the clicked row with a smooth 2D value-noise edge so the front
-// reads as a cloud, not a line. Every visual is a pure function of a single wipe
-// scalar `wp` (derived from the transition progress) plus a free-running clock
-// for per-cell flicker — so the whole thing is scrub-safe and the close is the
-// exact reverse film of the open. A 2D canvas (no WebGL) so it survives context
-// loss and is the fallback floor.
+// reads as a cloud, not a line. Every visual is a pure function of two wipe
+// scalars (derived from the transition progress) plus a free-running clock for
+// per-cell flicker — so the whole thing is scrub-safe and the close is the
+// exact reverse film of the open. The second scalar is the exit: once the wipe
+// has resolved, cells un-resolve origin-outward through the same stages in
+// reverse (solid -> glyph band -> transparent), so the drain leaves in its own
+// grammar instead of a whole-canvas fade. A 2D canvas (no WebGL) so it
+// survives context loss and is the fallback floor.
 //
 // Ported from `.nuke/prototypes/2026-07-15-case-continuity/drain.ts` (verbatim
 // algorithm; production adds resize/dispose lifecycle). Spec transcribed from
@@ -28,6 +31,9 @@ const WP_MAX = 1.35;
 
 // The paper ink (rgb 35,35,35) drawn into the glyph atlas; the resolved fill is
 // near-black so the drain lands on the same tone as the settled case background.
+// A dark origin (the live page already black at open) flips the atlas to
+// paper-toned glyphs and skips the fill entirely — the wipe becomes a pure
+// light-glyph front, since there is no theme change left to drain.
 const INK = "35, 35, 35";
 const RESOLVED_FILL = "#030303";
 
@@ -46,6 +52,7 @@ export class GlyphDrain {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly atlas: HTMLCanvasElement;
   private readonly atlasCtx: CanvasRenderingContext2D;
+  private darkOrigin = false;
   private dpr = 1;
   private cssW = 0;
   private cssH = 0;
@@ -70,6 +77,15 @@ export class GlyphDrain {
     if (atlasCtx === null) throw new Error("drain: no atlas context");
     this.atlasCtx = atlasCtx;
     for (let i = 0; i < this.noise.length; i += 1) this.noise[i] = Math.random();
+  }
+
+  // Origin-aware palette, sampled by the controller from the live page theme at
+  // open. Rebuilds the atlas in paper ink for a dark origin; render() then
+  // skips the fill wipe (the page beneath is already the settled case tone).
+  setDarkOrigin(dark: boolean): void {
+    if (this.darkOrigin === dark) return;
+    this.darkOrigin = dark;
+    if (this.count > 0) this.buildAtlas();
   }
 
   resize(cssW: number, cssH: number, dpr: number): void {
@@ -110,9 +126,10 @@ export class GlyphDrain {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = `${Math.round(CELL_H * this.dpr * 0.9)}px "Fragment Mono", ui-monospace, monospace`;
+    const ink = this.darkOrigin ? PAPER : INK;
     for (let level = 0; level < LEVELS; level += 1) {
       const alpha = (level + 1) / LEVELS;
-      ctx.fillStyle = `rgba(${INK}, ${alpha.toFixed(3)})`;
+      ctx.fillStyle = `rgba(${ink}, ${alpha.toFixed(3)})`;
       for (let g = 0; g < GLYPHS.length; g += 1) {
         const cx = g * this.spriteW + this.spriteW / 2;
         const cy = level * this.spriteH + this.spriteH / 2;
@@ -184,11 +201,18 @@ export class GlyphDrain {
     this.ctx.clearRect(0, 0, this.cssW, this.cssH);
   }
 
-  render(p: number, timeMs: number): void {
+  // `p` resolves cells origin-outward; `exit` un-resolves them along the same
+  // thresholds (solid -> glyph band -> transparent), so the drain leaves in the
+  // cell grammar rather than a canvas fade. Both are pure functions of the
+  // transition progress: the reverse-played close re-resolves from the far
+  // corners back toward the origin, the exact reverse film.
+  render(p: number, exit: number, timeMs: number): void {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.cssW, this.cssH);
-    if (p <= 0) return;
+    if (p <= 0 || exit >= 1) return;
     const wp = easeInOutSine(clamp01(p)) * WP_MAX;
+    const hasExit = exit > 0;
+    const wpExit = hasExit ? easeInOutSine(clamp01(exit)) * WP_MAX : 0;
     const invWindow = 1 / WINDOW;
 
     // One pass over the cell grid (~6360 cells): `local` is computed once per
@@ -205,23 +229,30 @@ export class GlyphDrain {
       const rowOffset = row * this.cols;
       let runStart = -1;
       for (let col = 0; col <= this.cols; col += 1) {
-        const local = col < this.cols
-          ? (wp - base[rowOffset + col]) * invWindow
-          : -1;
+        let local = -1;
+        if (col < this.cols) {
+          const threshold = base[rowOffset + col];
+          local = (wp - threshold) * invWindow;
+          if (hasExit) local = Math.min(local, 1 - (wpExit - threshold) * invWindow);
+        }
         if (local >= 1) {
           if (runStart < 0) runStart = col;
           continue;
         }
         // Flush any pending resolved run before drawing a band cell / row end.
+        // A dark origin draws no fill at all: resolved cells stay transparent
+        // over the already-black page and only the glyph front travels.
         if (runStart >= 0) {
-          ctx.globalAlpha = 1;
-          ctx.fillRect(runStart * CELL_W, y, (col - runStart) * CELL_W, CELL_H);
+          if (!this.darkOrigin) {
+            ctx.globalAlpha = 1;
+            ctx.fillRect(runStart * CELL_W, y, (col - runStart) * CELL_W, CELL_H);
+          }
           runStart = -1;
         }
         if (local <= 0) continue;
         const x = col * CELL_W;
         const fillA = smoothstep(0.35, 1, local);
-        if (fillA > 0.02) {
+        if (!this.darkOrigin && fillA > 0.02) {
           ctx.globalAlpha = fillA;
           ctx.fillRect(x, y, CELL_W, CELL_H);
         }
@@ -252,6 +283,16 @@ export class GlyphDrain {
 
   get metrics(): { cols: number; rows: number; count: number } {
     return { cols: this.cols, rows: this.rows, count: this.count };
+  }
+
+  // Diagnostics only: the painted alpha (0..255) at a CSS-px point, so the e2e
+  // gates can prove the exit grammar uncovers cells and the dark-origin front paints.
+  alphaAt(x: number, y: number): number {
+    const canvas = this.ctx.canvas;
+    if (canvas.width === 0 || canvas.height === 0) return 0;
+    const px = Math.min(canvas.width - 1, Math.max(0, Math.round(x * this.dpr)));
+    const py = Math.min(canvas.height - 1, Math.max(0, Math.round(y * this.dpr)));
+    return this.ctx.getImageData(px, py, 1, 1).data[3];
   }
 
   dispose(): void {

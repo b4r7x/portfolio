@@ -3,6 +3,7 @@ import { bindGlyphRoll, createDecode, DECODE_GLYPHS } from "./chrome-motion";
 import { PROJECTS } from "./data";
 import { startMenuField } from "./menu-field";
 import { interruptEngineFlight, scrollToPosition } from "./scroll-engine";
+import { measureWorkStage, workBeatLanding, workBeatStart } from "./work-stage";
 
 type IndexTarget = "top" | "about" | "work" | "contact";
 
@@ -133,9 +134,19 @@ function requiredElement<T extends Element>(
 
 function measureJourney(nodes: readonly HTMLElement[]): readonly number[] {
   const maximum = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  // ONE pinned work stage: the grid-stacked project articles all read the
+  // same container box, so their anchors live on the container's time axis —
+  // the same rule as main.ts measureJourney.
+  const workStage = measureWorkStage();
   return nodes.map((node, index) => {
     if (index === 0) return 0;
     if (index === nodes.length - 1) return maximum;
+    if (workStage !== null) {
+      const beat = workStage.articles.indexOf(node);
+      if (beat !== -1) {
+        return Math.min(maximum, Math.max(0, workBeatStart(workStage, beat + 0.5)));
+      }
+    }
     const bounds = node.getBoundingClientRect();
     const center = window.scrollY + bounds.top + bounds.height / 2 - window.innerHeight / 2;
     return Math.min(maximum, Math.max(0, center));
@@ -250,9 +261,14 @@ type ScrollRailHooks = {
 // The diff gutter rail: hairline track, ticks, EOF double-tick, a 3px thumb
 // that is a pure function of the scroll position, and a mono ±percent label
 // while hovered/dragged. Decoration for AT (aria-hidden); every native scroll
-// mechanism keeps working underneath. Two instances: the document and the
-// case-view scroller.
-function createScrollRail(host: HTMLElement, variant: string, hooks: ScrollRailHooks) {
+// mechanism keeps working underneath. Vertical for the document and case-view
+// scrollers; axis "x" lays the same grammar under the mobile chip strips.
+function createScrollRail(
+  host: HTMLElement,
+  variant: string,
+  hooks: ScrollRailHooks,
+  axis: "x" | "y" = "y",
+) {
   const rail = document.createElement("div");
   rail.className = `scroll-rail scroll-rail--${variant}`;
   rail.setAttribute("aria-hidden", "true");
@@ -277,11 +293,11 @@ function createScrollRail(host: HTMLElement, variant: string, hooks: ScrollRailH
     for (const tick of ticks) tick.remove();
     ticks = [];
     for (const ratio of ratios) {
-      // The terminal anchor is drawn by the EOF double-tick already.
+      // The end-of-track anchor is drawn by the EOF double-tick already.
       if (ratio >= 0.999) continue;
       const tick = document.createElement("span");
       tick.className = "scroll-rail__tick";
-      tick.style.top = `${(ratio * 100).toFixed(3)}%`;
+      tick.style[axis === "y" ? "top" : "left"] = `${(ratio * 100).toFixed(3)}%`;
       rail.insertBefore(tick, eof);
       ticks.push(tick);
     }
@@ -294,10 +310,12 @@ function createScrollRail(host: HTMLElement, variant: string, hooks: ScrollRailH
     const nextThumbHeight = Math.max(28, Math.round((height / (limit + height)) * height));
     if (nextThumbHeight !== thumbHeight) {
       thumbHeight = nextThumbHeight;
-      thumb.style.height = `${thumbHeight}px`;
+      thumb.style[axis === "y" ? "height" : "width"] = `${thumbHeight}px`;
     }
     const y = (scroll / limit) * (height - thumbHeight);
-    const transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
+    const transform = axis === "y"
+      ? `translate3d(0, ${y.toFixed(1)}px, 0)`
+      : `translate3d(${y.toFixed(1)}px, 0, 0)`;
     thumb.style.transform = transform;
     if (scroll !== lastScroll) sign = scroll > lastScroll ? "+" : "-";
     lastScroll = scroll;
@@ -314,10 +332,12 @@ function createScrollRail(host: HTMLElement, variant: string, hooks: ScrollRailH
 
   // Drag is 1:1 under the pointer — the engine applies immediate scrolls
   // synchronously, so update() right after reads the settled position.
-  const applyPointer = (clientY: number): void => {
+  const applyPointer = (client: number): void => {
     const bounds = rail.getBoundingClientRect();
-    const travel = Math.max(1, bounds.height - thumbHeight);
-    const ratio = clamp((clientY - bounds.top - thumbHeight / 2) / travel);
+    const along = axis === "y" ? bounds.height : bounds.width;
+    const start = axis === "y" ? bounds.top : bounds.left;
+    const travel = Math.max(1, along - thumbHeight);
+    const ratio = clamp((client - start - thumbHeight / 2) / travel);
     hooks.setScroll(ratio * Math.max(1, hooks.getLimit()));
     update();
   };
@@ -328,10 +348,10 @@ function createScrollRail(host: HTMLElement, variant: string, hooks: ScrollRailH
     dragging = true;
     rail.dataset.dragging = "true";
     rail.setPointerCapture(event.pointerId);
-    applyPointer(event.clientY);
+    applyPointer(axis === "y" ? event.clientY : event.clientX);
   });
   rail.addEventListener("pointermove", (event) => {
-    if (dragging) applyPointer(event.clientY);
+    if (dragging) applyPointer(axis === "y" ? event.clientY : event.clientX);
   });
   const release = (): void => {
     dragging = false;
@@ -348,7 +368,31 @@ function createScrollRail(host: HTMLElement, variant: string, hooks: ScrollRailH
   });
 
   update();
-  return { update, setTicks };
+  return { update, setTicks, element: rail };
+}
+
+// Beat sections rest wherever a landing puts them: --beat is a pure scroll
+// scrub, so an edge landing is a stable half-printed composition. Land a
+// third into the beat instead — the same dial the work directory uses
+// (project-index.ts beatLandingFor). #work resolves to the intro, beat 0 of
+// the ONE pinned stage; #project-* articles are stage beats themselves. The
+// private sticky-travel math below only serves the static fallback layout.
+function beatLanding(destination: HTMLElement): number | null {
+  const host = destination.matches(".project, .work-intro")
+    ? destination
+    : destination.querySelector<HTMLElement>(".work-intro");
+  if (host === null) return null;
+  const workStage = measureWorkStage();
+  if (workStage !== null) {
+    const beat = workStage.articles.indexOf(host);
+    if (beat !== -1) return workBeatLanding(workStage, beat);
+  }
+  const body = host.querySelector<HTMLElement>(".project__body, .work-intro__copy");
+  if (body === null) return null;
+  const offset = Number.parseFloat(getComputedStyle(body).top) || 0;
+  const travel = host.offsetHeight - body.offsetHeight;
+  if (travel <= 1) return null;
+  return window.scrollY + host.getBoundingClientRect().top - offset + travel * 0.35;
 }
 
 function isEndingProgressEvent(
@@ -468,6 +512,38 @@ export function startSiteChrome(): void {
     caseRail.update();
   }).observe(caseContent);
 
+  // The mobile chip strips (system stages / registry entries) scroll sideways;
+  // each carries the rail grammar on axis "x" plus the edge-fade attributes
+  // the mask reads. Hidden wherever the strip has no overflow (desktop lists).
+  const stripSyncs = [
+    requiredElement("#case-steps", HTMLElement),
+    requiredElement("#case-registry-list", HTMLElement),
+  ].map((strip) => {
+    const rail = createScrollRail(caseContent, "strip", {
+      getScroll: () => strip.scrollLeft,
+      getLimit: () => strip.scrollWidth - strip.clientWidth,
+      getHeight: () => strip.clientWidth,
+      setScroll: (left) => {
+        strip.scrollLeft = left;
+      },
+    }, "x");
+    strip.after(rail.element);
+    const sync = (): void => {
+      const limit = strip.scrollWidth - strip.clientWidth;
+      rail.element.hidden = limit <= 0;
+      strip.dataset.atStart = String(strip.scrollLeft <= 1);
+      strip.dataset.atEnd = String(strip.scrollLeft >= limit - 1);
+      rail.update();
+    };
+    strip.addEventListener("scroll", sync, { passive: true });
+    // Chips are repopulated per project without resizing the strip's own box,
+    // so watch the children directly.
+    new MutationObserver(sync).observe(strip, { childList: true });
+    sync();
+    return sync;
+  });
+  const syncStripRails = (): void => stripSyncs.forEach((sync) => sync());
+
   document.querySelectorAll<HTMLElement>(".site-index__nav a > span:last-child")
     .forEach((label) => bindGlyphRoll(label, reducedMotion));
   document.querySelectorAll<HTMLElement>(".site-footer__actions a > span:first-child")
@@ -575,6 +651,7 @@ export function startSiteChrome(): void {
     if (root.dataset.caseOpen === "true") {
       syncCaseTicks();
       caseRail.update();
+      syncStripRails();
     }
     glyphTitle.resize();
     requestUpdate();
@@ -612,7 +689,7 @@ export function startSiteChrome(): void {
     const destination = document.getElementById(hash.slice(1));
     if (destination === null) return;
     event.preventDefault();
-    scrollToPosition(destination);
+    scrollToPosition(beatLanding(destination) ?? destination);
     history.pushState(null, "", hash);
   });
 
@@ -672,6 +749,7 @@ export function startSiteChrome(): void {
     closeIndex(false);
     syncCaseTicks();
     caseRail.update();
+    syncStripRails();
   }).observe(root, { attributes: true, attributeFilter: ["data-case-open"] });
 
   const canvas = document.querySelector("#experience-canvas");
@@ -679,6 +757,35 @@ export function startSiteChrome(): void {
     canvas.addEventListener("webglcontextlost", () => {
       glyphTitle.setProgress(1, true);
     });
+  }
+
+  // External /#work and /#project-* landings (deep links, modifier clicks)
+  // arrive via the browser's native fragment jump, which rests the pinned
+  // beat mid-print at the section edge. The browser performs (and re-anchors)
+  // that jump at its own pace through the intro's layout changes; every jump
+  // emits a scroll event that parks the viewport exactly at the raw edge, so
+  // re-dial to the beat on that signal. Reload scroll restoration lands away
+  // from the edge and stays untouched; the first real user gesture ends the
+  // landing phase.
+  if (window.location.hash.length > 1) {
+    const disarm = new AbortController();
+    const correctHashLanding = (): void => {
+      const destination = document.getElementById(window.location.hash.slice(1));
+      if (destination === null || root.dataset.caseOpen === "true") return;
+      const landing = beatLanding(destination);
+      if (landing === null) return;
+      const edge = destination.getBoundingClientRect().top
+        - (Number.parseFloat(getComputedStyle(destination).scrollMarginTop) || 0);
+      if (Math.abs(edge) > 24) return;
+      scrollToPosition(landing, { immediate: true });
+    };
+    window.addEventListener("scroll", correctHashLanding, {
+      passive: true,
+      signal: disarm.signal,
+    });
+    for (const gesture of ["wheel", "touchstart", "keydown", "pointerdown"] as const) {
+      window.addEventListener(gesture, () => disarm.abort(), { once: true, capture: true });
+    }
   }
 
   update();

@@ -160,7 +160,10 @@
             <dl class="profile-facts" aria-label="Profile facts">
               <div><dt>based</dt><dd>Łódź, Poland</dd></div>
               <div><dt>primary</dt><dd>TypeScript / React</dd></div>
-              <div><dt>also</dt><dd>Node.js / backend systems</dd></div>
+              <div><dt>web</dt><dd>TanStack Start / Node.js</dd></div>
+              <div><dt>backend</dt><dd>Hono / Supabase</dd></div>
+              <div><dt>terminal</dt><dd>Ink text-mode UIs</dd></div>
+              <div><dt>graphics</dt><dd>Three.js / GSAP / WebGL</dd></div>
               <div><dt>independent</dt><dd>Tools, experiments, bad jokes</dd></div>
             </dl>
           </div>
@@ -185,27 +188,37 @@
       </section>
 
       <section class="work" id="work" aria-labelledby="work-title">
-        <header class="work-intro" data-journey>
-          <div class="work-intro__copy" data-journey-copy>
-            <p class="meta">index / selected work</p>
-            <h2 id="work-title">Current work.</h2>
-            <nav class="work-directory" id="work-directory" aria-label="Selected projects"></nav>
-            <p class="work-readout" data-work-readout aria-hidden="true">
-              <span class="work-readout__glyphs" data-work-glyphs></span>
-              <span class="work-readout__caption" data-work-caption></span>
-            </p>
-          </div>
-        </header>
-        <div class="project-index" id="project-index"></div>
+        <!-- The intro is layer 0 of the ONE pinned work stage: it lives inside
+             the container so it grid-stacks with the project articles and its
+             copy pins for the whole time axis, dissolving in place before
+             beat 1 instead of riding out on its own sticky release. -->
+        <div class="project-index" id="project-index">
+          <header class="work-intro" data-journey>
+            <div class="work-intro__copy" data-journey-copy>
+              <p class="meta">index / selected work</p>
+              <h2 id="work-title">Current work.</h2>
+              <nav class="work-directory" id="work-directory" aria-label="Selected projects"></nav>
+              <p class="work-readout" data-work-readout aria-hidden="true">
+                <span class="work-readout__glyphs" data-work-glyphs></span>
+                <span class="work-readout__caption" data-work-caption></span>
+              </p>
+            </div>
+          </header>
+        </div>
       </section>
 
       <section class="chapter chapter--contact" id="contact" aria-labelledby="contact-title" data-journey>
-        <div class="chapter-copy chapter-copy--contact" data-journey-copy>
-          <p class="meta">Łódź, PL / usually online</p>
-          <h2 id="contact-title" data-dom-glyphs>Still here?</h2>
-          <p>That is already more patience than most software gets.</p>
+        <div class="contact-runway">
+          <div class="chapter-copy chapter-copy--contact" data-journey-copy>
+            <p class="meta">Łódź, PL / usually online</p>
+            <h2 id="contact-title" data-dom-glyphs>Still here?</h2>
+            <p>That is already more patience than most software gets.</p>
+          </div>
         </div>
-        <p class="ending-diff" aria-hidden="true" data-ending-diff><span>--- a/deer</span><span>+++ b/wolf</span><span>you're looking at unstaged changes.</span></p>
+        <div class="ending-header" aria-hidden="true">
+          <p class="ending-diff" data-ending-diff><span>--- a/deer</span><span>+++ b/wolf</span><span class="ending-diff__status"><span>unstaged change · keep scrolling to apply</span><span>patch applied cleanly</span></span></p>
+          <span class="ending-header__meter"><span></span></span>
+        </div>
       </section>
     </main>
 
@@ -261,10 +274,10 @@
           <div class="case-view__aside case-view__reveal">
             <figure class="case-view__fig" aria-hidden="true">
               <div class="case-view__fig-frame">
-                <span class="case-view__fig-corner case-view__fig-corner--tl">&#9484;</span>
-                <span class="case-view__fig-corner case-view__fig-corner--tr">&#9488;</span>
-                <span class="case-view__fig-corner case-view__fig-corner--bl">&#9492;</span>
-                <span class="case-view__fig-corner case-view__fig-corner--br">&#9496;</span>
+                <span class="case-view__fig-corner case-view__fig-corner--tl"></span>
+                <span class="case-view__fig-corner case-view__fig-corner--tr"></span>
+                <span class="case-view__fig-corner case-view__fig-corner--bl"></span>
+                <span class="case-view__fig-corner case-view__fig-corner--br"></span>
               </div>
               <figcaption class="case-view__fig-caption" id="case-fig-caption"></figcaption>
             </figure>
@@ -275,11 +288,12 @@
         <figure class="case-view__media case-view__reveal" data-case-section="demo">
           <p class="case-view__hunk" data-case-hunk data-hunk-label="demo" aria-hidden="true"></p>
           <div class="case-view__media-frame">
+            <p class="case-view__media-title" id="case-media-title" aria-hidden="true"></p>
             <div class="case-view__media-stage" id="case-media-stage"></div>
-            <span class="case-view__frame-corner case-view__frame-corner--tl" aria-hidden="true">&#9484;</span>
-            <span class="case-view__frame-corner case-view__frame-corner--tr" aria-hidden="true">&#9488;</span>
-            <span class="case-view__frame-corner case-view__frame-corner--bl" aria-hidden="true">&#9492;</span>
-            <span class="case-view__frame-corner case-view__frame-corner--br" aria-hidden="true">&#9496;</span>
+            <span class="case-view__frame-corner case-view__frame-corner--tl" aria-hidden="true"></span>
+            <span class="case-view__frame-corner case-view__frame-corner--tr" aria-hidden="true"></span>
+            <span class="case-view__frame-corner case-view__frame-corner--bl" aria-hidden="true"></span>
+            <span class="case-view__frame-corner case-view__frame-corner--br" aria-hidden="true"></span>
           </div>
           <figcaption id="case-media-caption"></figcaption>
         </figure>
@@ -311,10 +325,6 @@
               role="tabpanel"
               tabindex="0"
             >
-              <span class="case-view__frame-corner case-view__frame-corner--tl" aria-hidden="true">&#9484;</span>
-              <span class="case-view__frame-corner case-view__frame-corner--tr" aria-hidden="true">&#9488;</span>
-              <span class="case-view__frame-corner case-view__frame-corner--bl" aria-hidden="true">&#9492;</span>
-              <span class="case-view__frame-corner case-view__frame-corner--br" aria-hidden="true">&#9496;</span>
               <div class="case-view__bay-nav case-view__bay-nav--registry" id="case-registry-nav">
                 <p class="case-view__registry-position" id="case-registry-position"></p>
                 <button class="case-view__bay-arrow" type="button" id="case-registry-prev" data-registry-nav="prev" aria-controls="case-registry-detail" aria-label="Previous entry" aria-disabled="true"><span aria-hidden="true">&#8592;</span></button>
@@ -339,10 +349,6 @@
           <div class="case-view__system-body">
             <div class="case-view__steps" id="case-steps" role="tablist" aria-label="System stages"></div>
             <article class="case-view__step-panel" id="case-step-panel" role="tabpanel" tabindex="0">
-              <span class="case-view__frame-corner case-view__frame-corner--tl" aria-hidden="true">&#9484;</span>
-              <span class="case-view__frame-corner case-view__frame-corner--tr" aria-hidden="true">&#9488;</span>
-              <span class="case-view__frame-corner case-view__frame-corner--bl" aria-hidden="true">&#9492;</span>
-              <span class="case-view__frame-corner case-view__frame-corner--br" aria-hidden="true">&#9496;</span>
               <div class="case-view__bay-nav" id="case-step-nav">
                 <p class="case-view__step-position" id="case-step-position"></p>
                 <button class="case-view__bay-arrow" type="button" id="case-step-prev" data-step-nav="prev" aria-controls="case-step-panel" aria-label="Previous stage" aria-disabled="true"><span aria-hidden="true">&#8592;</span></button>

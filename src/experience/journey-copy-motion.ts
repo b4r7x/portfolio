@@ -1,4 +1,6 @@
+import { PROJECTS } from "./data";
 import { clamp, smooth } from "./math";
+import { STATIC_JOURNEY_STATE_COUNT } from "./visual-state-layout";
 
 // Quantized scrub (2026-07-16): the old distance fade parked copy at ~55%
 // gray ink whenever scroll rested mid-band (jury evidence, 72/74-settled-*).
@@ -20,13 +22,66 @@ const RELEASE_DISTANCE = 0.44;
 // only after the previous copy is gone.
 const FINAL_ENGAGE_DISTANCE = 0.5;
 const FINAL_RELEASE_DISTANCE = 0.56;
+// Project moments are pinned beats (N5, 2026-07-16 night): the copy is
+// position:sticky inside its ~124svh (desktop) / ~150svh (mobile) section, so
+// it must only be visible while the sticky travel holds it stationary.
+// These distances approximate the pin range and are only the fallback when
+// no measured pin window is registered (see setJourneyPinWindows below).
+// Outside the window the machine metamorphosis owns the viewport.
+const PROJECT_ENGAGE_DISTANCE = 0.22;
+const PROJECT_RELEASE_DISTANCE = 0.28;
+const PROJECT_ENGAGE_DISTANCE_MOBILE = 0.15;
+const PROJECT_RELEASE_DISTANCE_MOBILE = 0.2;
+const PROJECT_BAND_END = STATIC_JOURNEY_STATE_COUNT + PROJECTS.length;
 const SETTLE_MS = 150;
 const EXIT_DISTANCE_PX = 24;
+
+// 52rem mirrors the stylesheet breakpoint where the pin geometry changes.
+// Lazy + guarded: this module's math also runs under node (unit tests).
+let mobileProfile: MediaQueryList | null | undefined;
+
+function isMobileProfile(): boolean {
+  if (mobileProfile === undefined) {
+    mobileProfile = typeof window === "undefined"
+      ? null
+      : window.matchMedia("(max-width: 52rem)");
+  }
+  return mobileProfile?.matches ?? false;
+}
 
 export type JourneyCopyMotion = {
   readonly opacity: number;
   readonly offsetY: number;
+  // True until the latched settle rests at its target. The tween is
+  // wall-clock, so a caller that stops rendering the frame a crossing
+  // happens (a programmatic jump that lands in one frame) would freeze the
+  // copy at its pre-flip value — keep pumping frames while this is set.
+  readonly settling: boolean;
 };
+
+// Pinned beats (the work index and the project moments) may only resolve
+// while their sticky body stands still — a fade that fires outside the pin
+// rides up with the page instead of appearing in place. The anchor-distance
+// constants above only approximate the pin (section heights, copy heights
+// and viewports all move it), so main.ts measures the real pin travel and
+// registers per-index windows in journey-position units, inset so the settle
+// completes on a stationary composition. Engaged bounds sit inside released
+// bounds: the gap is the hysteresis band. Without a registered window (unit
+// tests, missing markup) the distance constants above still apply.
+export type JourneyPinWindow = {
+  readonly releaseLow: number;
+  readonly engageLow: number;
+  readonly engageHigh: number;
+  readonly releaseHigh: number;
+};
+
+let pinWindows: ReadonlyMap<number, JourneyPinWindow> = new Map();
+
+export function setJourneyPinWindows(
+  windows: ReadonlyMap<number, JourneyPinWindow>,
+): void {
+  pinWindows = windows;
+}
 
 type BandLatch = {
   engaged: boolean;
@@ -58,16 +113,33 @@ export function resolveJourneyCopyMotion(
 ): JourneyCopyMotion {
   const signedDistance = position - journeyIndex;
   const distance = Math.abs(signedDistance);
-  const engage = isFinal ? FINAL_ENGAGE_DISTANCE : ENGAGE_DISTANCE;
-  const release = isFinal ? FINAL_RELEASE_DISTANCE : RELEASE_DISTANCE;
+  const pin = pinWindows.get(journeyIndex);
+  let withinEngage: boolean;
+  let withinRelease: boolean;
+  if (pin !== undefined) {
+    withinEngage = position >= pin.engageLow && position <= pin.engageHigh;
+    withinRelease = position >= pin.releaseLow && position <= pin.releaseHigh;
+  } else {
+    const isProject = journeyIndex >= STATIC_JOURNEY_STATE_COUNT
+      && journeyIndex < PROJECT_BAND_END;
+    let engage = isFinal ? FINAL_ENGAGE_DISTANCE : ENGAGE_DISTANCE;
+    let release = isFinal ? FINAL_RELEASE_DISTANCE : RELEASE_DISTANCE;
+    if (isProject) {
+      const mobile = isMobileProfile();
+      engage = mobile ? PROJECT_ENGAGE_DISTANCE_MOBILE : PROJECT_ENGAGE_DISTANCE;
+      release = mobile ? PROJECT_RELEASE_DISTANCE_MOBILE : PROJECT_RELEASE_DISTANCE;
+    }
+    withinEngage = distance <= engage;
+    withinRelease = distance <= release;
+  }
   const key = `${journeyIndex}${isFinal ? "F" : ""}`;
   let latch = latches.get(key);
   if (latch === undefined) {
-    const engaged = distance <= engage;
+    const engaged = withinEngage;
     latch = { engaged, changedAt: -Infinity, fromOpacity: engaged ? 1 : 0 };
     latches.set(key, latch);
   }
-  if (latch.engaged ? distance > release : distance < engage) {
+  if (latch.engaged ? !withinRelease : withinEngage) {
     latch.fromOpacity = latchedOpacity(latch, now);
     latch.engaged = !latch.engaged;
     latch.changedAt = now;
@@ -77,5 +149,6 @@ export function resolveJourneyCopyMotion(
   return {
     opacity,
     offsetY: direction * (1 - opacity) * EXIT_DISTANCE_PX,
+    settling: latch.engaged ? opacity < 0.999 : opacity > 0.001,
   };
 }

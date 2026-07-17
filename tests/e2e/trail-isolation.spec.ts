@@ -627,7 +627,21 @@ test("desktop applies Codrops-style grid displacement while keeping copy sharp a
     if (api === undefined) throw new Error("Portfolio diagnostics are unavailable.");
     api.freezeMotion(false);
   });
-  await page.locator('[data-project="diffgazer"]').scrollIntoViewIfNeeded();
+  // ONE pinned work stage: land mid-slice on the container's time axis so
+  // the beat's copy is engaged before the trigger click.
+  await page.evaluate(() => {
+    const article = document.getElementById("project-diffgazer");
+    const container = document.querySelector(".project-index");
+    if (article === null || !(container instanceof HTMLElement)) {
+      throw new Error("Missing section: project-diffgazer");
+    }
+    const layers = Array.from(container.querySelectorAll(".work-intro, .project"));
+    const beat = layers.indexOf(article);
+    const travel = container.offsetHeight - innerHeight;
+    const start = scrollY + container.getBoundingClientRect().top;
+    scrollTo(0, start + (travel / layers.length) * (beat + 0.5));
+  });
+  await page.waitForTimeout(700);
   await page.locator('[data-case-trigger="diffgazer"]').click();
   await expect(page.locator("html")).toHaveAttribute("data-trail-mode", "direct");
   await context.close();
