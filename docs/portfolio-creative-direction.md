@@ -371,6 +371,25 @@ than copied visually one-to-one.
 > deer as dark ink) is on file for one-word reversal:
 > `.nuke/shots-hero-ground/alt-paper-390x844.png`.
 
+> Addendum 2026-07-17 evening, user-directed (mobile intro order + pinned
+> exit). Two amendments to the ≤52rem hero. (1) The intro speaks the DESKTOP
+> order now: glyph storm → deer assembly → THEN the copy prints. The hero
+> copy is gated on the intro reveal channel on BOTH profiles (main.ts
+> updateCopy), the staged-entrance CSS keeps the children hidden through
+> `storm` (not just `armed`), and the storm swirl runs on mobile
+> (`stormOn` gates only on reduced motion; perf-validated at 4x CPU
+> throttle — worst recurring frame 13.8ms, vertex-only work). Mobile has no
+> printed sheet, so print/reveal fire at 4.75/4.95s instead of 5.06/5.65.
+> (2) The hero copy is a PINNED BEAT: the section is 150svh, the copy is
+> sticky at top:0 with its measured window open from scroll 0 (lowInset 0),
+> and it releases IN PLACE (24px exit nudge only) well before the paper
+> flip — the last mobile journey node that rode out mid-scroll now reveals
+> and releases like every other beat. The hero deer band measure reads the
+> copy's offsetHeight (scroll-independent under sticky). Gated by
+> hero-intro.spec.ts "the glyphs assemble before the copy prints" and
+> mobile-machine.spec.ts "the hero copy pins and releases in place before
+> the paper flip".
+
 ### 2. About
 
 - Bartosz Wojtczak / Software Engineer.
@@ -453,8 +472,18 @@ than copied visually one-to-one.
 > windows untouched" note above is superseded). (5) The scroll cue anchors
 > inside the FIRST viewport on ≤52rem (top: 100svh − 3.4rem), present from
 > the start instead of below the fold. (6) The work-index orbit takes
-> 0.72/−2.72 (was 0.4/−2.9) — it fills the clear band under the directory
-> edge-to-edge, bleeding off the bottom. (7) "Still here?" holds off: the
+> 1.15/−3.32 (was 0.72/−2.72; user-directed 2026-07-17, still too small with
+> dead air over it) — a full-width fill (~95% viewport, left edge on the page
+> inset, bleeding off the right and bottom) sitting ~37px under row 04's rule.
+> The scale is unconditional; the −3.32 offset is now only the no-DOM fallback,
+> because a constant world-pose can only fit one viewport height (the directory
+> bottom is px-fixed while the camera scales with height, so a fixed offset
+> rode the orbit UP over the "04" project link on short viewports and opened
+> dead air on tall ones). thread-organism seats the orbit a measured gap under
+> the LIVE directory rect for state 3, holding ~31–41px clear of the rule with
+> zero overlap across 390×664 / 390×844 / 430×932, blended by the state's
+> presence so entering/leaving is a morph, not a pop. (7) "Still here?" holds
+> off: the
 > contact runway grew (row 1: 100svh + 52rem) and the copy window opens at
 > CONTACT_COPY_HOLD = 0.45 of the runway travel, so the reactor is mostly
 > eroded before the copy prints. (8) The case title FLIP flight is retired
@@ -464,6 +493,76 @@ than copied visually one-to-one.
 > reverse flight streaked or popped. (9) The horizontal strip scroll-rails
 > under the case chip strips are removed ("podwójne linie") — edge fades and
 > cut-off chips carry the affordance; ONE hairline per strip again.
+
+> Addendum 2026-07-17 fourth pass, user-directed ("one stage, two pages";
+> chosen from three live-simulated candidates, evidence
+> `.nuke/plan-mockups/`). The ≤52rem about hold no longer stacks the whole
+> copy into one 715px block that pushes the ribbon to a ~129px strip — the
+> translate-only clearance framing of the third pass is superseded (the
+> translate-only rule itself stands). The copy is TWO ALTERNATING PAGES
+> grid-stacked in the one sticky box (experience-gated, reduced-motion and
+> no-JS read the plain stacked flow): the statement (eyebrow / h2 / summary)
+> holds 0.40–0.68 of the measured pin travel, a copy-free seam follows, and
+> the record page takes 0.74→release — each page resolving through the same
+> 150ms settle grammar via per-page sub-windows
+> (`journey-copy-motion.ts resolveJourneyPageMotion`, registered in
+> `main.ts measureJourney` off the computed grid display). The N9 clearance
+> now measures the ACTIVE page's bottom (max-of-candidates weighted by
+> body × page ink, `thread-organism.ts`), so the full-size ribbon keeps a
+> ~400px stage under whichever page is inked for the entire hold — at
+> 390x844 the record page's bottom rule sits at ~411px and the ribbon's
+> natural pose needs almost no duck at all. `ABOUT_MORPH_HOLD` 0.46→0.40
+> (the shorter box grew the travel; same absolute morph runway). Fifth pass
+> (user: the record page vanished too fast): section 300svh→330svh and the
+> tail lengthens (statement release 0.70→0.68, record engage 0.78→0.74) —
+> the record is the denser read and takes the longer hold. Gated by
+> the rewritten two-page tests in glyph-contour.spec.ts (per-page band
+> density + triple-ink stillness) and mobile-machine.spec.ts (three-probe
+> pinned about with a dynamic band floor: organism top hugs the active
+> page's bottom within 90px, replacing the old 60px sliver guarantee).
+
+> Addendum 2026-07-17 (WS2-desktop), user-directed (carry the reveal-in-place
+> grammar to the desktop journey). DESKTOP about is now a PINNED BEAT too:
+> `.chapter-copy--profile` sticks at `top: 18svh` (`align-self: start`) and
+> `.chapter--afterimage` grows 96svh→190svh, so the whole desktop about journey
+> reveals IN PLACE through the same measured pin window as the instrument beat,
+> instead of the copy riding centred through the section. This SUPERSEDES the
+> repeated "desktop staging ... is unchanged" / "desktop morph was already fully
+> in frame" notes above: the COMPOSITION is unchanged (record left, geometry
+> right — the record still stacks under the statement, the ribbon still sweeps
+> centre-right), only the reveal grammar. The copy-free MORPH HOLD stays MOBILE
+> grammar — `ABOUT_MORPH_HOLD` is gated on the overlay's computed grid display
+> (the same CSS truth the two-page sub-windows use), so desktop takes the plain
+> pin inset; the deer→organism morph is already fully in frame there and needs
+> no long copy-free stretch. The ≤52rem block still overrides
+> position/top/min-height, so mobile is untouched (verified: profile stays
+> sticky top 0 / grid, afterimage on its own mobile unit — 330svh since the
+> fifth-pass rebalance). Gated by the desktop
+> locality/strength blast-radius specs (glyph-contour, trail-isolation — all
+> green with no re-probe) and the retuned ending contact beat.
+
+> Addendum 2026-07-18, user-directed ("nie lubimy skakania" / SE pass, iPhone
+> SE 375x667). HOLD-WEIGHT DOCK GRAMMAR — one unified mechanism replaces the
+> ink-weighted per-page clearance. `main.ts` computes a per-beat HOLD WEIGHT
+> (`frame.beatHolds` = { about, instrument, work }) from the beat's measured
+> pin window: it ramps 0→1 on SCROLL across a ~200px runway ENDING at the
+> beat's copy-engage edge and back out past release, so the organism pose
+> DOCKS ON SCROLL — before any copy inks — and never steps at ink time.
+> `thread-organism.ts` blends each state's clamp toward ONE STATIC line per
+> beat, keyed to the HOLD instead of copy ink (the ink no longer moves the
+> organism, killing the +11px statement / +7.7px record steps and the 17px
+> two-pose gap the SE about beat showed). The about line is the pinned body's
+> content bottom — the deeper (taller) of the two grid-stacked pages, read off
+> the body so the ±24px per-page reveal transform never drifts it: statement
+> and record now dock at ONE pose. The clamp keys its envelope to the loom,
+> never the scattered debris state, so the deer→loom morph no longer spikes the
+> dock across the ink flip. Desktop keeps weights 0 (composition unchanged);
+> reduced-motion / no-JS fall back to a full static clamp AT the about state so
+> the stacked ribbon still sits below the stacked copy. Gated by the retuned
+> stillness contract (glyph-contour.spec.ts — the copy-free morph beat, where
+> the dock ramps and the ribbon morphs, is now exempt; the inked hold and the
+> statePosition-1 crossing stay still) and the unchanged three-probe pinned
+> about (mobile-machine.spec.ts).
 
 ### 3. Working principle / material instrument
 
@@ -483,6 +582,14 @@ if every mode is polished and the section earns its duration.
 > user direction — "niepotrzebne". Module, markup, wiring, styles and
 > suggested-command chips are all gone; the section keeps only the material
 > switcher and its status line.
+
+> Addendum 2026-07-18 (SE pass, hold-weight grammar — see "### 2. About"). The
+> state-2 (x-ray disc) clearance is now MEASURED, keyed to
+> `.chapter-copy--instrument`'s own bottom (below the material-switcher buttons
+> and status line) + 30, gated by the instrument beat's scroll hold. On SE the
+> disc's upper fringe used to collide with the pinned switcher and status line
+> (the old clearance only measured the About pages, off-screen in state 2, so
+> nothing pushed); it now docks clear below the copy for the whole beat.
 
 ### 4. Selected work index
 
@@ -543,6 +650,16 @@ if every mode is polished and the section earns its duration.
 > no-JS and reduced motion keep the intro's old in-flow presentation.
 > Gate: mobile-machine.spec.ts "the intro dissolves in place at the
 > intro→stage seam" (390x844 + 1440x900); evidence `.nuke/shots-introseam/`.
+
+> Addendum 2026-07-18 (SE pass, hold-weight grammar — see "### 2. About"). The
+> state-3 orbit's measured directory alignment now REVEALS into view before it
+> settles. Its weight is the state presence × the beat's scroll hold, and the
+> hold ramps in across the beat ENTRY (while the directory is still dark), so
+> the orbit ENTERS at its natural higher pose and eases DOWN into the band as
+> the directory prints — instead of snapping below the fold on approach, where
+> on SE (375x667) the orbit and the directory were never co-visible (only a
+> ~77px crown peeked once the directory had scrolled away). The settled band
+> and the −3.32 static fallback are unchanged.
 
 ### 5. Project moments
 
@@ -722,6 +839,21 @@ organism.
 
 - “Still here?” is acceptable because it is small and self-aware, not a sales
   billboard.
+  > Addendum 2026-07-17 (WS2-desktop), user-directed. DESKTOP contact copy is
+  > now a PINNED BEAT too, matching the mobile grammar recorded under "### 2.
+  > About" (third pass): `.contact-runway` becomes a plain block (the portable
+  > sticky constraint box — grid areas are not portable sticky containers),
+  > `.chapter-copy--contact` sticks at `top: calc(50svh − 8rem)`, and the
+  > section's first row grows to `calc(100svh + 28rem)`, so "Still here?" reveals
+  > IN PLACE at the lower-middle and releases before the footer instead of riding
+  > through the section. `CONTACT_COPY_HOLD` (0.45) now applies on BOTH profiles
+  > — the copy stays dark through the first ~45% of the pin travel while the
+  > reactor erodes into the deer glyph stream, then prints once the machine is
+  > mostly dissolved. `overflow: clip`, not hidden — a hidden-overflow section is
+  > a scroll container that eats the pin (the mobile lesson). The ≤52rem block
+  > keeps its own taller runway and lower hang (`top: calc(100svh − 16rem)`), so
+  > mobile is untouched. Gated by the retuned ending contact beat (opacity 1
+  > across fraction 0.915–0.95 at 1440x900; `tests/e2e/ending.spec.ts`).
 - The footer signature is **THE DIFF** (it replaces the old Patch Current
   canvas field, which is gone along with the contact DOM glyph field and its
   ASCII basin). It runs on the fixed WebGL canvas: as the final section scrolls

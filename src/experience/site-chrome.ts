@@ -132,6 +132,20 @@ function requiredElement<T extends Element>(
   return element;
 }
 
+// A section's DOCUMENT-flow top, summed up the offsetParent chain. offsetTop is
+// transform-immune — sticky pinning and journey transforms never shift it — so
+// this reads the real page position getBoundingClientRect would misreport while
+// a body is pinned. Same idiom as work-stage.ts offset geometry.
+function documentOffsetTop(element: HTMLElement): number {
+  let top = 0;
+  let node: HTMLElement | null = element;
+  while (node !== null) {
+    top += node.offsetTop;
+    node = node.offsetParent as HTMLElement | null;
+  }
+  return top;
+}
+
 function measureJourney(nodes: readonly HTMLElement[]): readonly number[] {
   const maximum = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
   // ONE pinned work stage: the grid-stacked project articles all read the
@@ -479,7 +493,12 @@ export function startSiteChrome(): void {
   });
   const syncRootTicks = (): void => {
     const limit = scrollLimit();
-    rootRail.setTicks(anchors.map((anchor) => anchor / limit));
+    const ratios = anchors.map((anchor) => anchor / limit);
+    // The contact anchor is pinned to max scroll for the journey math (see
+    // measureJourney); the rail tick instead marks where the contact section
+    // begins in the document, read from transform-immune offset geometry.
+    ratios[ratios.length - 1] = documentOffsetTop(contact) / limit;
+    rootRail.setTicks(ratios);
   };
   syncRootTicks();
 

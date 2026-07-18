@@ -172,6 +172,33 @@ test("the 700-831 band stays a chroma-free mobile hero", async ({ page }) => {
   await expect(page.locator(".stage-tag--pointer")).toBeHidden();
 });
 
+test("the glyphs assemble before the copy prints", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await waitForExperience(page);
+
+  // The readiness flip and the storm flip land in one synchronous task, so this
+  // atomic read (no intervening waits) catches the intro mid-storm: the deer is
+  // assembling on black while the copy is still gated dark on the reveal channel.
+  const duringStorm = await page.evaluate(() => ({
+    introState: document.documentElement.dataset.introState,
+    copyOpacity: getComputedStyle(
+      document.querySelector("[data-hero-copy]") ?? document.querySelector(".chapter-copy--hero")!,
+    ).opacity,
+    reveal: getComputedStyle(document.documentElement).getPropertyValue("--hero-reveal"),
+  }));
+  expect(duringStorm.introState).toBe("storm");
+  expect(Number(duringStorm.copyOpacity)).toBeLessThan(0.05);
+  expect(Number(duringStorm.reveal)).toBeLessThan(0.05);
+
+  // Only once the run settles does the copy reach full ink, and the page unlocks.
+  await expect.poll(() => introState(page), { timeout: SETTLE_TIMEOUT }).toBe("settled");
+  await expect.poll(() =>
+    page.locator("[data-hero-copy]").evaluate((el) => Number(getComputedStyle(el).opacity)),
+  ).toBeGreaterThan(0.9);
+  expect(await rootOverflow(page)).toBe("");
+});
+
 test("the stacked mobile hero is one black ground that flips to paper on scroll", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

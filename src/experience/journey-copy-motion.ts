@@ -35,6 +35,12 @@ const PROJECT_RELEASE_DISTANCE_MOBILE = 0.2;
 const PROJECT_BAND_END = STATIC_JOURNEY_STATE_COUNT + PROJECTS.length;
 const SETTLE_MS = 150;
 const EXIT_DISTANCE_PX = 24;
+// Registered pin windows fade a full-viewport composition that stands still
+// (2026-07-18, upward-exit fix): a 24px directional shift on a pinned block
+// reads as a jump ("nie lubimy skakania"), so its exit keeps a smaller nudge
+// — enough to cue direction, not enough to look like the block moved. The
+// anchor-fallback (unpinned) paths keep the full 24px.
+const PIN_EXIT_DISTANCE_PX = 10;
 
 // 52rem mirrors the stylesheet breakpoint where the pin geometry changes.
 // Lazy + guarded: this module's math also runs under node (unit tests).
@@ -81,6 +87,21 @@ export function setJourneyPinWindows(
   windows: ReadonlyMap<number, JourneyPinWindow>,
 ): void {
   pinWindows = windows;
+}
+
+// Pages: the mobile about hold prints two alternating compositions
+// (statement, then record) inside one pinned body. Each page gets its own
+// sub-window of the pin travel, keyed "index:page", and resolves through
+// the same latch machinery UNDER the journey-level gate — the page opacity
+// multiplies the body opacity in main.ts and webgl-copy.ts. No registered
+// window means pass-through: desktop, fallback and the pre-ready boot read
+// every page at full ink.
+let pageWindows: ReadonlyMap<string, JourneyPinWindow> = new Map();
+
+export function setJourneyPageWindows(
+  windows: ReadonlyMap<string, JourneyPinWindow>,
+): void {
+  pageWindows = windows;
 }
 
 type BandLatch = {
@@ -133,6 +154,37 @@ export function resolveJourneyCopyMotion(
     withinRelease = distance <= release;
   }
   const key = `${journeyIndex}${isFinal ? "F" : ""}`;
+  const exitDistance = pin !== undefined ? PIN_EXIT_DISTANCE_PX : EXIT_DISTANCE_PX;
+  return resolveLatchedMotion(key, withinEngage, withinRelease, signedDistance, now, exitDistance);
+}
+
+export function resolveJourneyPageMotion(
+  position: number,
+  journeyIndex: number,
+  page: string,
+  now = performance.now(),
+): JourneyCopyMotion {
+  const key = `${journeyIndex}:${page}`;
+  const pin = pageWindows.get(key);
+  if (pin === undefined) return { opacity: 1, offsetY: 0, settling: false };
+  const withinEngage = position >= pin.engageLow && position <= pin.engageHigh;
+  const withinRelease = position >= pin.releaseLow && position <= pin.releaseHigh;
+  // Pages are pin-window semantics too, so they carry the smaller pinned nudge.
+  return resolveLatchedMotion(
+    key, withinEngage, withinRelease, position - journeyIndex, now, PIN_EXIT_DISTANCE_PX,
+  );
+}
+
+// The ":" in page keys can never collide with the journey keys (`N`/`NF`),
+// so both resolvers share one latch map and one reset.
+function resolveLatchedMotion(
+  key: string,
+  withinEngage: boolean,
+  withinRelease: boolean,
+  signedDistance: number,
+  now: number,
+  exitDistance: number,
+): JourneyCopyMotion {
   let latch = latches.get(key);
   if (latch === undefined) {
     const engaged = withinEngage;
@@ -148,7 +200,7 @@ export function resolveJourneyCopyMotion(
   const direction = signedDistance < 0 ? 1 : -1;
   return {
     opacity,
-    offsetY: direction * (1 - opacity) * EXIT_DISTANCE_PX,
+    offsetY: direction * (1 - opacity) * exitDistance,
     settling: latch.engaged ? opacity < 0.999 : opacity > 0.001,
   };
 }

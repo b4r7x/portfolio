@@ -146,12 +146,13 @@ test("ending diff and footer wait until contact copy exits", async ({ page }) =>
   await expect(page.locator("[data-ending-diff]")).toHaveCSS("opacity", "0");
   await expect(page.locator(".site-footer__current-status")).toHaveCSS("opacity", "0");
 
-  // 2026-07-15 (4th project): the work section stretched by one ~124svh unit,
-  // so the same readable beat — contact copy fully resolved, ending diff still
-  // hidden — moved from fraction 0.94 to ≥0.945 (probed: opacity 1 from 0.945,
-  // ending hidden through 0.98). 0.96 keeps margin on both sides; the
-  // protective intent is unchanged.
-  await scrollToFraction(page, 0.96);
+  // 2026-07-17 (WS2-desktop): the contact copy is now a pinned beat that
+  // reveals IN PLACE — it fades out around fraction 0.95 instead of riding
+  // opaque to the bottom, so the readable beat (contact copy fully resolved,
+  // ending diff still hidden) moved earlier. Re-probed at 1440x900: opacity 1
+  // across 0.915-0.95, ending hidden throughout; 0.93 keeps margin on both
+  // sides. The protective intent is unchanged.
+  await scrollToFraction(page, 0.93);
   await expect(page.locator(".chapter-copy--contact")).toHaveCSS("opacity", "1");
   await expect(page.locator("html")).not.toHaveAttribute("data-ending-visible", "true");
   await expect(page.locator("[data-ending-diff]")).toHaveCSS("opacity", "0");

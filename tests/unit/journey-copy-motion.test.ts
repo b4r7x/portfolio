@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   resetJourneyCopyMotion,
   resolveJourneyCopyMotion,
+  resolveJourneyPageMotion,
+  setJourneyPageWindows,
   setJourneyPinWindows,
 } from "../../src/experience/journey-copy-motion";
 
@@ -105,6 +107,38 @@ describe("resolveJourneyCopyMotion", () => {
     expect(resolveJourneyCopyMotion(4.43, 4, false, 0).opacity).toBe(0);
   });
 
+  it("engages a zero-low-edge window at position 0 (the hero opens the page)", () => {
+    // The hero copy's window opens at the pin start: engageLow 0 and a releaseLow
+    // that resolves below zero, so the copy is inked from the very first frame
+    // (through the intro lock) and only releases at its own engageHigh.
+    setJourneyPinWindows(new Map([
+      [0, { releaseLow: -1, engageLow: 0, engageHigh: 0.25, releaseHigh: 0.27 }],
+    ]));
+    expect(resolveJourneyCopyMotion(0, 0, false, 0).opacity).toBe(1);
+    // Riding out past the pin end releases in place.
+    resolveJourneyCopyMotion(0.3, 0, false, 1_000);
+    expect(resolveJourneyCopyMotion(0.3, 0, false, 1_150).opacity).toBe(0);
+  });
+
+  it("nudges a released pin window by at most the pinned exit distance", () => {
+    // A registered pin window fades a composition that stands still, so its
+    // exit shift is smaller than the plain-chapter 24px — a full-viewport block
+    // sliding 24px reads as a jump. Ink it in place, then ride out past the pin.
+    setJourneyPinWindows(new Map([
+      [4, { releaseLow: 3.8, engageLow: 3.85, engageHigh: 4.4, releaseHigh: 4.45 }],
+    ]));
+    expect(resolveJourneyCopyMotion(4, 4, false, 0).opacity).toBe(1);
+    resolveJourneyCopyMotion(4.46, 4, false, 1_000);
+    const mid = resolveJourneyCopyMotion(4.46, 4, false, 1_075);
+    expect(mid.opacity).toBeGreaterThan(0);
+    expect(mid.opacity).toBeLessThan(1);
+    expect(Math.abs(mid.offsetY)).toBeLessThanOrEqual(10);
+    // Fully released, the nudge rests at the pinned exit distance, not 24.
+    const out = resolveJourneyCopyMotion(4.46, 4, false, 1_150);
+    expect(out.opacity).toBe(0);
+    expect(Math.abs(out.offsetY)).toBe(10);
+  });
+
   it("never shows adjacent chapters together while scrubbing", () => {
     for (let step = 0; step <= 100; step += 1) {
       const position = step / 100;
@@ -112,6 +146,56 @@ describe("resolveJourneyCopyMotion", () => {
       const outgoing = resolveJourneyCopyMotion(position, 0, false, now);
       const incoming = resolveJourneyCopyMotion(position, 1, false, now);
       expect(outgoing.opacity > 0 && incoming.opacity > 0).toBe(false);
+    }
+  });
+});
+
+describe("resolveJourneyPageMotion", () => {
+  // The about-hold page windows as main.ts registers them: statement holds
+  // the first stretch past the morph beat, the record takes the tail, a
+  // copy-free seam between them.
+  const aboutPages = new Map([
+    ["1:statement", { releaseLow: 0.58, engageLow: 0.6, engageHigh: 0.78, releaseHigh: 0.8 }],
+    ["1:record", { releaseLow: 0.84, engageLow: 0.86, engageHigh: 1.3, releaseHigh: 1.32 }],
+  ]);
+
+  beforeEach(() => {
+    resetJourneyCopyMotion();
+    setJourneyPinWindows(new Map());
+    setJourneyPageWindows(new Map());
+  });
+
+  it("passes through at full ink without a registered window", () => {
+    // Desktop, fallback and the pre-ready boot never register page windows;
+    // the pages must read as plain parts of the journey body there.
+    expect(resolveJourneyPageMotion(1, 1, "statement", 0))
+      .toEqual({ opacity: 1, offsetY: 0, settling: false });
+  });
+
+  it("gates a page on its registered window with the settle tween", () => {
+    setJourneyPageWindows(aboutPages);
+    expect(resolveJourneyPageMotion(0.5, 1, "statement", 0).opacity).toBe(0);
+    resolveJourneyPageMotion(0.62, 1, "statement", 1_000);
+    expect(resolveJourneyPageMotion(0.62, 1, "statement", 1_150).opacity).toBe(1);
+    resolveJourneyPageMotion(0.82, 1, "statement", 2_000);
+    expect(resolveJourneyPageMotion(0.82, 1, "statement", 2_150).opacity).toBe(0);
+  });
+
+  it("latches pages independently of the journey body", () => {
+    setJourneyPageWindows(aboutPages);
+    expect(resolveJourneyCopyMotion(0.9, 1, false, 0).opacity).toBe(1);
+    expect(resolveJourneyPageMotion(0.9, 1, "statement", 0).opacity).toBe(0);
+    expect(resolveJourneyPageMotion(0.9, 1, "record", 0).opacity).toBe(1);
+  });
+
+  it("never shows both pages together across the hold", () => {
+    setJourneyPageWindows(aboutPages);
+    for (let step = 0; step <= 140; step += 1) {
+      const position = 0.4 + step / 100;
+      const now = step * 1_000;
+      const statement = resolveJourneyPageMotion(position, 1, "statement", now);
+      const record = resolveJourneyPageMotion(position, 1, "record", now);
+      expect(statement.opacity > 0 && record.opacity > 0).toBe(false);
     }
   });
 });

@@ -137,6 +137,10 @@ test("mirrors profile and project facts into the glyph mask", async ({ page }) =
   await waitForExperience(page);
 
   for (const selector of [
+    // One stage, two pages: the about title now lives in .profile-statement,
+    // so its direct-child mirror must survive the wrapping (the mask would
+    // silently lose the about copy otherwise).
+    ".profile-statement > h2",
     ".profile-facts dt",
     ".profile-facts dd",
     ".project__preview-facts dt",
@@ -505,7 +509,9 @@ test("keeps the work-index status band free of organism ink at desktop widths", 
 // the record no longer parks at arbitrary viewport fractions — the sweep now
 // samples scroll positions across the inked stretch of the measured pin
 // travel, asserting the copy is actually resolved at each (the clamp is
-// ink-gated now; an uninked record carries no readability contract).
+// ink-gated now; an uninked page carries no readability contract). Fourth
+// pass (one stage, two pages): the statement and the record hold alternating
+// windows of the travel, so each band is sampled inside its own page's hold.
 // ═══════════════════════════════════════════════════════════════════════════
 test("keeps the profile record rows free of organism ink at mobile width", async ({
   browser,
@@ -529,13 +535,27 @@ test("keeps the profile record rows free of organism ink at mobile width", async
   await freezeMotion(page);
 
   const sweep: RecordMetrics[] = [];
-  for (const fraction of [0.5, 0.62, 0.75, 0.88]) {
-    const metrics = await page.evaluate(async (frac): Promise<RecordMetrics> => {
+  // One stage, two pages: the statement page holds ~0.40-0.68 of the pin
+  // travel, the record page ~0.74-release — each band is asserted only while
+  // its own page is inked, and the ink precondition is the body x page
+  // product the clearance actually rides.
+  const samples = [
+    { fraction: 0.48, page: "statement" },
+    { fraction: 0.6, page: "statement" },
+    { fraction: 0.81, page: "record" },
+    { fraction: 0.85, page: "record" },
+    { fraction: 0.89, page: "record" },
+    { fraction: 0.93, page: "record" },
+  ] as const;
+  for (const { fraction, page: pageName } of samples) {
+    const metrics = await page.evaluate(async ({ frac, pageName: pageKey }): Promise<RecordMetrics> => {
       const api = window.__portfolioDiagnostics;
       const canvas = document.querySelector("#experience-canvas");
-      const facts = document.querySelector(".profile-facts");
-      if (api === undefined || !(canvas instanceof HTMLCanvasElement) || facts === null) {
-        throw new Error("Diagnostics, canvas, or profile facts are unavailable.");
+      const bandSource = document.querySelector(
+        pageKey === "statement" ? ".profile-statement" : ".profile-facts",
+      );
+      if (api === undefined || !(canvas instanceof HTMLCanvasElement) || bandSource === null) {
+        throw new Error("Diagnostics, canvas, or the page band element are unavailable.");
       }
       const gl = canvas.getContext("webgl2");
       if (gl === null) throw new Error("WebGL2 is unavailable.");
@@ -568,11 +588,11 @@ test("keeps the profile record rows free of organism ink at mobile width", async
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
       const canvasRect = canvas.getBoundingClientRect();
-      const factsRect = facts.getBoundingClientRect();
-      const bandLeft = Math.max(canvasRect.left, factsRect.left - 4);
-      const bandRight = Math.min(canvasRect.right, factsRect.right + 4);
-      const bandTop = Math.max(canvasRect.top, factsRect.top - 4);
-      const bandBottom = Math.min(canvasRect.bottom, factsRect.bottom + 4);
+      const bandRect = bandSource.getBoundingClientRect();
+      const bandLeft = Math.max(canvasRect.left, bandRect.left - 4);
+      const bandRight = Math.min(canvasRect.right, bandRect.right + 4);
+      const bandTop = Math.max(canvasRect.top, bandRect.top - 4);
+      const bandBottom = Math.min(canvasRect.bottom, bandRect.bottom + 4);
       const scale = gl.drawingBufferWidth / canvasRect.width;
       const x = Math.floor((bandLeft - canvasRect.left) * scale);
       const y = Math.floor((canvasRect.bottom - bandBottom) * scale);
@@ -602,16 +622,21 @@ test("keeps the profile record rows free of organism ink at mobile width", async
         if (full[offset] > 8) organismInkPixels += 1;
       }
       const copy = document.querySelector<HTMLElement>(".chapter-copy--profile");
+      const pageWrap = document.querySelector<HTMLElement>(
+        pageKey === "statement" ? ".profile-statement" : ".profile-record",
+      );
+      const readInk = (element: HTMLElement | null): number =>
+        element === null || element.style.opacity === "" ? 1 : Number(element.style.opacity);
       return {
         fraction: frac,
-        ink: copy === null || copy.style.opacity === "" ? 1 : Number(copy.style.opacity),
+        ink: readInk(copy) * readInk(pageWrap),
         band: { x, y, w, h },
         bandPixels: band.length / 4,
         bandInkPixels,
         bandInkRatio: bandInkPixels / (band.length / 4),
         organismInkPixels,
       };
-    }, fraction);
+    }, { frac: fraction, pageName });
     sweep.push(metrics);
     // Precondition: the sample sits inside the inked hold — an invisible
     // record would make the density assertion vacuous.
@@ -632,17 +657,20 @@ test("keeps the profile record rows free of organism ink at mobile width", async
   await context.close();
 });
 
-// 2026-07-17 — pinned about beat (user-directed: the deer→organism morph is
-// the payoff and plays on a held stage; the copy appears in place). The
+// 2026-07-17 — pinned about beat, one stage / two pages (user-directed: the
+// deer→organism morph is the payoff and plays on a held stage; the copy
+// appears in place as two alternating pages — statement then record). The
 // contract, sampled across the measured pin travel at 390x844:
 //   - the pin opens copy-free (the morph beat) and the copy resolves to full
-//     ink deeper in the hold;
+//     ink deeper in the hold; effective ink is the body gate times whichever
+//     page (statement or record) is currently held;
 //   - the organism's settled pose is STILL between consecutive samples —
 //     including across the statePosition-1 segment boundary, where the old
 //     max(stateTop) clamp reference popped the ribbon ~45px in one frame;
-//   - the one sanctioned move is the ink transition itself (the clamp rides
-//     the copy's 150ms print settle to duck below the record), so pairs
-//     where the ink changed are exempt from the stillness bound.
+//   - the one sanctioned move is an ink transition (the clamp rides the copy's
+//     150ms print settle to re-key onto the active page's bottom), so pairs
+//     where any of the three channels changed are exempt from the stillness
+//     bound.
 test("holds the about morph stage still and resolves its copy in place at mobile width", async ({
   browser,
 }) => {
@@ -660,14 +688,25 @@ test("holds the about morph stage still and resolves its copy in place at mobile
     if (api === undefined) throw new Error("Pose diagnostics are unavailable.");
     const section = document.querySelector("#about");
     const body = document.querySelector(".chapter-copy--profile");
-    if (!(section instanceof HTMLElement) || !(body instanceof HTMLElement)) {
+    const statement = document.querySelector<HTMLElement>(".profile-statement");
+    const record = document.querySelector<HTMLElement>(".profile-record");
+    if (
+      !(section instanceof HTMLElement)
+      || !(body instanceof HTMLElement)
+      || statement === null
+      || record === null
+    ) {
       throw new Error("About pin geometry is unavailable.");
     }
+    // Inline opacity, "" → 1 convention: the driver writes each page's own
+    // channel under the body gate (main.ts updateCopy).
+    const readInk = (element: HTMLElement): number =>
+      element.style.opacity === "" ? 1 : Number(element.style.opacity);
     const travel = section.offsetHeight - body.offsetHeight;
     const pinStart = scrollY + section.getBoundingClientRect().top
       - (Number.parseFloat(getComputedStyle(body).top) || 0);
     document.documentElement.style.scrollBehavior = "auto";
-    const out: { sp: number; y: number; ink: number }[] = [];
+    const out: { sp: number; y: number; body: number; statement: number; record: number }[] = [];
     for (let step = 0; step <= 16; step += 1) {
       scrollTo(0, Math.max(0, pinStart + (travel * step) / 16));
       dispatchEvent(new Event("scroll"));
@@ -683,21 +722,40 @@ test("holds the about morph stage still and resolves its copy in place at mobile
       out.push({
         sp: pose.statePosition,
         y: pose.y,
-        ink: body.style.opacity === "" ? 1 : Number(body.style.opacity),
+        body: readInk(body),
+        statement: readInk(statement),
+        record: readInk(record),
       });
     }
     return out;
   });
 
   const detail = JSON.stringify(samples);
-  // The pin opens as the copy-free morph stage and resolves to full ink.
-  expect(samples[0].ink, detail).toBeLessThan(0.05);
-  expect(Math.max(...samples.map((sample) => sample.ink)), detail).toBeGreaterThan(0.99);
+  const effectiveInk = (sample: { body: number; statement: number; record: number }): number =>
+    sample.body * Math.max(sample.statement, sample.record);
+  // The pin opens as the copy-free morph stage and resolves to full ink on
+  // whichever page is held.
+  expect(effectiveInk(samples[0]), detail).toBeLessThan(0.05);
+  expect(Math.max(...samples.map(effectiveInk)), detail).toBeGreaterThan(0.99);
   let boundaryCovered = false;
   for (let index = 1; index < samples.length; index += 1) {
     const previous = samples[index - 1];
     const current = samples[index];
-    if (Math.abs(current.ink - previous.ink) > 0.01) continue;
+    // A constant-ink stretch is one where the body gate AND both page channels
+    // rest; a change in any one is the sanctioned re-key move.
+    if (
+      Math.abs(current.body - previous.body) > 0.01
+      || Math.abs(current.statement - previous.statement) > 0.01
+      || Math.abs(current.record - previous.record) > 0.01
+    ) continue;
+    // Copy-free morph beat exempt (2026-07-18, beat-hold dock grammar): with
+    // the clamp keyed to the scroll HOLD instead of copy ink, the pose docks
+    // on scroll BEFORE the statement inks — so the dock ramps (and the
+    // deer→loom morph shrinks the ribbon) across this copy-dark stretch. Both
+    // are intended motion while no line is on screen; the stillness contract
+    // is for the INKED hold (below) and the statePosition-1 crossing, which
+    // sits deep inside the inked statement page.
+    if (effectiveInk(previous) < 0.05 && effectiveInk(current) < 0.05) continue;
     const delta = Math.abs(current.y - previous.y);
     expect(delta, `${index}: ${detail}`).toBeLessThan(0.2);
     if (previous.sp < 1 && current.sp >= 1) boundaryCovered = true;

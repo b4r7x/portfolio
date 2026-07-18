@@ -649,9 +649,11 @@ test("desktop keeps the fig.01 dock", async ({ page }) => {
 
 // Pinned about + instrument beats (2026-07-17 mobile fixes): the instrument
 // copy joined the measured pin windows (its fallback anchor window used to
-// ink it mid-ride, hundreds of px before the dock), and the record clearance
-// gained a floor + ink-weighted contain-fit so the about organism keeps a
-// visible band under the record instead of being pushed below the fold.
+// ink it mid-ride, hundreds of px before the dock), and the about beat became
+// one stage / two pages — the statement and the record hold alternating
+// windows of the pin travel and the organism clearance re-keys onto whichever
+// page is inked, so the ribbon keeps a full-size band on a held stage instead
+// of being pushed below the fold.
 
 // Scrolls so the beat's sticky pin travel sits at `fraction` (0 = pin start,
 // 1 = travel exhausted; negatives approach the pin) and reads the body's
@@ -689,8 +691,67 @@ async function probeStickyBeat(
   }, bodySelector);
 }
 
+// One stage, two pages: each about page's effective ink is the body gate times
+// the page's own inline channel ("" → 1, matching what main.ts updateCopy
+// writes as separate inline opacities), and the organism clearance re-keys onto
+// whichever page is inked. Read both page inks and both band bottoms in one
+// pass so the dynamic band floor is measured against the same frame.
+async function readAboutPageInk(page: Page): Promise<{
+  statement: number;
+  record: number;
+  statementBottom: number;
+  factsBottom: number;
+}> {
+  return page.evaluate(() => {
+    const body = document.querySelector<HTMLElement>(".chapter-copy--profile");
+    const statement = document.querySelector<HTMLElement>(".profile-statement");
+    const record = document.querySelector<HTMLElement>(".profile-record");
+    const facts = document.querySelector(".profile-facts");
+    if (body === null || statement === null || record === null || facts === null) {
+      throw new Error("Missing about page markup");
+    }
+    const readInk = (element: HTMLElement): number =>
+      element.style.opacity === "" ? 1 : Number(element.style.opacity);
+    const gate = readInk(body);
+    return {
+      statement: gate * readInk(statement),
+      record: gate * readInk(record),
+      statementBottom: statement.getBoundingClientRect().bottom,
+      factsBottom: facts.getBoundingClientRect().bottom,
+    };
+  });
+}
+
 test.describe("pinned about and instrument beats", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the hero copy pins and releases in place before the paper flip", async ({ page }) => {
+    await page.goto("/");
+    await waitForExperience(page);
+    // Engaged from the pin start (scroll 0, through the intro lock): full ink
+    // across the opening runway, and the block stands exactly still between
+    // samples — the old hero rode out at anchor distance while the block flowed.
+    const early = await probeStickyBeat(page, "#top", ".chapter-copy--hero", 0.35);
+    const mid = await probeStickyBeat(page, "#top", ".chapter-copy--hero", 0.7);
+    expect(early.copyOpacity).toBeGreaterThan(0.9);
+    expect(mid.copyOpacity).toBeGreaterThan(0.9);
+    expect(Math.abs(mid.bodyTop - early.bodyTop)).toBeLessThanOrEqual(1);
+    // Late in the pin: faded to dark while the block is STILL pinned — released
+    // in place, never mid-ride. It holds within the ~24px journey exit nudge of
+    // the pinned top, where the old anchor-distance hero flowed hundreds of px
+    // up the page as it faded.
+    const released = await probeStickyBeat(page, "#top", ".chapter-copy--hero", 0.95);
+    expect(released.copyOpacity).toBeLessThan(0.1);
+    expect(released.bodyTop).toBeGreaterThan(-30);
+    expect(released.bodyTop).toBeLessThan(2);
+    // At the pin's end the copy has fully released, yet the page ground is still
+    // black: the flip to paper lands well past here, so no white source ink
+    // survives to collide with the new ground.
+    await probeStickyBeat(page, "#top", ".chapter-copy--hero", 1);
+    const ground = await page.evaluate(() =>
+      getComputedStyle(document.body).backgroundColor);
+    expect(ground).toBe("rgb(0, 0, 0)");
+  });
 
   test("the instrument copy inks only while pinned", async ({ page }) => {
     await page.goto("/");
@@ -719,31 +780,46 @@ test.describe("pinned about and instrument beats", () => {
     expect(released.copyOpacity).toBeLessThan(0.1);
   });
 
-  test("the organism holds the about stage through morph and inked hold", async ({ page }) => {
+  test("holds the about stage through the morph then both inked pages", async ({ page }) => {
     await page.goto("/");
     await waitForExperience(page);
-    // Copy-free morph beat: the deer→organism handoff plays on-screen.
+    // Probe 1 — copy-free morph beat: the deer→organism handoff plays on-screen
+    // before either page inks.
     const morph = await probeStickyBeat(page, "#about", ".chapter-copy--profile", 0.15);
     expect(morph.copyOpacity).toBeLessThan(0.05);
     const morphStats = await readCanvasInkStats(page, "ink");
     expect(morphStats.litCount).toBeGreaterThan(500);
     expect(morphStats.topCss).toBeLessThan(844);
     expect(morphStats.centroidYCss).toBeLessThan(800);
-    // Inked hold: the record prints and the ribbon ducks below it — still
-    // meaningfully inside the viewport (it used to leave an ~80px sliver or
-    // exit entirely).
-    const hold = await probeStickyBeat(page, "#about", ".chapter-copy--profile", 0.6);
-    expect(hold.copyOpacity).toBeGreaterThan(0.9);
-    const factsBottom = await page.evaluate(() => {
-      const facts = document.querySelector(".profile-facts");
-      if (facts === null) throw new Error("Missing profile facts");
-      return facts.getBoundingClientRect().bottom;
-    });
-    const holdStats = await readCanvasInkStats(page, "ink");
-    expect(holdStats.litCount).toBeGreaterThan(500);
-    // N9 stands: the record rows stay free of organism ink.
-    expect(holdStats.topCss).toBeGreaterThan(factsBottom - 4);
-    expect(holdStats.topCss).toBeLessThan(844 - 60);
-    expect(holdStats.centroidYCss).toBeLessThan(844 - 20);
+    // Probe 2 — statement page held: the statement inks, the record stays dark,
+    // and the ribbon ducks below the statement's OWN bottom rule (the clearance
+    // re-keys to the active page — a dynamic band floor, not the old sliver).
+    const statement = await probeStickyBeat(page, "#about", ".chapter-copy--profile", 0.55);
+    expect(statement.copyOpacity).toBeGreaterThan(0.9);
+    const statementInk = await readAboutPageInk(page);
+    expect(statementInk.statement).toBeGreaterThan(0.9);
+    expect(statementInk.record).toBeLessThan(0.05);
+    const statementStats = await readCanvasInkStats(page, "ink");
+    expect(statementStats.litCount).toBeGreaterThan(500);
+    // The clearance keys the ribbon's geometry top to the active page's bottom
+    // + 30; the first lit pixel sits ~74px further down (envelope top vs first
+    // ink), so the band floor is the page bottom plus a bounded margin — still
+    // a full band, never a below-the-fold sliver.
+    expect(statementStats.topCss).toBeGreaterThan(statementInk.statementBottom - 4);
+    expect(statementStats.topCss).toBeLessThan(statementInk.statementBottom + 150);
+    // Probe 3 — record page held: the record inks, the statement clears, and
+    // the ribbon ducks below the facts while staying meaningfully in frame.
+    const record = await probeStickyBeat(page, "#about", ".chapter-copy--profile", 0.86);
+    expect(record.copyOpacity).toBeGreaterThan(0.9);
+    const recordInk = await readAboutPageInk(page);
+    expect(recordInk.record).toBeGreaterThan(0.9);
+    expect(recordInk.statement).toBeLessThan(0.05);
+    const recordStats = await readCanvasInkStats(page, "ink");
+    expect(recordStats.litCount).toBeGreaterThan(500);
+    // N9 stands: the record rows stay free of organism ink; the band floor is
+    // the facts bottom plus the same bounded margin as the statement page.
+    expect(recordStats.topCss).toBeGreaterThan(recordInk.factsBottom - 4);
+    expect(recordStats.topCss).toBeLessThan(recordInk.factsBottom + 150);
+    expect(recordStats.centroidYCss).toBeLessThan(844 - 20);
   });
 });

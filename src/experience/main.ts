@@ -47,6 +47,8 @@ import { clamp, damp, smooth } from "./math";
 import {
   type JourneyPinWindow,
   resolveJourneyCopyMotion,
+  resolveJourneyPageMotion,
+  setJourneyPageWindows,
   setJourneyPinWindows,
 } from "./journey-copy-motion";
 import { isEngineAnimating, pauseScrollEngine, resumeScrollEngine } from "./scroll-engine";
@@ -60,6 +62,11 @@ const WEBGL_COPY_SELECTOR = [
   "[data-journey-copy] > h1",
   "[data-journey-copy] > h2:not([data-dom-glyphs])",
   "[data-journey-copy] > p:not(.meta)",
+  // The about statement wrapper (one stage, two pages) breaks the
+  // direct-child match above for its children — mirror them explicitly.
+  ".profile-statement > .meta",
+  ".profile-statement > h2:not([data-dom-glyphs])",
+  ".profile-statement > p:not(.meta)",
   ".project__meta > span",
   ".project__open > h3",
   ".project__open > .project__description",
@@ -83,17 +90,34 @@ const PAGE_PAPER_B = 235;
 // sits one hysteresis band further in.
 const PIN_EDGE_PX = 72;
 const PIN_HYSTERESIS_PX = 24;
+// Low-edge runway (2026-07-18, upward-exit fix): a beat's LOW edge un-pins
+// INTO the viewport, so copy still fading there is seen riding down — unlike
+// the HIGH edge, which exits off the top of the frame. The 150ms settle needs
+// ~150px of pinned runway below the release edge to finish in place on an
+// upward flick, so the generic low inset runs deeper than the plain edge inset
+// (176 − PIN_HYSTERESIS_PX = 152px of runway, where 96 − 24 = 72px was outrun).
+const PIN_LOW_INSET_PX = 176;
 const PINNED_BEAT_COPY_SELECTOR =
-  ":scope > .work-intro__copy, :scope > .chapter-copy--profile, :scope > .chapter-copy--instrument";
+  ":scope > .work-intro__copy, :scope > .chapter-copy--profile, :scope > .chapter-copy--instrument, :scope > .chapter-copy--hero";
 // Mobile about beat (user-directed 2026-07-17): the deer→organism morph plays
 // on the pinned stage, so the first fraction of the about pin travel is a
 // copy-free morph beat — the copy engages only past this inset and the
 // remaining hold still spans well over a viewport of scroll. The about body
 // is sticky only ≤52rem; on desktop it never registers a pin window.
-// 0.46 (2026-07-17 second pass): the stretched mobile anchor slowed the rain,
-// so the copy stays away a beat longer — still safely under the 0.5 pin
-// fraction the record-density sweep samples at full ink.
-const ABOUT_MORPH_HOLD = 0.46;
+// 0.40 (2026-07-17 fourth pass, one stage/two pages): the split copy box is
+// ~270px shorter, so the pin travel grew — 0.40 of the longer travel keeps
+// the same absolute morph runway the 0.46 hold had.
+const ABOUT_MORPH_HOLD = 0.4;
+// One stage, two pages (≤52rem): the statement page holds from the morph
+// hold to ABOUT_STATEMENT_RELEASE, then a copy-free seam hands off to the
+// record at ABOUT_RECORD_ENGAGE. The record is the denser read and takes the
+// longer tail (morph 0→0.40, statement 0.40→0.68, seam 0.68→0.74, record
+// 0.74→release). The statement hold must contain the statePosition-1 crossing
+// (measured ~0.589-0.605 of travel) with ≥1.2 sweep-stride margin at 390x844
+// AND 390x664 (the stillness contract's binding viewport) so the stillness
+// sweep finds a constant-ink pair across the segment boundary.
+const ABOUT_STATEMENT_RELEASE = 0.68;
+const ABOUT_RECORD_ENGAGE = 0.74;
 // Contact runway (≤52rem, where the copy is sticky): "Still here?" holds off
 // until the reactor→cursor-cloud erosion has visibly consumed the machine —
 // the copy used to print ~350px past the work seam, over a still-solid
@@ -106,6 +130,13 @@ const CONTACT_COPY_HOLD = 0.45;
 // 0.18 of a slice per release edge leaves a ~36%-of-slice machine solo
 // between beats.
 const WORK_BEAT_INSET = 0.18;
+// Beat-hold dock ramp (2026-07-18, user-directed "nie lubimy skakania", SE
+// pass): each mobile beat's organism clamp ramps in on SCROLL across this
+// runway ENDING at the beat's copy-engage edge — so the pose docks before any
+// copy inks and never steps at ink time — and ramps back out symmetrically
+// past the release edge. Measured in scroll px, converted to position units
+// per beat (measureJourney) so the ramp geometry tracks section/copy heights.
+const BEAT_HOLD_RUNWAY_PX = 200;
 
 type PortfolioDiagnostics = {
   freezeMotion(value: boolean): void;
@@ -164,6 +195,22 @@ function getJourneyNodes(): readonly HTMLElement[] {
   return nodes;
 }
 
+// A body's DOCUMENT-flow top, summed up the offsetParent chain. offsetTop is
+// the static/flow position — sticky pinning and transforms never shift it — so
+// this is the un-pin point a sticky body returns to, and it reads correctly at
+// any scroll (unlike getBoundingClientRect, which reports the STUCK position
+// while the body is currently pinned). Same transform-immune offset idiom as
+// work-stage.ts syncWorkBandTop.
+function documentOffsetTop(element: HTMLElement): number {
+  let top = 0;
+  let node: HTMLElement | null = element;
+  while (node !== null) {
+    top += node.offsetTop;
+    node = node.offsetParent as HTMLElement | null;
+  }
+  return top;
+}
+
 class Experience {
   private readonly canvas = getElement("experience-canvas", HTMLCanvasElement);
   private readonly loader = getElement("loader", HTMLElement);
@@ -206,6 +253,22 @@ class Experience {
   private deerEndY = 0.05;
   private readonly morphMatrix = new Matrix4();
   private readonly journeyCopies: readonly HTMLElement[];
+  // One stage, two pages: the about hold's statement/record page elements
+  // and whether their sub-windows are registered (mobile overlay engaged).
+  private readonly profilePages: {
+    index: number;
+    statement: HTMLElement;
+    record: HTMLElement;
+  } | null;
+  private pageWindowsActive = false;
+  // Per-beat dock-ramp windows in POSITION units (about / instrument / work),
+  // rebuilt by measureJourney from each beat's measured pin travel. A beat's
+  // hold weight (beatHoldWeight) ramps 0→1 up to engageLow and back to 0 past
+  // releaseHigh; render() gates the whole thing by profile so desktop stays 0.
+  private readonly beatHoldWindows = new Map<
+    "about" | "instrument" | "work",
+    { rampInStart: number; engageLow: number; releaseHigh: number; rampOutEnd: number }
+  >();
   // The footer remains a scroll-revealed DOM rail, while the animal ending has
   // its own timed state machine. Scroll gets us to the scene; it does not own
   // the deer -> wolf morph.
@@ -241,6 +304,10 @@ class Experience {
     time: 0,
     motionEnabled: false,
     caseView: this.caseView,
+    // Per-beat dock-hold weights, mutated each frame (contract 6: no per-frame
+    // allocation). Ramp geometry lives in beatHoldWindows; render() writes the
+    // three weights before organism.update reads them.
+    beatHolds: { about: 0, instrument: 0, work: 0 },
   };
   private readonly deerState: GlyphBlockDeerState = {
     time: 0,
@@ -280,6 +347,18 @@ class Experience {
       if (copy === null) throw new Error("Every journey moment needs one copy element.");
       return copy;
     });
+    const profileCopy = this.journeyCopies.find(
+      (copy) => copy.classList.contains("chapter-copy--profile"),
+    );
+    const profileStatement = profileCopy?.querySelector<HTMLElement>(".profile-statement");
+    const profileRecord = profileCopy?.querySelector<HTMLElement>(".profile-record");
+    this.profilePages = profileCopy != null && profileStatement != null && profileRecord != null
+      ? {
+          index: this.journeyCopies.indexOf(profileCopy),
+          statement: profileStatement,
+          record: profileRecord,
+        }
+      : null;
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.setClearColor(0x000000, 0);
     this.organism = new ThreadOrganism(
@@ -519,8 +598,13 @@ class Experience {
     timeline.to(this.introChannels, { assemble: 1, duration: 3.6, ease: "sine.inOut" }, 0.85);
     timeline.to(this.introChannels, { pulse: 1, duration: 0.2, ease: "sine.in" }, 4.6);
     timeline.to(this.introChannels, { pulse: 0, duration: 0.26, ease: "sine.out" }, 4.8);
-    timeline.to(this.introChannels, { print: 1, duration: 0.9, ease: "power3.inOut" }, 5.06);
-    timeline.call(() => { document.documentElement.dataset.introState = "printing"; }, undefined, 5.06);
+    // Mobile has no printed sheet (.hero-panel is display:none), so the desktop
+    // sheet-crossing gap is dead air there — print and reveal pull in right after
+    // the deer assembles instead of waiting on a paper that never shows.
+    const printAt = this.mobile ? 4.75 : 5.06;
+    const revealAt = this.mobile ? 4.95 : 5.65;
+    timeline.to(this.introChannels, { print: 1, duration: 0.9, ease: "power3.inOut" }, printAt);
+    timeline.call(() => { document.documentElement.dataset.introState = "printing"; }, undefined, printAt);
     // Sheet lands: a short desktop-only camera kick with one small bounce
     // (render applies it, gated off mobile/reduced) and a matching ambient dust
     // swell. Fast punch in, then back.out overshoots past 0 for a spring settle.
@@ -528,7 +612,7 @@ class Experience {
     timeline.to(this.introChannels, { impact: 0, duration: 0.38, ease: "back.out(2)" }, 5.92);
     // Copy registers only once the sheet has crossed the column, so the ghost
     // stage never plays as dark-on-black.
-    timeline.to(this.introChannels, { reveal: 1, duration: 0.6, ease: "power2.out" }, 5.65);
+    timeline.to(this.introChannels, { reveal: 1, duration: 0.6, ease: "power2.out" }, revealAt);
     this.introTimeline = timeline;
   }
 
@@ -683,17 +767,19 @@ class Experience {
     // bottom — instead of a right-half illustration. World width scales with
     // aspect, so the offset must too or the deer drifts on wide screens.
     // Mobile (W2; one-ground 2026-07-17): the deer contain-fits the band
-    // under the stacked hero copy, measured from the copy's real bottom —
+    // under the stacked hero copy, measured from the copy's height —
     // the old fixed -1.12 offset parked most of the deer behind the copy,
     // leaving a crown sliver that read as noise at the fold. Copy and deer
     // now share one black ground, but the band still starts below the copy
-    // so geometry never crosses the readout.
+    // so geometry never crosses the readout. The copy pins (position:sticky,
+    // top:0) on a section at document offset 0, so a scroll-time bounding rect
+    // would track the pin; its at-rest bottom is just its own height.
     if (this.mobile) {
       const heroCopy = document.querySelector<HTMLElement>(".chapter-copy--hero");
       const height = Math.max(1, window.innerHeight);
       const copyBottom = heroCopy === null
         ? height * 0.6
-        : heroCopy.getBoundingClientRect().bottom + window.scrollY;
+        : heroCopy.offsetHeight;
       const bandTop = clamp(copyBottom, 0, height * 0.85);
       const bandHeight = height - bandTop;
       // Mirror the render-time mobile camera modifiers on the hero state
@@ -788,6 +874,8 @@ class Experience {
     // Stage-covered nodes (the intro rides the container's time axis as beat
     // 0 now) get their windows from the work-stage loop below instead.
     const pinWindows = new Map<number, JourneyPinWindow>();
+    const pageWindows = new Map<string, JourneyPinWindow>();
+    this.beatHoldWindows.clear();
     this.journeyNodes.forEach((node, index) => {
       if (workStage !== null && workStage.articles.includes(node)) return;
       const body = node.querySelector<HTMLElement>(PINNED_BEAT_COPY_SELECTOR);
@@ -799,19 +887,68 @@ class Experience {
       const travel = node.offsetHeight - body.offsetHeight;
       if (travel <= (PIN_EDGE_PX + PIN_HYSTERESIS_PX) * 2) return;
       const stickyTop = Number.parseFloat(bodyStyle.top) || 0;
-      const pinStart = window.scrollY + node.getBoundingClientRect().top - stickyTop;
+      // Pin start is the BODY's own flow top minus its sticky offset — not the
+      // section's top edge. The sticky body sits below the section's 6rem top
+      // padding, so measuring the section rect placed the window ~96px below
+      // the real un-pin point and the LOW-edge release fired after the body had
+      // already begun to ride. offsetTop is immune to the current pin state.
+      const pinStart = documentOffsetTop(body) - stickyTop;
       const inset = PIN_EDGE_PX + PIN_HYSTERESIS_PX;
-      // The about beat opens with a copy-free stretch of pin travel where the
-      // deer→organism morph owns the stage; its copy engages past that hold.
+      // The about beat's MOBILE overlay opens with a copy-free stretch of pin
+      // travel where the deer→organism morph owns the stage; its copy engages
+      // past that hold. That hold is mobile grammar — gated on the overlay's
+      // grid display (the same CSS truth the page windows below use); desktop
+      // already shows the whole morph in frame, so its pinned about takes the
+      // plain inset. The hero opens the page: its window opens at the pin start
+      // (lowInset 0), engaged from scroll 0 through the intro lock until its
+      // own engageHigh.
       const lowInset = body.classList.contains("chapter-copy--profile")
-        ? Math.max(inset, travel * ABOUT_MORPH_HOLD)
-        : inset;
+        ? bodyStyle.display === "grid"
+          ? Math.max(inset, travel * ABOUT_MORPH_HOLD)
+          : inset
+        : body.classList.contains("chapter-copy--hero")
+          ? 0
+          : PIN_LOW_INSET_PX;
       pinWindows.set(index, {
         releaseLow: this.journeyPositionAt(pinStart + lowInset - PIN_HYSTERESIS_PX, index),
         engageLow: this.journeyPositionAt(pinStart + lowInset, index),
         engageHigh: this.journeyPositionAt(pinStart + travel - inset, index),
         releaseHigh: this.journeyPositionAt(pinStart + travel - PIN_EDGE_PX, index),
       });
+      // Dock-hold ramp for the about / instrument beats: it spans the whole
+      // hold (engage edge → release edge, so the about plateau covers the
+      // statement page, the seam and the record page as one line). render()
+      // gates by profile; the window carries whatever geometry the current
+      // composition has (the mobile morph-hold engage on grid, the plain
+      // inset on desktop, where the weight is never read).
+      if (body.classList.contains("chapter-copy--profile")) {
+        this.registerBeatHold("about", pinStart + lowInset, pinStart + travel - PIN_EDGE_PX, index);
+      } else if (body.classList.contains("chapter-copy--instrument")) {
+        this.registerBeatHold("instrument", pinStart + lowInset, pinStart + travel - PIN_EDGE_PX, index);
+      }
+      // One stage, two pages: when the mobile overlay is engaged (the grid
+      // display is the CSS truth for ≤52rem + live experience + motion),
+      // the statement and record get alternating sub-windows of the same
+      // pin travel — statement from the morph hold, record after a
+      // copy-free seam, both under the journey-level window above.
+      if (this.profilePages !== null
+        && index === this.profilePages.index
+        && bodyStyle.display === "grid") {
+        const statementRelease = travel * ABOUT_STATEMENT_RELEASE;
+        const recordEngage = travel * ABOUT_RECORD_ENGAGE;
+        pageWindows.set(`${index}:statement`, {
+          releaseLow: this.journeyPositionAt(pinStart + lowInset - PIN_HYSTERESIS_PX, index),
+          engageLow: this.journeyPositionAt(pinStart + lowInset, index),
+          engageHigh: this.journeyPositionAt(pinStart + statementRelease - PIN_HYSTERESIS_PX, index),
+          releaseHigh: this.journeyPositionAt(pinStart + statementRelease, index),
+        });
+        pageWindows.set(`${index}:record`, {
+          releaseLow: this.journeyPositionAt(pinStart + recordEngage - PIN_HYSTERESIS_PX, index),
+          engageLow: this.journeyPositionAt(pinStart + recordEngage, index),
+          engageHigh: this.journeyPositionAt(pinStart + travel - inset, index),
+          releaseHigh: this.journeyPositionAt(pinStart + travel - PIN_EDGE_PX, index),
+        });
+      }
     });
     // Work-stage beats: the bodies stand still across the whole axis, so
     // each window sits strictly inside its slice — the insets keep adjacent
@@ -831,6 +968,17 @@ class Experience {
           engageHigh: this.journeyPositionAt(start + workStage.slice - engageInset, index),
           releaseHigh: this.journeyPositionAt(start + workStage.slice - releaseInset, index),
         });
+        // Beat 0 is the work-index directory (state 3): its dock hold ramps in
+        // across the beat entry so the orbit reveals into view before it
+        // settles under the directory band.
+        if (beat === 0) {
+          this.registerBeatHold(
+            "work",
+            start + engageInset,
+            start + workStage.slice - releaseInset,
+            index,
+          );
+        }
       });
     }
     // Contact (≤52rem): the copy is sticky inside the runway wrapper — the
@@ -865,6 +1013,8 @@ class Experience {
       }
     }
     setJourneyPinWindows(pinWindows);
+    setJourneyPageWindows(pageWindows);
+    this.pageWindowsActive = pageWindows.size > 0;
     syncWorkBandTop(workStage);
   }
 
@@ -878,6 +1028,39 @@ class Experience {
     }
     const next = this.journeyAnchors[index + 1] ?? anchor;
     return index + clamp((scrollY - anchor) / Math.max(1, next - anchor));
+  }
+
+  // Store a beat's dock-ramp window: 0→1 across the runway ending at the copy
+  // engage edge, 1 through the hold, 1→0 across the symmetric release runway.
+  // engageLow/releaseHigh are the beat's own copy-engage / release scroll
+  // offsets (the same edges its pin window is built from).
+  private registerBeatHold(
+    key: "about" | "instrument" | "work",
+    engageLowScroll: number,
+    releaseHighScroll: number,
+    index: number,
+  ): void {
+    this.beatHoldWindows.set(key, {
+      rampInStart: this.journeyPositionAt(engageLowScroll - BEAT_HOLD_RUNWAY_PX, index),
+      engageLow: this.journeyPositionAt(engageLowScroll, index),
+      releaseHigh: this.journeyPositionAt(releaseHighScroll, index),
+      rampOutEnd: this.journeyPositionAt(releaseHighScroll + BEAT_HOLD_RUNWAY_PX, index),
+    });
+  }
+
+  // A beat's dock hold weight at the current position — a smooth trapezoid
+  // that plateaus at 1 through the whole hold. Missing window ⇒ 0 (desktop /
+  // no mobile pin).
+  private beatHoldWeight(key: "about" | "instrument" | "work", position: number): number {
+    const window = this.beatHoldWindows.get(key);
+    if (window === undefined) return 0;
+    const rampUp = smooth(
+      clamp((position - window.rampInStart) / Math.max(1e-4, window.engageLow - window.rampInStart)),
+    );
+    const rampDown = 1 - smooth(
+      clamp((position - window.releaseHigh) / Math.max(1e-4, window.rampOutEnd - window.releaseHigh)),
+    );
+    return Math.min(rampUp, rampDown);
   }
 
   private updateCopy(position: number): void {
@@ -895,9 +1078,10 @@ class Experience {
       const motion = resolveJourneyCopyMotion(position, index, isFinal);
       const { opacity, offsetY } = motion;
       // The hero copy (index 0) also gates on the intro reveal channel so the
-      // ink registers only after the sheet has printed across the column. On
-      // mobile the entrance is CSS-staged, not reveal-driven, so it stays full.
-      const revealed = index === 0 && !this.mobile
+      // ink registers only after the deer has assembled — mobile has no printed
+      // sheet, so the reveal simply lands earlier there. Both profiles hold the
+      // copy dark until reveal ramps, keeping the storm/assembly first.
+      const revealed = index === 0
         ? opacity * this.introChannels.reveal
         : opacity;
       const hidden = revealed < 0.08;
@@ -908,6 +1092,34 @@ class Experience {
       copy.style.willChange = midFlight ? "transform, opacity" : "auto";
       copy.style.pointerEvents = hidden ? "none" : "";
     });
+    // One stage, two pages: the about pages resolve their own sub-windows
+    // under the journey-level gate above. With no registered windows (desktop,
+    // or a resize out of the overlay) the inline channel is removed so the
+    // pages read as plain parts of the body again.
+    if (this.profilePages !== null) {
+      const { index, statement, record } = this.profilePages;
+      if (this.pageWindowsActive) {
+        for (const [page, element] of [
+          ["statement", statement],
+          ["record", record],
+        ] as const) {
+          const motion = resolveJourneyPageMotion(position, index, page);
+          const midFlight = motion.opacity > 0.002 && motion.opacity < 0.998;
+          settling ||= motion.settling;
+          element.style.opacity = motion.opacity.toFixed(3);
+          element.style.transform = `translate3d(0, ${motion.offsetY.toFixed(2)}px, 0)`;
+          element.style.willChange = midFlight ? "transform, opacity" : "auto";
+          element.style.pointerEvents = motion.opacity < 0.08 ? "none" : "";
+        }
+      } else if (statement.style.opacity !== "") {
+        for (const element of [statement, record]) {
+          element.style.removeProperty("opacity");
+          element.style.removeProperty("transform");
+          element.style.removeProperty("will-change");
+          element.style.removeProperty("pointer-events");
+        }
+      }
+    }
     // The latch settle is a 150ms wall-clock tween: a programmatic jump that
     // lands and rests in a single frame (skip link, scrollIntoView, tests)
     // used to freeze every mid-flight copy at its first written value because
@@ -923,6 +1135,14 @@ class Experience {
       copy.style.removeProperty("will-change");
       copy.style.removeProperty("pointer-events");
     });
+    if (this.profilePages !== null) {
+      for (const element of [this.profilePages.statement, this.profilePages.record]) {
+        element.style.removeProperty("opacity");
+        element.style.removeProperty("transform");
+        element.style.removeProperty("will-change");
+        element.style.removeProperty("pointer-events");
+      }
+    }
   }
 
   private isAtDocumentEnd(): boolean {
@@ -1076,6 +1296,24 @@ class Experience {
     this.frameState.time = timestamp / 1_000;
     this.frameState.motionEnabled = motionEnabled;
     this.frameState.caseView = this.caseView;
+    // Per-beat dock holds (gated by profile so desktop keeps weights 0). The
+    // about hold falls back to a full static clamp when its mobile overlay is
+    // NOT engaged (reduced motion / no-JS stack the two pages, and a 0 weight
+    // would leave the ribbon behind the stacked copy) — but only AT the about
+    // state: the motion weight is position-gated by beatHoldWeight, so the
+    // fallback must gate on the rounded state too, or a full weight would fire
+    // the about clamp everywhere (it dragged the docked case machine down under
+    // reduced motion). Instrument and work are mobile-only compositions whose
+    // windows already read 0 away from their beats, so 0 off-mobile is the
+    // correct no-op.
+    const holds = this.frameState.beatHolds;
+    holds.about = this.mobile
+      ? (this.pageWindowsActive
+          ? this.beatHoldWeight("about", statePosition)
+          : (Math.round(statePosition) === 1 ? 1 : 0))
+      : 0;
+    holds.instrument = this.mobile ? this.beatHoldWeight("instrument", statePosition) : 0;
+    holds.work = this.mobile ? this.beatHoldWeight("work", statePosition) : 0;
     const threadUpdate = this.organism.update(this.frameState);
     const inversion = this.diagnosticToneOverride ?? threadUpdate.inversion;
     if (this.diagnosticToneOverride !== null) this.organism.setForegroundTone(inversion);
@@ -1210,10 +1448,10 @@ class Experience {
     this.deerState.time = this.motionTime;
     this.deerState.intro = this.introChannels.assemble;
     this.deerState.storm = this.introChannels.storm;
-    // Storm is a desktop-only opening act; mobile and reduced motion fall back
-    // to the legacy per-glyph fly-in (stormOn 0), pulse fringe stays gated on
-    // uPrism which is already 0 in those modes.
-    this.deerState.stormOn = this.mobile || this.reducedMotion.matches ? 0 : 1;
+    // Storm is the opening act on both profiles; only reduced motion falls back
+    // to the legacy per-glyph fly-in (stormOn 0). Pulse fringe stays gated on
+    // uPrism which is already 0 in that mode.
+    this.deerState.stormOn = this.reducedMotion.matches ? 0 : 1;
     this.deerState.pulse = this.introChannels.pulse;
     this.deerState.scatter = deerScatter;
     this.deerState.morph = smooth((deerScatter - 0.34) / 0.46);

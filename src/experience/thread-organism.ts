@@ -338,12 +338,30 @@ const REACTOR_JOURNEY_STATES = PROJECTS.flatMap((project, projectIndex) => (
   project.visual.kind === "reactor" ? [VISUAL_LAYOUT.journeyState(projectIndex)] : []
 ));
 
-// The about (1) and x-ray (2) ribbon states share the mobile viewport with the
-// profile record — the states the record clearance in update() watches.
-const RECORD_CLEAR_STATES = [1, 2] as const;
-// The clearance may duck the ribbon below the record but never evict it: at
-// least this much viewport stays the organism's band on any device height.
+// The about (1) and instrument (2) beats each duck the ribbon below their own
+// pinned copy line (update() below). The clamp may duck the ribbon below that
+// line but never evict it: at least this much viewport stays the organism's
+// band on any device height, conceding a bounded overlap only where no clear
+// placement exists.
 const MIN_RECORD_BAND_PX = 80;
+// Work index (3): the orbit's geometry-envelope top (stateTop, an upper bound
+// on the visible extent) seats this far under the directory's bottom rule. The
+// envelope renders ~14px above the lit pixels at this scale, so this is tuned
+// below the ~37px visible gap the approved 390x844 static pose reads — the
+// measured alignment then holds that visible gap at every viewport height.
+const WORK_INDEX_BAND_GAP_PX = 23;
+// About loom (state 1, x = 1.08) horizontal containment on narrow phones
+// (2026-07-18, SE pass): the settled/forming ribbon sits right of centre and
+// its right half bleeds off the viewport edge below the approved 390px band.
+// This fraction is how far the loom's x is pulled toward centre at ≤375px wide
+// (ramped in from 390 so 390x844 is an exact no-op). 0.58 lands the settled
+// ribbon's right edge ~5% inside the frame at 375x667 (world half-width 1.79,
+// settle frustum half-width 2.20).
+const LOOM_X_CONTAIN = 0.58;
+// Viewport width where the containment reaches full strength; it fades to zero
+// at LOOM_X_CONTAIN_REF so the approved band width is untouched.
+const LOOM_X_CONTAIN_MIN = 375;
+const LOOM_X_CONTAIN_REF = 390;
 
 export type ThreadCaseView =
   | { readonly kind: "index" }
@@ -372,6 +390,17 @@ export type ThreadFrame = {
   readonly time: number;
   readonly motionEnabled: boolean;
   readonly caseView: ThreadCaseView;
+  // Per-beat dock-hold weights (0→1), computed in main.ts from the measured
+  // pin windows (2026-07-18, "nie lubimy skakania"). Each ramps in on SCROLL
+  // across a runway ending at its beat's copy-engage edge and back out past
+  // release, so the mobile organism clamps below blend on scroll — the pose
+  // docks before any copy inks and never steps at ink time. 0 on desktop and
+  // where a beat's mobile composition is not engaged.
+  readonly beatHolds: {
+    readonly about: number;
+    readonly instrument: number;
+    readonly work: number;
+  };
 };
 
 export type ThreadUpdate = {
@@ -1380,8 +1409,9 @@ export class ThreadOrganism {
   private readonly machineExtents = new Map<string, MachineExtent>();
   private readonly stateTops = new Map<number, number>();
   private caseFigFrame: HTMLElement | null = null;
-  private profileFacts: HTMLElement | null = null;
   private profileCopy: HTMLElement | null = null;
+  private instrumentCopy: HTMLElement | null = null;
+  private workDirectory: HTMLElement | null = null;
   // Mobile stage bands (W2), one per project section in DOM order.
   private journeyStages: readonly HTMLElement[] | null = null;
   private readonly handoffPoseCarrier = { x: 0, y: 0, scale: 1 };
@@ -1920,6 +1950,22 @@ export class ThreadOrganism {
       ? lerp(MOBILE_SCALES[fromIndex], MOBILE_SCALES[toIndex], mix)
       : 1;
     const responsiveX = frame.mobile ? 0.42 : 1;
+    // Pull the about loom toward centre on phones narrower than the approved
+    // band, weighted by the loom's presence in the current pair (state 1) so
+    // the containment ramps in with the morph and back out into the instrument
+    // beat, and by viewport width so 390px is an exact no-op.
+    const loomWeight = (fromIndex === 1 ? 1 - mix : 0) + (toIndex === 1 ? mix : 0);
+    const narrowViewport = clamp(
+      (LOOM_X_CONTAIN_REF - window.innerWidth)
+        / (LOOM_X_CONTAIN_REF - LOOM_X_CONTAIN_MIN),
+    );
+    const loomXDamp = frame.mobile
+      ? 1 - LOOM_X_CONTAIN * narrowViewport * loomWeight
+      : 1;
+    // 0 on desktop and on the approved 390px band, ramping to 1 at ≤375px —
+    // the same width gate the loom containment uses, so every narrow-phone
+    // adjustment leaves 390x844 untouched.
+    const narrowMobile = frame.mobile ? narrowViewport : 0;
     const stateWeight = (states: readonly number[]): number => (
       (states.includes(fromIndex) ? 1 - mix : 0)
       + (states.includes(toIndex) ? mix : 0)
@@ -1942,8 +1988,18 @@ export class ThreadOrganism {
           : nukeWeight;
     const motionTime = frame.motionEnabled ? frame.time : 0;
     const deerExplode = deerTransition ? stage(0.06, 0.9, rawMix) : 1;
+    // The deer shell (deerField) supports the hero's volume, but on narrow
+    // phones the glyph specimen carries the whole read and the shell only
+    // scatters its low legs into a disconnected dust field below the forming
+    // ribbon (SE pass, 2026-07-18). Retire it earlier as the viewport narrows
+    // so it is gone before it strands — the hero (rawMix 0) is untouched, and
+    // the window collapses to the approved 0.58→0.96 at ≥390px wide.
     const deerVisibility = deerTransition
-      ? (1 - stage(0.58, 0.96, rawMix)) * this.intro
+      ? (1 - stage(
+          lerp(0.58, 0.34, narrowMobile),
+          lerp(0.96, 0.62, narrowMobile),
+          rawMix,
+        )) * this.intro
       : 0;
     // The hero hands off as a relay: the ribbon rises early and runs denser
     // (wire/points/glyphs) exactly while the deer's characters are still in
@@ -2087,7 +2143,7 @@ export class ThreadOrganism {
       );
     } else {
       this.root.position.set(
-        lerp(fromX, toX, mix) * responsiveX,
+        lerp(fromX, toX, mix) * responsiveX * loomXDamp,
         lerp(fromY, toY, mix)
           + (frame.mobile ? lerp(MOBILE_Y_OFFSETS[fromIndex], MOBILE_Y_OFFSETS[toIndex], mix) : 0),
         0,
@@ -2106,56 +2162,100 @@ export class ThreadOrganism {
       * (0.72 + this.intro * 0.28)
       * motionScale;
     this.root.scale.setScalar(scale);
-    // N9 record clearance (2026-07-16 night, user-directed): the seven-row
-    // record outgrew the ≤52rem clear zone, so while .profile-facts is on
-    // screen the about/x-ray ribbon rides below its bottom rule, measured
-    // live like the W2 band poses — "every line readable" (direction doc).
-    // Weighted by the states' presence and continuous in the rect: as the
-    // record scrolls off above, the limit rises past the ribbon and the
-    // clamp releases without a snap.
-    // 2026-07-17 (pinned about beat): also weighted by the copy group's live
-    // ink — while the pinned about hold plays its copy-free morph beat the
-    // record is on screen but invisible, and an invisible record must not
-    // push the morph off its stage. The clamp ramps in with the same 150ms
-    // settle that prints the copy, so the ribbon ducks below the record
-    // exactly as the record becomes readable.
+    // Beat-hold clamps (2026-07-18, user-directed "nie lubimy skakania", SE
+    // pass): each ≤52rem beat ducks the ribbon below ONE static, live-measured
+    // line, weighted by the state's presence AND that beat's SCROLL-driven hold
+    // (frame.beatHolds). The hold ramps in before the copy inks and out past
+    // release, so the pose docks on scroll — never on ink — and holds one line
+    // through the whole beat. Ink no longer weights the clamp, so the copy-free
+    // morph beat, the about statement→record seam and the ink settle leave the
+    // ribbon perfectly still. Translate only, never scale (user-directed
+    // 2026-07-17: shrinking the ribbon to fit the band read as a toy).
     if (frame.mobile) {
-      const recordWeight = stateWeight(RECORD_CLEAR_STATES);
-      if (recordWeight > 0.001) {
-        this.profileFacts ??= document.querySelector<HTMLElement>(".profile-facts");
+      const viewportHeight = Math.max(1, window.innerHeight);
+      // Mirror the render-time mobile camera modifiers (cameraZ * 1.05, fov + 4).
+      const halfHeight = Math.tan(((lerp(from.cameraFov, to.cameraFov, mix) + 4) * Math.PI) / 360)
+        * (lerp(from.cameraZ, to.cameraZ, mix) * 1.05);
+      // Blend-weighted top, not max(): the geometry lerps sample-wise on
+      // geometryMorph, so lerping the state tops on the same scalar stays an
+      // upper bound (norm convexity) AND chains across segment boundaries —
+      // max() switched members at statePosition 1 (debris state 0 leaving the
+      // pair) and popped the clamped ribbon ~45px right at the about heading.
+      // Never key the envelope to the debris state (0): its scattered particle
+      // extent is far larger than the docked loom, so on the about entry it
+      // spiked the dock line and dropped the ribbon ~20px, then let it rise
+      // back up exactly as the statement inked — the same ink-time motion this
+      // fix removes. State 0 only appears copy-dark (the deer→loom morph), so
+      // clamping fromIndex to the loom keeps the dock still across the ink flip.
+      const envelopeFromIndex = Math.max(fromIndex, 1);
+      const ribbonTop = this.root.position.y
+        + lerp(this.stateTop(envelopeFromIndex), this.stateTop(toIndex), geometryMorph) * scale;
+      let push = 0;
+      // Floored clear line: on short viewports a copy line can sit at or past
+      // the screen edge, and an unfloored target would push the whole ribbon
+      // out of the frame — keep at least MIN_RECORD_BAND_PX of viewport.
+      const duckBelow = (lineBottomPx: number, weight: number): void => {
+        const clearPx = Math.min(lineBottomPx + 30, viewportHeight - MIN_RECORD_BAND_PX);
+        const clearY = (1 - (clearPx / viewportHeight) * 2) * halfHeight;
+        if (ribbonTop > clearY) push = Math.max(push, (ribbonTop - clearY) * weight);
+      };
+      // The dock weight is the beat hold ALONE — not stateWeight × hold. The
+      // hold is the plateau that keeps the dock still through the beat, while
+      // stateWeight([1]) is a triangle peaking at statePosition 1 (mid-hold),
+      // so multiplying by it would ramp the clamp AFTER the dock completes and
+      // drift the ribbon ~14px across the inked hold (measured live). The hold
+      // is already 0 outside its beat, so it gates the clamp on its own.
+      // State 1 (about): ONE static line — the pinned body's content bottom.
+      // Both grid-stacked pages align to the same top, so the body bottom is
+      // the deeper (taller) page's laid-out bottom = max(statement, record)
+      // bottom. Read off the body, which carries no reveal transform, so the
+      // ±24px per-page reveal never drifts the dock line: one line for the
+      // whole hold, statement AND record, killing the ink-time step.
+      if (frame.beatHolds.about > 0.001) {
         this.profileCopy ??= document.querySelector<HTMLElement>(".chapter-copy--profile");
-        const inkStyle = this.profileCopy?.style.opacity ?? "";
-        const recordInk = inkStyle === "" ? 1 : clamp(Number.parseFloat(inkStyle) || 0);
-        const rect = recordInk > 0.001
-          ? this.profileFacts?.getBoundingClientRect()
-          : undefined;
-        if (rect !== undefined && rect.height > 8) {
+        const rect = this.profileCopy?.getBoundingClientRect();
+        if (rect !== undefined && rect.height > 8) duckBelow(rect.bottom, frame.beatHolds.about);
+      }
+      // State 2 (instrument): ONE static line — the instrument copy's bottom
+      // (below the material-switcher buttons and status line). The copy is
+      // sticky and settled through the beat, so its bottom is stationary; the
+      // hold docks the disc clear of the pinned controls (SE collision fix).
+      if (frame.beatHolds.instrument > 0.001) {
+        this.instrumentCopy ??= document.querySelector<HTMLElement>(".chapter-copy--instrument");
+        const rect = this.instrumentCopy?.getBoundingClientRect();
+        if (rect !== undefined && rect.height > 8) duckBelow(rect.bottom, frame.beatHolds.instrument);
+      }
+      this.root.position.y -= push;
+      // Measured work-index (state 3) band alignment (2026-07-17, fourth pass;
+      // reveal choreography 2026-07-18). The static 1.15/-3.32 pose fits the
+      // 390x844 band, but the directory bottom is px-fixed while the camera
+      // scales with viewport height, so a constant pose rode UP over the "04"
+      // row (a project link — geometry may not obscure it) on short viewports
+      // and opened dead air on tall ones. Reading the live directory rect and
+      // seating the orbit's envelope top a fixed gap under its bottom rule
+      // holds that gap on every height. The alignment is now weighted by the
+      // beat's SCROLL hold as well as the state presence: with the hold ramping
+      // in across the beat ENTRY (while the directory is still dark), the orbit
+      // ENTERS at its natural higher pose and settles DOWN into the band as the
+      // directory prints, instead of snapping below the fold on approach (SE:
+      // the orbit and directory were never co-visible). Falls back to the
+      // static pose when the rect is unmeasurable (SSR / mid-boot). The
+      // directory pins while the stage is held, so the target is stationary
+      // through the whole beat-0 travel.
+      const workWeight = stateWeight([3]) * frame.beatHolds.work;
+      if (workWeight > 0.001) {
+        this.workDirectory ??= document.querySelector<HTMLElement>("#work-directory");
+        const directoryRect = this.workDirectory?.getBoundingClientRect();
+        if (directoryRect !== undefined && directoryRect.height > 8) {
           const viewportHeight = Math.max(1, window.innerHeight);
           // Mirror the render-time mobile camera modifiers (cameraZ * 1.05, fov + 4).
           const halfHeight = Math.tan(((lerp(from.cameraFov, to.cameraFov, mix) + 4) * Math.PI) / 360)
             * (lerp(from.cameraZ, to.cameraZ, mix) * 1.05);
-          // Floored clear line: on short viewports the record's bottom rule
-          // can sit at or past the screen edge, and an unfloored target used
-          // to push the whole ribbon out of the frame — the machine keeps at
-          // least MIN_RECORD_BAND_PX of viewport, conceding a bounded record
-          // overlap only where no non-overlapping placement exists.
-          const clearPx = Math.min(rect.bottom + 30, viewportHeight - MIN_RECORD_BAND_PX);
-          const clearY = (1 - (clearPx / viewportHeight) * 2) * halfHeight;
-          // Blend-weighted top, not max(): the geometry lerps sample-wise on
-          // geometryMorph, so lerping the state tops on the same scalar stays
-          // an upper bound (norm convexity) AND chains across segment
-          // boundaries — max() switched members at statePosition 1 (debris
-          // state 0 leaving the pair) and popped the clamped ribbon ~45px
-          // right at the about heading.
-          // Translate only — never scale (user-directed 2026-07-17: shrinking
-          // the ribbon to fit the leftover band read as a toy). The full-size
-          // ribbon ducks below the record and bleeds off the bottom edge; the
-          // floored clear line above guarantees its top strip stays visible.
-          const ribbonTop = this.root.position.y
-            + lerp(this.stateTop(fromIndex), this.stateTop(toIndex), geometryMorph) * scale;
-          if (ribbonTop > clearY) {
-            this.root.position.y -= (ribbonTop - clearY) * recordWeight * recordInk;
-          }
+          const clearY = (1 - ((directoryRect.bottom + WORK_INDEX_BAND_GAP_PX) / viewportHeight) * 2)
+            * halfHeight;
+          const envelopeTop = lerp(this.stateTop(fromIndex), this.stateTop(toIndex), geometryMorph) * scale;
+          const targetY = clearY - envelopeTop;
+          this.root.position.y += (targetY - this.root.position.y) * workWeight;
         }
       }
     }

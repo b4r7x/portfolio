@@ -9,7 +9,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import { Text } from "troika-three-text";
-import { resolveJourneyCopyMotion } from "./journey-copy-motion";
+import { resolveJourneyCopyMotion, resolveJourneyPageMotion } from "./journey-copy-motion";
 
 const CAMERA_DISTANCE = 4;
 const VIEWPORT_MARGIN = 80;
@@ -43,6 +43,9 @@ type CopyEntry = {
   readonly text: Text;
   readonly role: CopyRole;
   readonly journeyIndex: number | null;
+  // One stage, two pages: copy inside an about page carries the page key so
+  // the mask multiplies the same page fade the DOM ink rides.
+  readonly pageKey: string | null;
   readonly baseOpacity: number;
   maxWidth: number;
   journeyOpacity: number;
@@ -169,6 +172,7 @@ function createEntry(
     text,
     role,
     journeyIndex: findJourneyIndex(element, journeyNodes),
+    pageKey: element.closest<HTMLElement>("[data-copy-page]")?.dataset.copyPage ?? null,
     baseOpacity: readStaticOpacity(element),
     maxWidth: text.maxWidth,
     journeyOpacity: 1,
@@ -298,7 +302,10 @@ export class WebGLCopy {
       const distance = entry.journeyIndex === null
         ? null
         : resolveJourneyCopyMotion(position, entry.journeyIndex);
-      entry.journeyOpacity = distance?.opacity ?? 1;
+      const page = entry.pageKey !== null && entry.journeyIndex !== null
+        ? resolveJourneyPageMotion(position, entry.journeyIndex, entry.pageKey).opacity
+        : 1;
+      entry.journeyOpacity = (distance?.opacity ?? 1) * page;
       this.applyVisibility(entry);
     }
   }
