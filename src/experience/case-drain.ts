@@ -12,7 +12,7 @@
 //
 // Ported from `.nuke/prototypes/2026-07-15-case-continuity/drain.ts` (verbatim
 // algorithm; production adds resize/dispose lifecycle). Spec transcribed from
-// [reference removed]'s shipped transition:
+// the editorial reference site's shipped transition:
 //   cell 12x17 CSS px · per-cell resolve window = 12% of global progress ·
 //   6x4 value-noise lattice (smoothstepped) · per-cell flicker 70-190ms ·
 //   pre-rendered 12-level alpha glyph atlas (zero per-frame fillText) · DPR cap 2.

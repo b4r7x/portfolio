@@ -315,7 +315,6 @@ Use these references when making the decision:
 - MDN `mix-blend-mode`: https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/mix-blend-mode
 - Codrops Accessible WebGL Text: https://tympanus.net/Tutorials/AccessibleWebGLText/
 - Codrops dual-scene fluid X-ray: https://tympanus.net/codrops/2026/03/23/building-a-dual-scene-fluid-x-ray-reveal-effect-in-three-js/
-- an editorial reference: [reference removed]
 - Fluid Triangle source, inspiration only: https://github.com/javierbyte/fluid-triangle
 
 Before handing back:

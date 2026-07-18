@@ -12,7 +12,7 @@ You are taking over the local project at:
 
 Your job is to continue the portfolio work with care. The target is a distinct,
 high-craft monochrome open-source developer portfolio with the authored pacing
-and thesis of [an editorial reference]([reference removed]) and
+and thesis of a chosen editorial reference and
 the technical quality of Codrops experiments, but it must be Bartek's own
 system. Do not copy another site's surface or stack unrelated WebGL demos onto
 the page.
@@ -209,7 +209,6 @@ Use these as technical/design references, not copy targets:
 - MDN `mix-blend-mode`: https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/mix-blend-mode
 - Codrops Accessible WebGL Text: https://tympanus.net/Tutorials/AccessibleWebGLText/
 - Codrops dual-scene fluid X-ray compositor: https://tympanus.net/codrops/2026/03/23/building-a-dual-scene-fluid-x-ray-reveal-effect-in-three-js/
-- an editorial reference: [reference removed]
 - Fluid Triangle source, physics/ASCII inspiration only: https://github.com/javierbyte/fluid-triangle
 
 ## Verification and handback

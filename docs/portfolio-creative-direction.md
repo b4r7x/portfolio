@@ -1029,8 +1029,7 @@ clone wholesale.
 | [About Luca](https://www.aboutluca.com/) | creative-developer pacing, strong image/section choreography, minimal navigation | exact layout or asset sequence |
 | [Kento Kawazoe](https://kentokawazoe.com/) | monochrome restraint, typography, spatial confidence | literal recreation |
 | [Ryan Ritzenthaler](https://www.ryanritzenthaler.com/) | extensive work browsing, list/card modes, project depth | generic service/sales copy and duplicated filler |
-| [an editorial reference]([reference removed]) | uneven editorial pacing, whitespace, terminal/instrument details, sections that feel authored, not templated | its copy, product identity, or a requirement to turn every image into ASCII |
-| [Codrops article about an editorial reference](a Codrops case study) | discipline: solve the plumbing so time goes into the parts people see; coherent decisions held across the whole product | the product proposition |
+| An editorial product site (reference kept unnamed) | uneven editorial pacing, whitespace, terminal/instrument details, sections that feel authored, not templated; solve the plumbing so time goes into the parts people see | its copy, product identity, exact layout, or asset sequence |
 | [Codrops](https://tympanus.net/codrops/) | primary laboratory for WebGL, compositing, scroll, distortion, and transition techniques | stacking unrelated demos until the page becomes a showcase reel |
 | [Grid Distortion Effect](https://tympanus.net/Development/GridDistortionEffect/) | the interaction model for a fading grid/flow displacement | its default RGB profile or aggressive settings |
 | [Responsive and SEO-friendly WebGL Text](https://tympanus.net/codrops/2025/06/05/how-to-create-responsive-and-seo-friendly-webgl-text/) | DOM-first layout and accessible source copy, with Troika used only as an auxiliary mask source here | processing or replacing the final semantic copy |

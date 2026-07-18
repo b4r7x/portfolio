@@ -39,10 +39,9 @@ remains only as a compatibility mirror.
 - On mobile, project copy cuts a quiet organic void through the scene so facts
   stay readable; the desktop composition keeps the more aggressive wrap.
 
-## What we learned from an editorial reference
+## What we learned from the editorial reference
 
-[an editorial reference]([reference removed]) and its
-[Codrops case study](a Codrops case study)
+An editorial reference site and its Codrops case study
 are references for compositional craft, not a template to reproduce.
 
 Applied qualities:

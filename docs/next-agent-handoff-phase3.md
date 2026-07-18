@@ -146,7 +146,7 @@ before rewriting anything.
 
 ## What the site is now (delivered, user-approved)
 
-- HERO: hard 50/50 paper/black split ([reference removed]-inspired but
+- HERO: hard 50/50 paper/black split (editorial-reference-inspired but
   de-cloned). Left: dark editorial copy — eyebrow registry line
   "B4R7X / BARTEK WOJTCZAK / PERSONAL SITE / 2026" (the h1 `b4r7x` is folded
   into it and is semantically load-bearing), Geist Sans 340 statement, bottom
