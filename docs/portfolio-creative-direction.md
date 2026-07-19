@@ -747,7 +747,7 @@ organism.
   evidence converging on a finding.
 - Detail view should use a real demo GIF/video and interactive findings, not a
   thin overlay with a paragraph.
-- Source: `../diffgazer` and the current `src/experience/data.ts`.
+- Source: `../diffgazer` and the current `src/shared/projects.ts`.
 
 #### tiny-spec
 
@@ -761,7 +761,7 @@ organism.
   the plan -> brief -> build -> validate loop intelligible.
 - If the repository/product name changes again, change the portfolio data in
   one place rather than hardcoding it across the scene.
-- Source: `../tiny-spec` and `src/experience/data.ts`.
+- Source: `../tiny-spec` and `src/shared/projects.ts`.
 
 #### nuke-skills
 

@@ -2,7 +2,7 @@
 
 A monochrome, scroll-directed portfolio for Bartek Wojtczak. The site combines semantic HTML with a persistent Three.js scene that moves from a fragmented deer into solid, wire, point, glyph, project-specific, and contact states before applying a timed deer-to-wolf ending.
 
-The current work index contains [Diffgazer](https://github.com/b4r7x/diffgazer), [tiny-spec](https://github.com/b4r7x/tiny-spec), and [nuke-skills](https://github.com/b4r7x/nuke-skills).
+The current work index contains [Diffgazer](https://github.com/b4r7x/diffgazer), [tiny-spec](https://github.com/b4r7x/tiny-spec), [agent-skills](https://github.com/b4r7x/agent-skills), and [nuke-skills](https://github.com/b4r7x/nuke-skills).
 
 ## Run locally
 
@@ -28,22 +28,9 @@ Production assets use a relative base, so the same build works at a domain root 
 
 ## Experience architecture
 
-| Path | Responsibility |
-| --- | --- |
-| `index.html` | Semantic content, project index, case-study shell, metadata, and WebGL fallback. |
-| `src/bootstrap.ts` | Mounts the data-driven index and chrome, then loads the heavy WebGL experience after first paint. |
-| `src/experience/project-index.ts` | Builds the project directory and semantic project previews from project data. |
-| `src/experience/main.ts` | Renderer lifecycle, scroll state, pointer mode, frame scheduling, and scene composition. |
-| `src/experience/thread-organism.ts` | Deer fragments, procedural morph targets, material states, ASCII glyphs, and project sculptures. |
-| `src/experience/visual-state-layout.ts` | Derives the complete journey/case manifest—indices, phrases, masks, responsive framing, and transitions—from the project list. |
-| `src/experience/pixel-trail-pass.ts` | Codrops-inspired grid displacement with restrained CMYK prism behavior. |
-| `src/experience/webgl-copy.ts` | Synchronizes semantic DOM copy into a mask-only Troika scene for glyph-local compositing. |
-| `src/experience/glyph-contour-pass.ts` | Builds the glyph-alpha mask and applies the geometry-only CMYK contour treatment. |
-| `src/experience/case-controller.ts` | Project routing, cover/reveal transitions, media lifecycle, focus, and interactive case studies. |
-| `src/experience/site-chrome.ts` | Index navigation, glyph roll, current state, contact title, footer reveal, and ending status. |
-| `src/experience/ending-state.ts` | Testable ending state machine for bottom dwell, autoplay, interruption, and return. |
-| `src/experience/data.ts` | Additive project content and visual-family model. |
-| `src/experience/styles.css` | Desktop/mobile composition, editorial rhythm, sticky footer, and reduced-motion behavior. |
+The maintained [architecture contract](docs/architecture.md) records the exact source tree,
+dependency direction, lifecycle and cleanup owners, verification gates, migration boundaries,
+and the evidence required before any future structural change.
 
 ## Runtime behavior
 
@@ -55,7 +42,7 @@ Production assets use a relative base, so the same build works at a domain root 
 - WebGL context loss restores readable DOM copy and a static ASCII fallback.
 - Project routes remain usable if the deer asset or the Three.js chunk fails to load.
 - Project media loads only when its case study opens and is released on close.
-- Case routes use `?project=diffgazer`, `?project=tiny-spec`, and `?project=nuke-skills`.
+- Case routes use `?project=diffgazer`, `?project=tiny-spec`, `?project=agent-skills`, and `?project=nuke-skills`.
 - Reaching the document bottom resolves the deer, waits briefly, and applies the deer-to-wolf patch automatically on fine-pointer desktop. Leaving the bottom reverses the morph; touch, reduced motion, hidden documents, and open case studies keep the ending deterministic and quiet.
 
 ## Evidence

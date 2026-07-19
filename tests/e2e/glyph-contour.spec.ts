@@ -1,48 +1,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-
-type GlyphContourDiagnostics = {
-  readonly enabled: boolean;
-  readonly resourcesAllocated: boolean;
-  readonly targetWidth: number;
-  readonly targetHeight: number;
-  readonly allocationCount: number;
-  readonly resizeCount: number;
-  readonly maskRenderCount: number;
-  readonly targetId: number;
-  readonly strength: number;
-};
-
-type GlyphContourDebugMode = "composite" | "bypass" | "mask" | "contour";
-
-declare global {
-  interface Window {
-    __portfolioDiagnostics?: {
-      freezeMotion(value: boolean): void;
-      setThemePreview(tone: "dark" | "paper" | null): void;
-      setGlyphContourDebugMode(mode: GlyphContourDebugMode): void;
-      getGlyphContourDiagnostics(): GlyphContourDiagnostics;
-      readGlyphMaskDiagnostics(): { readonly maximumAlpha: number; readonly coveredPixels: number };
-      getPixelTrailDiagnostics(): {
-        readonly energy: number;
-        readonly pointerEnabled: boolean;
-        readonly simulationReady: boolean;
-        readonly displacementPassEnabled: boolean;
-      };
-      getRendererTextureCount(): number;
-      probeGlyphRendererStateRestoration(): boolean;
-      requestFrame(): void;
-      readOrganismPose(): {
-        readonly statePosition: number;
-        readonly x: number;
-        readonly y: number;
-        readonly scale: number;
-        readonly cameraZ: number;
-        readonly cameraFov: number;
-      };
-    };
-  }
-}
+import type {
+  GlyphContourDebugMode,
+  GlyphContourDiagnostics,
+} from "../../src/shared/portfolio-diagnostics";
 
 async function waitForExperience(page: Page): Promise<void> {
   await page.goto("/?diagnostics=glyph-contour");

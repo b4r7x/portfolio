@@ -5,7 +5,7 @@ and the asset; the Wave 2 renders (lane W2a) have since consumed them — the
 why line and per-project headings populate from these fields, and `chart` has
 its own render branch (the interim mark-path guard is gone).
 
-## New optional fields on `Project` (src/experience/data.ts)
+## New optional fields on `Project` (`src/shared/projects.ts`)
 
 - `why?: string` — one mono line in diff-add grammar for the case hero, under
   the intro. Every line is mined from that project's own repo; the source is

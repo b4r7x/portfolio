@@ -1,7 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
-type GlyphContourDebugMode = "composite" | "bypass" | "mask" | "contour";
 type ScrollDirection = "down" | "up";
 type ThemePreview = "dark" | "paper";
 
@@ -28,18 +27,6 @@ type ScreenshotChromaMetrics = {
   readonly vividPixels: number;
   readonly yellowPixels: number;
 };
-
-declare global {
-  interface Window {
-    __portfolioDiagnostics?: {
-      freezeMotion(value: boolean): void;
-      setThemePreview(tone: ThemePreview | null): void;
-      setGlyphContourDebugMode(mode: GlyphContourDebugMode): void;
-      getGlyphContourDiagnostics(): { readonly strength: number };
-      requestFrame(): void;
-    };
-  }
-}
 
 const ARTIFACT_DIRECTORY = "artifacts/phase-b/visual-tuning";
 const CAPTURE_PREFIX = "after-refraction-balanced";

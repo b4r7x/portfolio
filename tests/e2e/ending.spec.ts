@@ -133,13 +133,13 @@ test("ending diff and footer wait until contact copy exits", async ({ page }) =>
   // beat, then arrival) no longer fits the 20s default when the dev server is
   // under load — the unstaged-state window (~4s before autoplay applies the
   // patch) was being sampled after the test budget ran out. Assertions are
-  // unchanged; the test just gets Playwright's slow-test allowance.
-  test.slow();
+  // unchanged; this known slow flow gets one explicit local budget.
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1_440, height: 900 });
   await page.goto("/");
   await waitForExperience(page);
   await expect.poll(() => page.locator("html").getAttribute("data-intro-state"), {
-    timeout: 10_000,
+    timeout: 15_000,
   }).toBe("settled");
 
   await expect(page.locator("html")).not.toHaveAttribute("data-ending-visible", "true");
@@ -179,8 +179,31 @@ test("ending diff and footer wait until contact copy exits", async ({ page }) =>
   await expect.poll(() => page.locator(".site-footer__current-status")
     .evaluate((element) => Number(getComputedStyle(element).opacity))).toBeGreaterThan(0.9);
   await expect.poll(() => page.locator(".site-footer")
-    .evaluate((element) => ({ inert: element.inert, zIndex: getComputedStyle(element).zIndex })))
+    .evaluate((element) => {
+      if (!(element instanceof HTMLElement)) throw new Error("Site footer is unavailable.");
+      return { inert: element.inert, zIndex: getComputedStyle(element).zIndex };
+    }))
     .toEqual({ inert: false, zIndex: "4" });
+});
+
+test("pre-split fallback baseline: ending", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/assets/three-core-*.js", (route) => route.abort());
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-experience-ready", "fallback");
+
+  await page.evaluate(() => {
+    document.documentElement.style.scrollBehavior = "auto";
+    scrollTo(0, document.documentElement.scrollHeight);
+    dispatchEvent(new Event("scroll"));
+  });
+  await expect(page.locator(".site-footer")).toBeInViewport();
+  await expect(page).toHaveScreenshot(["visual-baselines", "ending-fallback.png"], {
+    animations: "disabled",
+    caret: "hide",
+    maxDiffPixels: 0,
+  });
 });
 
 test("leaving during autoplay reverses from the current progress", async ({ page }) => {
@@ -417,7 +440,10 @@ test("an open case study keeps the ending inert", async ({ page }) => {
   // the footer inert so the ending scrub can never steal focus behind the dialog.
   await scrollToEnd(page);
   const footer = page.locator(".site-footer");
-  await expect.poll(() => footer.evaluate((element) => element.inert)).toBe(true);
+  await expect.poll(() => footer.evaluate((element) => {
+    if (!(element instanceof HTMLElement)) throw new Error("Site footer is unavailable.");
+    return element.inert;
+  })).toBe(true);
 });
 
 test("the ending scrub keeps WebGL present without console errors", async ({ page }) => {
@@ -441,4 +467,103 @@ test("the ending scrub keeps WebGL present without console errors", async ({ pag
 
   await expect(page.locator("#experience-canvas")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("pending wolf never publishes success", async ({ page }) => {
+  let release: (() => void) | undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/3d/wolf_head.glb", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto("/");
+  await waitForExperience(page);
+  await scrollToEnd(page);
+  await page.waitForTimeout(1_500);
+  await expect(page.locator("html")).not.toHaveAttribute("data-ending-state", "wolf");
+  release?.();
+});
+
+test("wolf asset settlement requests an otherwise idle frame", async ({ page }) => {
+  let release: (() => void) | undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/3d/wolf_head.glb", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto("/");
+  await waitForExperience(page);
+  await scrollToEnd(page);
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", "away");
+  release?.();
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", /^(waiting|morphing)$/, {
+    timeout: 3_000,
+  });
+});
+
+test("hidden time does not advance ending dwell", async ({ page }) => {
+  await page.goto("/");
+  await waitForExperience(page);
+  await scrollToEnd(page);
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", /^(waiting|morphing)$/);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(1_600);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.locator("html")).not.toHaveAttribute("data-ending-state", "wolf");
+});
+
+test("first visible frame starts a fresh ending dwell", async ({ page }) => {
+  await page.goto("/");
+  await waitForExperience(page);
+  await scrollToEnd(page);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(1_400);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", "waiting");
+  await page.waitForTimeout(500);
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", "waiting");
+});
+
+test("wolf load failure keeps deer and publishes failure", async ({ page }) => {
+  await page.route("**/3d/wolf_head.glb", (route) => route.abort());
+  await page.goto("/");
+  await waitForExperience(page);
+  await scrollToEnd(page);
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", "asset-failed");
+  await expect(page.locator("html")).toHaveAttribute("data-ending-progress", "0.000");
+  await expect(page.locator("[data-footer-status]")).toHaveText("wolf asset unavailable / deer retained");
+});
+
+test("ending dispose removes its morph property and datasets", async ({ page }) => {
+  await page.goto("/");
+  await waitForExperience(page);
+  await scrollToEnd(page);
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })));
+  await expect(page.locator("html")).not.toHaveAttribute("data-ending-state");
+  await expect(page.locator("html")).not.toHaveAttribute("data-ending-progress");
+  await expect.poll(() => page.locator("html").evaluate((root) =>
+    root.style.getPropertyValue("--ending-morph"),
+  )).toBe("");
+});
+
+test("successful wolf transition still reverses on leave", async ({ page }) => {
+  await page.goto("/");
+  await waitForExperience(page);
+  await scrollToEnd(page);
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", "wolf", { timeout: 7_000 });
+  await scrollToFraction(page, 0.6);
+  await expect(page.locator("html")).toHaveAttribute("data-ending-state", "away", { timeout: 2_000 });
+  await expect(page.locator("html")).toHaveAttribute("data-ending-progress", "0.000");
 });

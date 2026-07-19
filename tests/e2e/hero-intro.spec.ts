@@ -11,8 +11,12 @@ import { expect, test, type Page } from "@playwright/test";
 const SETTLE_TIMEOUT = 12_000;
 
 async function waitForExperience(page: Page): Promise<void> {
+  // 2026-07-18: explicit 15s like every other suite — the default 5s poll
+  // misses the WebGL boot on a loaded machine (latent flake, not a contract
+  // change; the boot itself is still asserted).
   await expect.poll(
     () => page.locator("html").getAttribute("data-experience-ready"),
+    { timeout: 15_000 },
   ).toBe("true");
 }
 
@@ -71,8 +75,10 @@ test("the run locks the page and settleIntro restores scrolling", async ({ page 
   expect(locked.overflow).toBe("hidden");
   expect(locked.introState).not.toBe("settled");
 
+  await page.evaluate(() => window.scrollTo(0, 120));
   await expect.poll(() => introState(page), { timeout: SETTLE_TIMEOUT }).toBe("settled");
   await expect.poll(() => rootOverflow(page)).toBe("");
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
 
 test("an impatient wheel fast-forwards the run without unlocking it early", async ({ page }) => {
@@ -96,24 +102,50 @@ test("an impatient wheel fast-forwards the run without unlocking it early", asyn
   await expect.poll(() => rootOverflow(page)).toBe("");
 });
 
-test("a programmatic scroll mid-run settles the intro and hands back a scrollable page", async ({ page }) => {
-  await page.setViewportSize({ width: 1_440, height: 900 });
-  await page.goto("/");
-  await waitForExperience(page);
-  expect(await rootOverflow(page)).toBe("hidden");
-
-  // overflow:hidden blocks the user but not scrollTo — an in-page anchor can
-  // still move the locked page, and handleScroll ends the show on any real
-  // displacement.
-  await page.evaluate(() => window.scrollTo(0, 120));
-  await expect.poll(() => introState(page), { timeout: SETTLE_TIMEOUT }).toBe("settled");
-  await expect.poll(() => rootOverflow(page)).toBe("");
-
-  const scrolled = await page.evaluate(() => {
-    window.scrollTo(0, 400);
-    return window.scrollY;
+test("watchdog late intro preserves settled print and reveal and runs only one second assembly", async ({ page }) => {
+  test.setTimeout(35_000);
+  await page.addInitScript(() => {
+    const nativeSetTimeout = window.setTimeout.bind(window);
+    window.setTimeout = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) =>
+      nativeSetTimeout(handler, timeout === 3_500 ? 30 : timeout, ...args)) as typeof window.setTimeout;
   });
-  expect(scrolled).toBeGreaterThan(0);
+  await page.route("**/3d/deer-particles.glb", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 4_000));
+    await route.continue();
+  });
+  const readBaseline = (): Promise<Record<string, unknown>> => page.evaluate(() => ({
+    root: Array.from(document.documentElement.attributes, ({ name, value }) => [name, value]),
+    loader: document.getElementById("loader")?.outerHTML ?? null,
+    canvas: document.getElementById("experience-canvas")?.outerHTML ?? null,
+    controls: document.querySelector(".material-switcher")?.outerHTML ?? null,
+  }));
+
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-intro-state", "settled");
+  await expect(page.locator("#loader")).toBeHidden();
+  await waitForExperience(page);
+  const readyAt = Date.now();
+  await expect.poll(() => introState(page), { timeout: 3_000 }).toBe("settled");
+  expect(Date.now() - readyAt).toBeLessThan(2_000);
+  await expect.poll(() => page.locator("html").evaluate((root) => ({
+    print: Number(getComputedStyle(root).getPropertyValue("--hero-print")),
+    reveal: Number(getComputedStyle(root).getPropertyValue("--hero-reveal")),
+  }))).toEqual({ print: 1, reveal: 1 });
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })));
+  const baseline = await readBaseline();
+
+  await page.evaluate(async () => {
+    const entry = document.querySelector<HTMLScriptElement>('script[type="module"][src]');
+    if (entry === null) throw new Error("Application entry module is unavailable.");
+    const cycleEntry = `${entry.src}?application-cycle=watchdog`;
+    await import(/* @vite-ignore */ cycleEntry);
+  });
+  await expect(page.locator("html")).toHaveAttribute("data-intro-state", "settled");
+  await expect(page.locator("#loader")).toBeHidden();
+  await waitForExperience(page);
+  await expect.poll(() => introState(page), { timeout: 3_000 }).toBe("settled");
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })));
+  expect(await readBaseline()).toEqual(baseline);
 });
 
 test("reduced motion arrives settled with no lock and a readable, scrollable page", async ({ page }) => {

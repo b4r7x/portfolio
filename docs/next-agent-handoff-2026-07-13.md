@@ -1,5 +1,7 @@
 # Standalone handoff prompt for the next portfolio agent
 
+> Historical snapshot — 2026-07-19
+
 Copy everything below into the next agent as one prompt. This file is a fresh
 handoff. It supersedes any shorter prompt that only says to increase
 `mix-blend-mode` strength.

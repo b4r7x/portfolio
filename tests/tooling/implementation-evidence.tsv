@@ -1,0 +1,62 @@
+id	status	evidence
+T-001	pass	test:all maintained TypeScript programs participate in check
+T-002	pass	test:phase 5 suite inventory contains the 14-file floor and never shrinks
+T-003	pass	test:pre-split fallback baseline: index
+T-004	pass	test:all four case routes work when enhancement import rejects
+T-005	pass	test:live reduced motion stops an open case
+T-006	pass	test:wolf load failure keeps deer and publishes failure
+T-007	pass	test:concepts compatibility URL preserves search and hash
+T-008	pass	test:every current registry source anchor resolves to its marker
+T-009	pass	test:case motion preserves body scroll in one atomic value
+T-010	pass	test:case controller alone owns navigation transaction
+T-011	pass	test:runtime diagnostic hooks have symmetric install and dispose
+T-012	pass	test:rejects seventh shared runtime file
+T-013	pass	test:work child exports match the spec exactly
+T-014	pass	test:case child handles expose exact signatures
+T-015	pass	test:all eleven lifecycle classes remain at their final owner paths
+T-016	pass	test:architecture document enumerates exact target paths
+T-017	pass	test:phase 5 suite inventory contains the 14-file floor and never shrinks
+T-018	pass	test:work aggregate dispose releases every child
+T-019	pass	test:chrome child handles expose exact lifecycle keys
+T-020	pass	test:case controller preserves open and close choreography order
+T-021	pass	test:machine samplers preserve pre-split samples
+T-022	pass	test:scene controllers expose exact factories options lifecycle keys and no renderer field
+T-023	pass	test:thread factory exports match the spec exactly
+T-024	pass	test:nine CSS slices concatenate to the recorded legacy SHA-256
+T-025	pass	command:pnpm run check:structure
+T-026	pass	test:owned Three resources are disposed exactly once
+T-027	pass	test:every current registry source anchor resolves to its marker
+T-028	pass	test:architecture document enumerates exact target paths
+T-029	pass	test:evidence ledger covers every task requirement and non-goal exactly once
+REQ-001	pass	test:all four case routes work when enhancement import rejects
+REQ-002	pass	test:case view receives focus immediately and restores the trigger on close
+REQ-003	pass	test:back and forward work after enhancement rejection
+REQ-004	pass	test:WebGL context loss restores readable DOM copy and the fallback form
+REQ-005	pass	test:concepts compatibility URL preserves search and hash
+REQ-006	pass	test:leaving reduced motion preserves user media pause
+REQ-007	pass	test:hidden time does not advance ending dwell
+REQ-008	pass	test:wolf load failure keeps deer and publishes failure
+REQ-009	pass	test:trail bypass responds to live policy changes
+REQ-010	pass	test:project media is loaded on demand and released after closing
+REQ-011	pass	test:ending waits at the bottom, auto-morphs, and returns on scroll
+REQ-012	pass	test:every current registry source anchor resolves to its marker
+REQ-013	pass	test:architecture document enumerates exact target paths
+REQ-014	pass	test:architecture document encodes the complete import matrix
+REQ-015	pass	test:rejects seventh shared runtime file
+REQ-016	pass	test:application aggregate disposes children in reverse construction order
+REQ-017	pass	test:only three façades own aggregate transactions
+REQ-018	pass	test:scene controllers expose exact factories options lifecycle keys and no renderer field
+REQ-019	pass	test:all eleven lifecycle classes remain at their final owner paths
+REQ-020	pass	test:owned DOM handles are removed
+REQ-021	pass	test:nine CSS slices concatenate to the recorded legacy SHA-256
+REQ-022	pass	test:phase 5 suite inventory contains the 14-file floor and never shrinks
+REQ-023	pass	test:all maintained TypeScript programs participate in check
+REQ-024	pass	test:architecture document lists every gate and migration boundary
+NG-001	respected	test:evidence ledger covers every task requirement and non-goal exactly once
+NG-002	respected	test:architecture document records every decision and falsifier
+NG-003	respected	test:rejects libs and components directories
+NG-004	respected	test:nine CSS slices concatenate to the recorded legacy SHA-256
+NG-005	respected	test:all eleven lifecycle classes remain at their final owner paths
+NG-006	respected	test:rejects forbidden grab-bag names
+NG-007	respected	test:architecture document records every decision and falsifier
+NG-008	respected	test:architecture document records every decision and falsifier

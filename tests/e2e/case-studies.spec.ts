@@ -1,5 +1,14 @@
 import { devices, expect, test } from "@playwright/test";
 
+type MediaPlayTestState = {
+  pending: Array<{ element: HTMLMediaElement; reject: (reason?: unknown) => void }>;
+  pauses: WeakMap<HTMLMediaElement, number>;
+};
+
+declare global {
+  interface Window { __mediaPlayTest: MediaPlayTestState; }
+}
+
 async function waitForExperience(page: import("@playwright/test").Page): Promise<void> {
   await expect.poll(
     () => page.locator("html").getAttribute("data-experience-ready"),
@@ -57,8 +66,66 @@ async function expectMaterialPreviewToSettle(
   expect(idleFrame.equals(settledFrame)).toBe(true);
 }
 
+type LifecycleResourceSnapshot = {
+  readonly diagnosticOwners: number;
+  readonly rendererTextures: number;
+  readonly canvases: number;
+  readonly rails: number;
+};
+
+async function lifecycleResourceSnapshot(
+  page: import("@playwright/test").Page,
+): Promise<LifecycleResourceSnapshot> {
+  return page.evaluate(() => {
+    const diagnostics = window.__portfolioDiagnostics;
+    if (diagnostics === undefined) throw new Error("Portfolio diagnostics are unavailable.");
+    return {
+      diagnosticOwners: [
+        window.__portfolioDiagnostics,
+        window.__caseTransition,
+        window.__caseHandoff,
+      ].filter((owner) => owner !== undefined).length,
+      rendererTextures: diagnostics.getRendererTextureCount(),
+      canvases: document.querySelectorAll("canvas").length,
+      rails: document.querySelectorAll(".scroll-rail").length,
+    };
+  });
+}
+
+async function disposedLifecycleSnapshot(
+  page: import("@playwright/test").Page,
+): Promise<Readonly<{ diagnosticOwners: number; rails: number }>> {
+  return page.evaluate(() => ({
+    diagnosticOwners: [
+      window.__portfolioDiagnostics,
+      window.__caseTransition,
+      window.__caseHandoff,
+    ].filter((owner) => owner !== undefined).length,
+    rails: document.querySelectorAll(".scroll-rail").length,
+  }));
+}
+
+async function retainCurrentDiagnostics(page: import("@playwright/test").Page): Promise<void> {
+  await page.evaluate(() => {
+    const diagnostics = window.__portfolioDiagnostics;
+    if (diagnostics === undefined) throw new Error("Portfolio diagnostics are unavailable.");
+    Reflect.set(window, "__phase8RetiredDiagnostics", diagnostics);
+  });
+}
+
+async function retiredRendererTextureCount(page: import("@playwright/test").Page): Promise<number> {
+  return page.evaluate(() => {
+    const diagnostics = Reflect.get(window, "__phase8RetiredDiagnostics") as unknown;
+    if (typeof diagnostics !== "object" || diagnostics === null) return -1;
+    const getter = Reflect.get(diagnostics, "getRendererTextureCount") as unknown;
+    return typeof getter === "function" ? Number(Reflect.apply(getter, diagnostics, [])) : -1;
+  });
+}
+
 test("project media is loaded on demand and released after closing", async ({ page }) => {
   const mediaRequests: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("request", (request) => {
     if (request.url().includes("diffgazer-demo")) mediaRequests.push(request.url());
   });
@@ -69,17 +136,86 @@ test("project media is loaded on demand and released after closing", async ({ pa
   await expect(page.locator("#case-view video")).toHaveCount(0);
 
   await centerProjectBeat(page, "diffgazer");
-  await page.locator('[data-case-trigger="diffgazer"]').click();
+  const projectTrigger = page.locator('[data-case-trigger="diffgazer"]');
+  await expect.poll(() => projectTrigger.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+    return hit === element || element.contains(hit);
+  })).toBe(true);
+  await projectTrigger.click();
   const video = page.locator("#case-view video");
   await expect(video).toBeVisible();
   await expect.poll(() => mediaRequests.length).toBeGreaterThan(0);
-  await expect.poll(() => video.evaluate((element) => !element.paused)).toBe(true);
+  await expect.poll(() => video.evaluate((element) => {
+    if (!(element instanceof HTMLVideoElement)) throw new Error("Case video is unavailable.");
+    return !element.paused;
+  })).toBe(true);
+  await expect(page.locator("#case-media-caption .case-view__media-timecode"))
+    .toContainText(/^t=\d{2}:\d{2} \/ \d{2}:\d{2}/);
 
   await page.getByRole("button", { name: "Pause demo" }).click();
-  await expect.poll(() => video.evaluate((element) => element.paused)).toBe(true);
+  await expect.poll(() => video.evaluate((element) => {
+    if (!(element instanceof HTMLVideoElement)) throw new Error("Case video is unavailable.");
+    return element.paused;
+  })).toBe(true);
   await page.locator("[data-case-close]").click();
   await expect(page.locator("#case-view")).toBeHidden();
   await expect(page.locator("#case-view video")).toHaveCount(0);
+
+  await page.addInitScript(() => {
+    const originalPause = HTMLMediaElement.prototype.pause;
+    const state: MediaPlayTestState = { pending: [], pauses: new WeakMap() };
+    Object.assign(window, { __mediaPlayTest: state });
+    HTMLMediaElement.prototype.play = function play(): Promise<void> {
+      return new Promise((_resolve, reject) => { state.pending.push({ element: this, reject }); });
+    };
+    HTMLMediaElement.prototype.pause = function pause(): void {
+      state.pauses.set(this, (state.pauses.get(this) ?? 0) + 1);
+      originalPause.call(this);
+    };
+  });
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+  await expect.poll(() => page.evaluate(() =>
+    window.__mediaPlayTest.pending.length,
+  )).toBe(1);
+  await page.locator("[data-case-close]").click();
+  await expect(page.locator("#case-view")).toBeHidden();
+  await centerProjectBeat(page, "diffgazer");
+  await page.locator('[data-case-trigger="diffgazer"]').click();
+  await expect.poll(() => page.evaluate(() =>
+    window.__mediaPlayTest.pending.length,
+  )).toBe(2);
+  const secondPauses = await page.evaluate(() => {
+    const state = window.__mediaPlayTest;
+    return state.pauses.get(state.pending[1]?.element as HTMLMediaElement) ?? 0;
+  });
+  await page.evaluate(() => {
+    const state = window.__mediaPlayTest;
+    state.pending[0]?.reject(new DOMException("stale play rejected", "NotAllowedError"));
+  });
+  await page.waitForTimeout(50);
+  expect(await page.evaluate(() => {
+    const state = window.__mediaPlayTest;
+    return state.pauses.get(state.pending[1]?.element as HTMLMediaElement) ?? 0;
+  })).toBe(secondPauses);
+  await page.getByRole("button", { name: "Play demo" }).click();
+  await expect.poll(() => page.evaluate(() => window.__mediaPlayTest.pending.length)).toBe(3);
+  await page.evaluate(() => {
+    window.__mediaPlayTest.pending[2]?.reject(
+      new DOMException("manual play rejected", "NotAllowedError"),
+    );
+  });
+  await page.waitForTimeout(50);
+  expect(pageErrors).toEqual([]);
+  await expect(page.getByRole("button", { name: "Play demo" }))
+    .toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => page.locator("#case-view video").evaluate((node) =>
+    node instanceof HTMLVideoElement && node.paused,
+  )).toBe(true);
+  await page.locator(".case-view__next-link").click();
+  await expect(page).toHaveURL(/project=tiny-spec/);
+  await expect.poll(() => page.evaluate(() => window.__mediaPlayTest.pending.length)).toBe(4);
 });
 
 test("system stages work with pointer and roving keyboard focus", async ({ page }) => {
@@ -137,7 +273,10 @@ test("reduced motion keeps project videos paused", async ({ page }) => {
 
   const video = page.locator("#case-view video");
   await expect(video).toBeVisible();
-  await expect.poll(() => video.evaluate((element) => element.paused)).toBe(true);
+  await expect.poll(() => video.evaluate((element) => {
+    if (!(element instanceof HTMLVideoElement)) throw new Error("Case video is unavailable.");
+    return element.paused;
+  })).toBe(true);
   await expect(page.getByRole("button", { name: "Play demo" })).toBeVisible();
   await expect(video).toHaveCSS("transition-duration", "0s");
 });
@@ -260,7 +399,7 @@ test("diffgazer findings registry is keyboard operable and reveals evidence", as
 
   const rows = page.locator("#case-registry-list [data-registry-row]");
   await expect(rows).toHaveCount(5);
-  await expect(page.locator("#case-registry-locus")).toContainText("case-controller.ts");
+  await expect(page.locator("#case-registry-locus")).toContainText("cases/controller.ts");
 
   await rows.first().focus();
   await page.keyboard.press("ArrowDown");
@@ -282,6 +421,16 @@ test("tiny-spec renders a live system map and hides the findings registry", asyn
 
   await expect(page.locator("#case-media-stage .case-view__map")).toBeVisible();
   await expect(page.locator("#case-media-stage [data-trace-step]")).toHaveCount(6);
+  await expect(page.locator("#case-media-stage .case-view__map-gate"))
+    .toHaveText(["typecheck", "lint", "tests"]);
+  const token = page.locator("#case-media-stage .case-view__map-token");
+  await expect(token).toHaveAttribute("transform", /translate\(/);
+  const movingTransform = await token.getAttribute("transform");
+  await expect.poll(() => token.getAttribute("transform")).not.toBe(movingTransform);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(token).toHaveAttribute("transform", "translate(120 170)");
+  await page.waitForTimeout(160);
+  await expect(token).toHaveAttribute("transform", "translate(120 170)");
   await expect(page.locator("#case-registry")).toBeHidden();
 });
 
@@ -323,7 +472,7 @@ test("the next-case link advances through the existing routing", async ({ page }
   // design (spec R2 — committed plays to settle). Wait for idle between hops
   // like a reader would, instead of racing the choreography.
   const handoffIdle = () => expect.poll(() => page.evaluate(() =>
-    (window as unknown as { __caseHandoff: { state(): string } }).__caseHandoff.state(),
+    window.__caseHandoff?.state(),
   )).toBe("idle");
 
   await page.locator(".case-view__next-link").click();
@@ -343,14 +492,41 @@ test("the next-case link advances through the existing routing", async ({ page }
   await expect(page.locator("#case-title")).toHaveText("nuke-skills");
 });
 
+test("the next-case link keeps routing after WebGL context loss", async ({ page }) => {
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+  const returnY = await page.evaluate(() => {
+    const state: unknown = history.state;
+    if (typeof state !== "object" || state === null || !("returnY" in state)) return -1;
+    return typeof state.returnY === "number" ? state.returnY : -1;
+  });
+
+  await page.locator("#experience-canvas").dispatchEvent("webglcontextlost");
+  await expect(page.locator("html")).toHaveAttribute("data-experience-ready", "fallback");
+  await expect.poll(() => page.evaluate(() => window.__caseHandoff?.state())).toBe("idle");
+  await page.locator(".case-view__next-link").click();
+
+  await expect(page).toHaveURL(/project=tiny-spec/);
+  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await expect(page.locator("#case-view")).toBeVisible();
+  await expect(page.locator("#case-intro")).not.toBeEmpty();
+  await page.waitForTimeout(1_700);
+  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+
+  await page.locator("[data-case-close]").click();
+  await expect(page.locator("#case-view")).toBeHidden();
+  expect(new URL(page.url()).searchParams.has("project")).toBe(false);
+  await expect(page.locator('[data-case-trigger="tiny-spec"]')).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(returnY);
+  await page.goForward();
+  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+});
+
 // 2026-07-16 (machine-handoff integration): the over-scroll next-case handoff
 // state machine — idle → armed → committed | sprung → idle, transitions logged
 // on window.__caseHandoff. Spring-back must never navigate; commit must.
-const handoffTransitions = (page: import("@playwright/test").Page): Promise<string[]> =>
-  page.evaluate(() =>
-    (window as unknown as { __caseHandoff: { transitions(): string[] } })
-      .__caseHandoff.transitions(),
-  );
+const handoffTransitions = (page: import("@playwright/test").Page): Promise<readonly string[]> =>
+  page.evaluate(() => window.__caseHandoff?.transitions() ?? []);
 
 test("over-scroll below the threshold springs back and never navigates", async ({ page }) => {
   await page.setViewportSize({ width: 1_440, height: 900 });
@@ -780,12 +956,6 @@ type TransitionSample = {
 
 declare global {
   interface Window {
-    __caseTransition?: {
-      progress(): number;
-      flipLandingError(): number;
-      drainCoverageAt(x: number, y: number): number;
-      drainAlphaAt(x: number, y: number): number;
-    };
     __transitionSamples?: TransitionSample[];
   }
 }
@@ -919,4 +1089,445 @@ test("desktop keeps the bay steppers hidden and the registry vertical", async ({
     cw: element.clientWidth,
   }));
   expect(dims.sw).toBe(dims.cw);
+});
+
+test("normal case transition completes before controller restores transaction state", async ({ page }) => {
+  await page.goto("/");
+  await waitForExperience(page);
+  await centerProjectBeat(page, "diffgazer");
+  await page.locator('[data-case-trigger="diffgazer"]').click();
+  await page.locator("[data-case-close]").click();
+  await expect(page.locator("#case-view")).toBeVisible();
+  await expect(page.locator("#case-view")).toBeHidden({ timeout: 3_000 });
+});
+
+test("late case transition completion is cancelled", async ({ page }) => {
+  await page.goto("/");
+  await waitForExperience(page);
+  await centerProjectBeat(page, "diffgazer");
+  await page.locator('[data-case-trigger="diffgazer"]').click();
+  await page.goBack();
+  await page.goto("/?project=tiny-spec");
+  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await page.waitForTimeout(1_800);
+  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await expect(page.locator("#case-view")).toBeVisible();
+});
+
+test("disposing before location restore frame preserves prior scroll behavior", async ({ page }) => {
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+  await page.evaluate(() => {
+    document.documentElement.style.scrollBehavior = "smooth";
+    const view = document.getElementById("case-view");
+    if (!(view instanceof HTMLElement)) throw new Error("Case view is unavailable.");
+    const observer = new MutationObserver(() => {
+      if (!view.hidden) return;
+      observer.disconnect();
+      dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false }));
+    });
+    observer.observe(view, { attributes: true, attributeFilter: ["hidden"] });
+  });
+  await page.locator("[data-case-close]").click();
+  await expect(page.locator("#case-view")).toBeHidden();
+  await page.waitForTimeout(150);
+  await expect.poll(() => page.evaluate(() => ({
+    inline: document.documentElement.style.scrollBehavior,
+    computed: getComputedStyle(document.documentElement).scrollBehavior,
+  }))).toEqual({ inline: "smooth", computed: "smooth" });
+});
+
+test("superseding location restore preserves prior scroll behavior", async ({ page }) => {
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+  await page.evaluate(() => {
+    document.documentElement.style.scrollBehavior = "smooth";
+    const view = document.getElementById("case-view");
+    if (!(view instanceof HTMLElement)) throw new Error("Case view is unavailable.");
+    const observer = new MutationObserver(() => {
+      if (!view.hidden) return;
+      observer.disconnect();
+      history.pushState(null, "", "/?project=tiny-spec");
+      dispatchEvent(new PopStateEvent("popstate", { state: null }));
+    });
+    observer.observe(view, { attributes: true, attributeFilter: ["hidden"] });
+  });
+  await page.locator("[data-case-close]").click();
+  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await page.waitForTimeout(150);
+  await expect.poll(() => page.evaluate(() => ({
+    inline: document.documentElement.style.scrollBehavior,
+    computed: getComputedStyle(document.documentElement).scrollBehavior,
+  }))).toEqual({ inline: "smooth", computed: "smooth" });
+});
+
+test("handoff stays committed through the 0.9 second arrival", async ({ page }) => {
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+  await page.locator(".case-view__next-link").click();
+  await expect(page).toHaveURL(/project=tiny-spec/, { timeout: 5_000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.__caseHandoff?.state(),
+  )).toBe("committed");
+  await expect.poll(() => page.evaluate(() =>
+    window.__caseHandoff?.state(),
+  ), { timeout: 3_000 }).toBe("idle");
+});
+
+test("handoff arrival eases body scroll from one to zero", async ({ page }) => {
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+  await page.locator("#case-view").evaluate((view) => {
+    view.scrollTop = view.scrollHeight;
+    view.dispatchEvent(new Event("scroll"));
+  });
+  await page.locator(".case-view__next-link").click();
+  await expect(page).toHaveURL(/project=tiny-spec/, { timeout: 5_000 });
+  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await expect(page.locator("[data-case-close]")).toBeVisible();
+  await expect.poll(() => page.locator("#case-view").evaluate((view) => view.scrollTop)).toBe(0);
+  await expect.poll(() => page.evaluate(() =>
+    window.__caseHandoff?.state(),
+  ), { timeout: 3_000 }).toBe("idle");
+});
+
+test("handoff reset and dispose reverse every input and async owner", async ({ page }) => {
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+  const activeBaseline = await page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>("[data-case-handoff]");
+    const meta = document.getElementById("case-meta");
+    if (root === null || meta === null) throw new Error("Handoff baseline is unavailable.");
+    return {
+      handoff: root.style.getPropertyValue("--case-handoff"),
+      meta: meta.textContent,
+    };
+  });
+  await page.locator(".case-view__next-link").click();
+  await expect.poll(() => page.locator("#case-meta").textContent()).not.toBe(activeBaseline.meta);
+  await page.locator("#experience-canvas").dispatchEvent("webglcontextlost");
+  await expect.poll(() => page.evaluate(() => window.__caseHandoff?.state())).toBe("idle");
+  await expect(page.locator("#case-meta")).toHaveText(activeBaseline.meta ?? "");
+  await expect.poll(() => page.locator("[data-case-handoff]").evaluate((root) =>
+    (root as HTMLElement).style.getPropertyValue("--case-handoff"),
+  )).toBe(activeBaseline.handoff);
+  await page.waitForTimeout(1_700);
+  expect(new URL(page.url()).searchParams.get("project")).toBe("diffgazer");
+
+  await page.reload();
+  await waitForExperience(page);
+  await page.locator(".case-view__next-link").click();
+  await expect.poll(() => page.locator("#case-meta").textContent()).not.toBe(activeBaseline.meta);
+  expect(await page.evaluate(() => {
+    dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false }));
+    const root = document.querySelector<HTMLElement>("[data-case-handoff]");
+    return {
+      handoff: root?.style.getPropertyValue("--case-handoff") ?? null,
+      meta: document.getElementById("case-meta")?.textContent ?? null,
+      from: root?.querySelector("[data-handoff-from]")?.textContent ?? null,
+      to: root?.querySelector("[data-handoff-to]")?.textContent ?? null,
+    };
+  })).toEqual({ handoff: "", meta: "", from: "", to: "" });
+});
+
+test("all four case routes work when enhancement import rejects", async ({ page }) => {
+  await page.route("**/assets/controller-*.js", (route) => route.abort());
+  for (const [slug, title] of [
+    ["diffgazer", "Diffgazer"],
+    ["tiny-spec", "tiny-spec"],
+    ["agent-skills", "agent-skills"],
+    ["nuke-skills", "nuke-skills"],
+  ]) {
+    await page.goto(`/?project=${slug}`);
+    await expect(page.locator("#case-view")).toBeVisible();
+    await expect(page.locator("#case-title")).toHaveText(title);
+  }
+});
+
+test("case closes and restores focus after enhancement rejection", async ({ page }) => {
+  await page.route("**/assets/controller-*.js", (route) => route.abort());
+  await page.goto("/");
+  await centerProjectBeat(page, "diffgazer");
+  const trigger = page.locator('[data-case-trigger="diffgazer"]');
+  await trigger.click();
+  await page.locator("[data-case-close]").click();
+  await expect(page.locator("#case-view")).toBeHidden({ timeout: 3_000 });
+  await expect(trigger).toBeFocused();
+});
+
+test("back and forward work after enhancement rejection", async ({ page }) => {
+  await page.route("**/assets/controller-*.js", (route) => route.abort());
+  await page.goto("/?project=diffgazer");
+  await page.goBack();
+  await expect(page.locator("#case-view")).toBeHidden({ timeout: 3_000 });
+  await page.goForward();
+  await expect(page.locator("#case-title")).toHaveText("Diffgazer");
+});
+
+test("media cleanup survives enhancement rejection", async ({ page }) => {
+  await page.route("**/assets/controller-*.js", (route) => route.abort());
+  await page.goto("/?project=diffgazer");
+  await expect(page.locator("#case-view video")).toHaveCount(1);
+  await page.locator("[data-case-close]").click();
+  await expect(page.locator("#case-view")).toBeHidden();
+  await expect(page.locator("#case-view video")).toHaveCount(0);
+});
+
+test("late enhancement resolution is disposed after case controller disposal", async ({ page }) => {
+  let release: (() => void) | undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/assets/controller-*.js*", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto("/?project=diffgazer");
+  await expect(page.locator("#case-title")).toHaveText("Diffgazer");
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })));
+  release?.();
+  await page.waitForTimeout(300);
+  await expect(page.locator("html")).not.toHaveAttribute("data-case-open", "false");
+});
+
+test("reopening retries a rejected enhancement", async ({ page }) => {
+  let attempts = 0;
+  await page.route("**/assets/controller-*.js*", async (route) => {
+    attempts += 1;
+    if (attempts === 1) await route.abort();
+    else await route.continue();
+  });
+  await page.goto("/");
+  await centerProjectBeat(page, "diffgazer");
+  const trigger = page.locator('[data-case-trigger="diffgazer"]');
+  await trigger.click();
+  await page.locator("[data-case-close]").click();
+  await expect(page.locator("#case-view")).toBeHidden({ timeout: 3_000 });
+  await trigger.click();
+  await expect.poll(() => attempts).toBe(2);
+  await expect(page.locator("#case-view")).toBeVisible();
+});
+
+test("reopening retries a cached enhancement factory after initialization failure", async ({ page }) => {
+  let moduleRequests = 0;
+  await page.route("**/assets/controller-*.js*", async (route) => {
+    moduleRequests += 1;
+    await route.fulfill({
+      contentType: "text/javascript",
+      body: `
+        export function createCaseEnhancement(targets) {
+          window.__factoryCalls = (window.__factoryCalls ?? 0) + 1;
+          if (window.__factoryCalls === 1) throw new Error("enhancement init failed once");
+          targets.drainCanvas.dataset.enhancementOwner = "factory-retry";
+          return {
+            open() { targets.drainCanvas.dataset.enhancementOpen = "true"; },
+            resize() {},
+            setScrollTop() {},
+            setTransitionProgress() {},
+            inspect() {
+              return {
+                progress: 1,
+                coverageAt() { return 0.61; },
+                alphaAt() { return 0.42; },
+              };
+            },
+            close() {},
+            setReduced() {},
+            dispose() {},
+          };
+        }
+      `,
+    });
+  });
+  await page.goto("/?diagnostics=case-transition");
+  await centerProjectBeat(page, "diffgazer");
+  const trigger = page.locator('[data-case-trigger="diffgazer"]');
+  await trigger.click();
+  await expect.poll(() => page.evaluate(() => {
+    const calls = Reflect.get(window, "__factoryCalls");
+    return typeof calls === "number" ? calls : 0;
+  })).toBe(1);
+  await page.locator("[data-case-close]").click();
+  await expect(page.locator("#case-view")).toBeHidden();
+  await trigger.click();
+  await expect.poll(() => page.evaluate(() => {
+    const calls = Reflect.get(window, "__factoryCalls");
+    return typeof calls === "number" ? calls : 0;
+  })).toBe(2);
+  expect(moduleRequests).toBe(1);
+  await expect(page.locator("[data-case-drain]")).toHaveAttribute(
+    "data-enhancement-owner",
+    "factory-retry",
+  );
+  await expect(page.locator("[data-case-drain]")).toHaveAttribute("data-enhancement-open", "true");
+  await expect.poll(() => page.evaluate(() =>
+    window.__caseTransition?.drainCoverageAt(10, 10) ?? 0,
+  )).toBe(0.61);
+  await expect.poll(() => page.evaluate(() =>
+    window.__caseTransition?.drainAlphaAt(10, 10) ?? 0,
+  )).toBe(0.42);
+});
+
+test("fine pointer media lens is owned and cleaned across policy and reopen cycles", async ({ page }) => {
+  await page.goto("/");
+  await waitForExperience(page);
+  await centerProjectBeat(page, "diffgazer");
+  const trigger = page.locator('[data-case-trigger="diffgazer"]');
+  const lens = page.locator("#case-media-caption > .case-view__media-lens");
+
+  await trigger.click();
+  await expect(lens).toHaveCount(1);
+  for (let cycle = 0; cycle < 2; cycle += 1) {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(lens).toHaveCount(0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(lens).toHaveCount(1);
+  }
+
+  await page.locator("[data-case-close]").click();
+  await expect(page.locator("#case-view")).toBeHidden();
+  await expect(lens).toHaveCount(0);
+  await trigger.click();
+  await expect(lens).toHaveCount(1);
+  await expect(page.locator("#case-media-caption > .case-view__media-lens")).toHaveCount(1);
+});
+
+test("live reduced motion stops an open case", async ({ page }) => {
+  await page.goto("/?diagnostics=case-transition");
+  await waitForExperience(page);
+  await centerProjectBeat(page, "diffgazer");
+  await page.locator('[data-case-trigger="diffgazer"]').click();
+  const video = page.locator("#case-view video");
+  await expect.poll(() => video.evaluate((node) => node instanceof HTMLVideoElement && !node.paused)).toBe(true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => video.evaluate((node) => node instanceof HTMLVideoElement && node.paused)).toBe(true);
+  await expect.poll(() => page.evaluate(() =>
+    window.__caseTransition?.progress(),
+  )).toBe(1);
+  await expect(page.locator("#case-title")).toBeVisible();
+});
+
+test("live reduced motion reaches content registry and system steps", async ({ page }) => {
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator("#case-registry-list [data-registry-row]").nth(1).click();
+  await expect(page.locator("#case-registry-locus")).toContainText("Guardian");
+  await page.goto("/?project=tiny-spec");
+  await page.getByRole("tab").nth(1).click();
+  await expect(page.locator("#case-step-title")).toHaveText("Compile Task Briefs");
+});
+
+test("live reduced motion stops content hunk observer and decodes", async ({ page }) => {
+  await page.addInitScript(() => {
+    const NativeObserver = window.IntersectionObserver;
+    const active = new Set<IntersectionObserver>();
+    class CountingObserver extends NativeObserver {
+      private caseOwned = false;
+
+      override observe(target: Element): void {
+        if (
+          target.matches("[data-case-section], [data-case-hunk], #case-actions")
+          && target.closest("#case-view") !== null
+        ) {
+          this.caseOwned = true;
+          active.add(this);
+        }
+        super.observe(target);
+      }
+
+      override disconnect(): void {
+        if (this.caseOwned) active.delete(this);
+        super.disconnect();
+      }
+    }
+    Object.defineProperty(window, "IntersectionObserver", { value: CountingObserver });
+    Reflect.set(window, "__caseContentObserverCount", () => active.size);
+  });
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("#case-view [data-case-hunk-live]")).toHaveCount(0);
+  await page.locator('[data-case-section="system"]').evaluate((node) => {
+    node.scrollIntoView({ block: "center" });
+  });
+  await expect(page.locator("[data-case-orient] [data-orient-label]")).toHaveText("system");
+  await page.locator("#case-view").evaluate((view) => { view.scrollTop = view.scrollHeight; });
+  await expect(page.locator("#case-view")).toHaveAttribute("data-case-terminus", "true");
+  await page.locator("[data-case-close]").click();
+  await expect(page.locator("#case-view")).toBeHidden({ timeout: 3_000 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => page.evaluate(() => {
+    const count = Reflect.get(window, "__caseContentObserverCount");
+    return typeof count === "function" ? count() : -1;
+  })).toBe(0);
+});
+
+test("leaving reduced motion preserves user media pause", async ({ page }) => {
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+  await page.getByRole("button", { name: "Pause demo" }).click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(() => page.locator("#case-view video").evaluate((node) =>
+    node instanceof HTMLVideoElement && node.paused,
+  )).toBe(true);
+});
+
+test("repeated case open close leaves no child handles", async ({ page }) => {
+  await page.goto("/");
+  await waitForExperience(page);
+  await centerProjectBeat(page, "diffgazer");
+  const trigger = page.locator('[data-case-trigger="diffgazer"]');
+  for (let cycle = 0; cycle < 2; cycle += 1) {
+    await trigger.click();
+    await page.locator("[data-case-close]").click();
+    await expect(page.locator("#case-view")).toBeHidden({ timeout: 3_000 });
+  }
+  await expect(page.locator("#case-view video")).toHaveCount(0);
+});
+
+test("case registry exposes provenance", async ({ page }) => {
+  await page.goto("/?project=diffgazer");
+  await expect(page.locator('[data-registry-status="current"]')).toHaveCount(1);
+  await expect(page.locator('[data-registry-status="open"]')).toHaveCount(1);
+  await expect(page.locator('[data-registry-status="fixed"]')).toHaveCount(1);
+  await page.locator('[data-registry-status="fixed"]').click();
+  await expect(page.locator("[data-registry-provenance]")).toContainText("fixed · as of 2026-07-18");
+  await expect(page.locator("#case-registry-locus")).toContainText("scene/experience.ts");
+});
+
+test("two complete lifecycle cycles return diagnostic and renderer resource counts to baseline", async ({ page }) => {
+  await page.goto("/?diagnostics=glyph-contour");
+  await waitForExperience(page);
+  await expect.poll(() => page.evaluate(() =>
+    window.__portfolioDiagnostics?.getRendererTextureCount() ?? 0,
+  )).toBeGreaterThan(0);
+
+  const liveBaseline = await lifecycleResourceSnapshot(page);
+  await retainCurrentDiagnostics(page);
+  await page.evaluate(() => {
+    dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false }));
+  });
+  const disposedBaseline = await disposedLifecycleSnapshot(page);
+  expect(disposedBaseline).toEqual({ diagnosticOwners: 0, rails: 0 });
+  const retiredTextureBaseline = await retiredRendererTextureCount(page);
+  expect(retiredTextureBaseline).toBeLessThan(liveBaseline.rendererTextures);
+
+  await page.evaluate(async () => {
+    const entry = document.querySelector<HTMLScriptElement>('script[type="module"][src]');
+    if (entry === null) throw new Error("Application entry module is unavailable.");
+    await import(/* @vite-ignore */ `${entry.src}?application-cycle=phase8-lifecycle`);
+  });
+  await waitForExperience(page);
+  await expect.poll(() => page.evaluate(() =>
+    window.__portfolioDiagnostics?.getRendererTextureCount() ?? 0,
+  )).toBe(liveBaseline.rendererTextures);
+  expect(await lifecycleResourceSnapshot(page)).toEqual(liveBaseline);
+
+  await retainCurrentDiagnostics(page);
+  await page.evaluate(() => {
+    dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false }));
+  });
+  expect(await disposedLifecycleSnapshot(page)).toEqual(disposedBaseline);
+  expect(await retiredRendererTextureCount(page)).toBe(retiredTextureBaseline);
 });

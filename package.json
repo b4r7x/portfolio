@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "check": "tsc --noEmit",
+    "build": "pnpm run check && vite build",
+    "check": "tsc -b --pretty false && pnpm run check:structure",
+    "check:structure": "depcruise --config .dependency-cruiser.cjs -- src && knip && vitest run tests/tooling/structure.test.ts",
     "test": "pnpm run test:unit && pnpm run test:e2e",
     "test:unit": "vitest run",
     "test:e2e": "playwright test"
@@ -23,7 +24,10 @@
   },
   "devDependencies": {
     "@playwright/test": "1.60.0",
+    "@types/node": "22.20.1",
     "@types/three": "^0.178.0",
+    "dependency-cruiser": "18.1.0",
+    "knip": "6.27.0",
     "typescript": "^5.8.3",
     "vite": "^7.0.3",
     "vitest": "^4.1.10"

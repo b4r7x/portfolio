@@ -1,0 +1,794 @@
+
+@media (max-width: 52rem) {
+  :root {
+    /* 20rem min (was 24rem): keeps the reveal short on short phones. The
+       animal's ending stage is measured from the colophon's real position
+       (main.ts layoutGlyphDeer), so the floor can never collide them. */
+    --footer-floor: clamp(20rem, 55svh, 30rem);
+  }
+
+  /* The mobile header speaks the same difference grammar as desktop
+     (transparent, mix-blend-mode:difference, white children) — the opaque
+     strip is retired. The 4.75rem box is unchanged: copy clearances and the
+     ending diff pin depend on it. */
+  .site-header {
+    grid-template-columns: 1fr auto;
+  }
+
+  .site-state {
+    display: none;
+  }
+
+  .site-index {
+    grid-column: auto;
+  }
+
+  .site-index__overlay {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+    gap: 2.2rem;
+    align-items: end;
+    padding: 5.5rem var(--edge) 2.2rem;
+  }
+
+  .site-index__nav {
+    order: -1;
+    align-self: center;
+  }
+
+  .site-index__nav a {
+    grid-template-columns: 2.6rem minmax(0, 1fr);
+    gap: 0.9rem;
+    padding-inline: 0.6rem;
+  }
+
+  .site-index__spec-hunk,
+  .site-index__spec-hint {
+    display: none;
+  }
+
+  .site-index__spec-note {
+    min-height: 0;
+    margin-top: 0.9rem;
+  }
+
+  .chapter {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    min-height: 118svh;
+  }
+
+  .chapter-copy {
+    z-index: 3;
+    max-width: 22rem;
+  }
+
+  .chapter-copy--hero,
+  .chapter-copy--profile,
+  .chapter-copy--instrument,
+  .contact-runway {
+    grid-column: 1 / -1;
+  }
+
+  /* Stacked hero on ONE ground (user-directed 2026-07-17): copy block first,
+     the deer band below, both on the shared black stage — the paper copy
+     sheet is retired, and the black→paper change is the existing scroll
+     inversion instead of a static split. The section runs a fifth of a
+     viewport past one screen: that runway is the pinned copy's release travel
+     (it fades in place before the section unpins), not bottom padding. */
+  .chapter--hero {
+    flex-direction: column;
+    min-height: 120svh;
+    padding: 0;
+  }
+
+  /* The stacked hero section is taller than one viewport (the copy pins over a
+     half-viewport release runway), so the desktop bottom-of-section anchor
+     pushed the cue below the fold — it only scrolled into view mid-band,
+     floating over the deer. Anchor it inside the FIRST viewport instead,
+     present from the start. */
+  .scroll-cue {
+    top: calc(100svh - 3.4rem);
+    bottom: auto;
+  }
+
+  .hero-panel {
+    display: none;
+  }
+
+  /* Stacked hero has no paper column to print across and no black stage to frame,
+     so the press theatrics never run on mobile. */
+  .print-edge,
+  .registration {
+    display: none;
+  }
+
+  /* The copy joins the journey difference grammar here (the desktop column
+     keeps its literal ink-on-paper): white source ink over the black stage,
+     resolving to dark the moment the inversion flips the page to paper — no
+     tone can ever collide, even mid-flip or under reduced motion. */
+  .chapter-copy--hero {
+    align-self: stretch;
+    width: 100%;
+    max-width: none;
+    color: #fff;
+    mix-blend-mode: difference;
+    /* Pinned beat (about/instrument sticky grammar): the copy holds through
+       the section's release runway and its journey window fades it in place
+       before the page flips to paper — it never rides out under the moving
+       band. Unconditional, like the other sticky beats. */
+    position: sticky;
+    top: 0;
+  }
+
+  /* The column's ink ladder, re-based on the white source ink. */
+  .hero-eyebrow {
+    color: rgb(255 255 255 / 0.62);
+  }
+
+  .hero-lede {
+    color: rgb(255 255 255 / 0.86);
+  }
+
+  .hero-qualifier {
+    color: rgb(255 255 255 / 0.56);
+  }
+
+  /* The stacked hero drops the footer rule: with the readout collapsed up
+     against the mantra it read as an underline, not the desktop paper seam. */
+  .hero-instrument {
+    border-top: 0;
+    color: rgb(255 255 255 / 0.78);
+  }
+
+  /* White source ink under difference selects like every other journey copy:
+     the global page swap, not the desktop column's literal ink/paper pair. */
+  .chapter-copy--hero ::selection {
+    color: var(--page-bg);
+    background: color-mix(in srgb, var(--page-fg) 99%, transparent);
+  }
+
+  .hero-copy {
+    height: auto;
+    padding: 6.5rem var(--edge) 1.6rem;
+  }
+
+  /* No chroma on mobile: the CMYK ghost stage never plays. */
+  .ghost {
+    display: none;
+  }
+
+  /* Sequenced entrance: each block fades and rises in reading order once the
+     run reaches "printing" (never when WebGL has fallen back to the static
+     hero). Delays are pulled in so the last block's 0.65s rise ends by the
+     reveal fade's close (printAt 4.75 + 0.80s = revealAt 4.95 + 0.6s) — the
+     copy never slides after it is fully inked. Both pre-print states stay
+     staged so the copy holds behind the deer assembly. */
+  html:not([data-experience-ready="fallback"])[data-intro-state="armed"] .hero-copy > *,
+  html:not([data-experience-ready="fallback"])[data-intro-state="storm"] .hero-copy > * {
+    opacity: 0;
+    transform: translateY(1.4rem);
+  }
+
+  .hero-copy > * {
+    transition: opacity 0.55s ease, transform 0.65s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .hero-copy > :nth-child(2) {
+    transition-delay: 0.05s;
+  }
+
+  .hero-copy > :nth-child(3) {
+    transition-delay: 0.09s;
+  }
+
+  .hero-copy > :nth-child(4) {
+    transition-delay: 0.12s;
+  }
+
+  .hero-copy > :nth-child(5) {
+    transition-delay: 0.15s;
+  }
+
+  /* The column-glide (global .chapter-copy--hero > *) re-anchors to mobile's
+     shorter print→reveal gap: revealAt 4.95 − printAt 4.75 = 0.20s, so the
+     0.55s glide ends at 0.75s, inside the 0.6s fade's close (0.80s). The global
+     0.59s delay would land it 0.34s after full ink here. */
+  html[data-intro-state="printing"] .chapter-copy--hero > *,
+  html[data-intro-state="settled"] .chapter-copy--hero > * {
+    transition-delay: 0.2s;
+  }
+
+  /* Pinned about beat (user-directed 2026-07-17): the deer→organism morph is
+     the payoff and may not scroll out mid-play, so the section is a 330svh
+     unit whose copy composition pins for the whole travel. The first stretch
+     of the pin is a copy-free morph stage (window measured in main.ts
+     measureJourney); the copy then resolves IN PLACE like the work index and
+     holds for well over a viewport of scroll before releasing. The record page
+     is the denser read and takes the longer tail (user: it vanished too fast). */
+  .chapter--afterimage {
+    min-height: 330svh;
+  }
+
+  .chapter-copy--profile {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-width: 100%;
+    /* Pinned for the whole hold, so the meta line must clear the opaque
+       4.75rem header permanently, not just in passing. */
+    padding-top: 6rem;
+  }
+
+  /* Tightened 2026-07-17 (mobile machine band): the record's air is traded
+     for a real organism band below the copy — the clearance push needs
+     ~130px of viewport left under the record's bottom rule at 390x844. */
+  .profile-record {
+    margin-top: 2.25rem;
+  }
+
+  .profile-facts {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-top: 1.5rem;
+  }
+
+  .profile-facts > div {
+    padding: 0.5rem 0;
+  }
+
+  /* One stage, two pages (2026-07-17 fourth pass): the statement and the
+     record print as ALTERNATING pages of the pinned hold, overlaid in the
+     one sticky box, so the organism keeps a full-size band under whichever
+     page is active instead of being pushed under the stacked 715px block.
+     Gated on the live experience: no-JS, WebGL fallback and reduced motion
+     read the plain stacked flow (both pages present, nothing overlaid). */
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-experience-ready="true"] .chapter-copy--profile {
+      display: grid;
+      grid-template-columns: 100%;
+      align-items: start;
+    }
+
+    html[data-experience-ready="true"] .profile-statement,
+    html[data-experience-ready="true"] .profile-record {
+      grid-area: 1 / 1;
+    }
+
+    html[data-experience-ready="true"] .profile-record {
+      margin-top: 0;
+    }
+  }
+
+  /* Short-viewport rung: under ~760px of height the record and the machine
+     band cannot both fit at the standard scale, and the clearance floor
+     would let the ribbon cross the last record rows — the composition
+     tightens one more step instead. */
+  @media (max-height: 47.5rem) {
+    .chapter-copy--profile {
+      padding-top: 5rem;
+    }
+
+    .chapter-copy--profile h2 {
+      font-size: clamp(2.1rem, 8.5vw, 2.6rem);
+    }
+
+    .profile-record {
+      margin-top: 1.5rem;
+    }
+
+    .profile-facts {
+      margin-top: 1rem;
+    }
+
+    .profile-facts > div {
+      padding: 0.35rem 0;
+    }
+  }
+
+  .chapter--xray {
+    min-height: 205svh;
+  }
+
+  .chapter-copy--instrument {
+    top: 16svh;
+    max-width: 20rem;
+  }
+
+  .material-switcher {
+    margin-top: 3rem;
+  }
+
+  .material-switcher button {
+    min-width: calc(50% - 0.25rem);
+  }
+
+  h1 {
+    font-size: clamp(3.3rem, 17vw, 5rem);
+  }
+
+  h2 {
+    font-size: clamp(2.45rem, 10.5vw, 3.25rem);
+  }
+
+  .work {
+    min-height: 470svh;
+    padding: 0 var(--edge);
+  }
+
+  .work-intro,
+  .project {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  /* Pinned mobile index beat (N6): same 150svh unit as the project beats —
+     the copy pins under the fixed header while the journey fade resolves
+     it in place. */
+  .work-intro {
+    position: relative;
+    min-height: 150svh;
+  }
+
+  .work-intro__copy,
+  .project__body,
+  .project:nth-of-type(even) .project__body {
+    grid-column: 1 / -1;
+  }
+
+  /* The z-index that lifts the copy above the fixed canvas must live on the
+     difference-blended group itself (2026-07-13, mobile pass). Putting it on
+     the .work-intro parent made that parent a stacking context, isolating the
+     child's mix-blend-mode so it composited against black and rendered every
+     name white-on-paper. On .work-intro__copy the blend reaches the page
+     backdrop again — dark on paper, inverted white over the organism — the
+     same way .chapter-copy carries its own z-index. */
+  .work-intro__copy {
+    position: sticky;
+    top: 5.5rem;
+    z-index: 3;
+    display: block;
+  }
+
+  .work-directory {
+    /* The desktop 42vw cap would crush the single-column list here. */
+    max-width: none;
+    margin-top: 3rem;
+  }
+
+  .work-directory a {
+    grid-template-columns: 1.75rem 1fr;
+    padding: 1.1rem 0.3rem;
+  }
+
+  .work-directory__name {
+    font-size: clamp(1.85rem, 9vw, 2.6rem);
+  }
+
+  .work-readout {
+    display: none;
+  }
+
+  /* Mobile restack (static fallback base): body flows under the fixed
+     header, machine band under the copy in reading order. The live pinned
+     stage overrides below. */
+  .project__body {
+    max-width: none;
+    padding-top: 5.5rem;
+    padding-bottom: max(2.5svh, 1.25rem);
+  }
+
+  /* The desktop even rule outranks the mobile reset above — undo its
+     right-anchoring here. */
+  .project:nth-of-type(even) .project__body {
+    justify-self: auto;
+    max-width: none;
+  }
+
+  .project__open,
+  .project__actions {
+    flex: 0 0 auto;
+    max-width: 22rem;
+  }
+
+  /* The mobile beat gives its spare height to the machine band, not to
+     editorial air — restore the fixed facts break. */
+  .project__preview-facts {
+    max-width: 20rem;
+    margin-top: clamp(2.25rem, 3.2vw, 3rem);
+    padding-top: 0;
+  }
+
+  /* The machine band (W2 lineage), fallback form: a flow band below the
+     copy that the WebGL pose contain-fits. */
+  .project__stage {
+    display: block;
+    height: 44svh;
+    margin-top: 1.5rem;
+  }
+
+  .project {
+    min-height: 100svh;
+  }
+
+  /* The live pinned stage, restacked (after the desktop stage rules in the
+     cascade): each body is a full-viewport pinned composition and every
+     band takes IDENTICAL absolute geometry inside it — copy strata above
+     --work-band-top (measured past the tallest copy stack by
+     work-stage.ts), ONE machine slot below, so the machine never moves
+     vertically between beats. The 11rem floor keeps a real stage on short
+     viewports at the cost of the seam. 750svh = one viewport + 5x130svh of
+     travel with the intro as beat 0, holding the old 150svh + 600svh
+     total. */
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-experience-ready="true"] .project-index {
+      grid-template-rows: 750svh;
+    }
+
+    html[data-experience-ready="true"] .project__body {
+      top: 0;
+      height: 100svh;
+    }
+
+    html[data-experience-ready="true"] .project__stage {
+      position: absolute;
+      top: min(
+        var(--work-band-top, 56svh),
+        calc(100svh - 11rem - max(2.5svh, 1.25rem))
+      );
+      right: 0;
+      bottom: max(2.5svh, 1.25rem);
+      left: 0;
+      height: auto;
+      margin-top: 0;
+    }
+  }
+
+  .project h3 {
+    font-size: clamp(2.65rem, 12vw, 3.5rem);
+  }
+
+  .case-view__content {
+    padding-bottom: 5rem;
+  }
+
+  /* Single-column mobile has no short right gutter for the readout to sit in, so
+     it would overlap body copy; the short mobile sections make scroll position
+     obvious without it. */
+  .case-view__orient {
+    display: none;
+  }
+
+  .case-view__hero {
+    display: block;
+    padding-top: 7rem;
+    padding-bottom: 2.5rem;
+  }
+
+  .case-view h2 {
+    max-width: none;
+    font-size: clamp(2.9rem, 14vw, 4.6rem);
+  }
+
+  .case-view__aside {
+    margin-top: 2.5rem;
+  }
+
+  /* The fig.01 slot becomes a full-width band under the hero copy (W2): the
+     machine docks into this frame on mobile too, riding out of view with the
+     hero instead of watermarking the whole case. */
+  .case-view__fig {
+    width: 100%;
+    margin: 0;
+  }
+
+  .case-view__fig-frame {
+    aspect-ratio: auto;
+    height: clamp(17rem, 40svh, 24rem);
+  }
+
+  .case-view__fact {
+    grid-template-columns: 6rem 1fr;
+  }
+
+  .case-view__media {
+    margin-top: 3rem;
+  }
+
+  .case-view__media-stage {
+    min-height: min(78vw, 28rem);
+  }
+
+  .case-view__mark {
+    width: min(78vw, 25rem);
+    height: min(78vw, 25rem);
+  }
+
+  .case-view__map-node-index,
+  .case-view__map-node-name {
+    font-size: 19px;
+  }
+
+  .case-view__map-actor,
+  .case-view__map-label,
+  .case-view__map-gate {
+    font-size: 17px;
+  }
+
+  .case-view__section-heading {
+    margin-bottom: 2rem;
+  }
+
+  .case-view__system-body {
+    display: block;
+  }
+
+  .case-view__steps {
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+    border-top: 0;
+    /* ONE track hairline under the strip; the white active seam is the only
+       other line voice (chips drop their per-chip bottom borders). */
+    border-bottom: 1px solid var(--case-hair);
+    scroll-snap-type: x proximity;
+    /* Snap (and recenterStripChip, which reads this back) parks the chip past
+       the 2.25rem fade with 0.5rem of air, so an activated chip never settles
+       with glyphs under the mask. */
+    scroll-padding-inline: 2.75rem;
+
+    /* Edge fades hint at clipped chips: a fade only where more content exists
+       (site-chrome writes data-at-start/data-at-end from the scroll listener,
+       flipping each side's width; no-JS keeps both edges hard). */
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--strip-fade-start, 0px),
+      #000 calc(100% - var(--strip-fade-end, 0px)),
+      transparent
+    );
+  }
+
+  .case-view__steps[data-at-start="false"] {
+    --strip-fade-start: 2.25rem;
+  }
+
+  .case-view__steps[data-at-end="false"] {
+    --strip-fade-end: 2.25rem;
+  }
+
+  .case-view__step {
+    flex: 0 0 min(72vw, 15rem);
+    display: block;
+    padding: 1rem 1rem 1rem 0;
+    border-bottom: 0;
+    scroll-snap-align: start;
+  }
+
+  .case-view__step-num,
+  .case-view__step-key {
+    display: inline;
+  }
+
+  .case-view__step-key {
+    margin-left: 0.5rem;
+  }
+
+  .case-view__step-title {
+    display: block;
+    margin-top: 0.65rem;
+  }
+
+  .case-view__step:hover,
+  .case-view__step:focus-visible,
+  .case-view__step[aria-selected="true"] {
+    padding-left: 0;
+  }
+
+  .case-view__step[aria-selected="true"] {
+    box-shadow: inset 0 -2px #fff;
+  }
+
+  .case-view__step-panel {
+    min-height: 12rem;
+    margin-top: 3rem;
+    /* The strip's track hairline is the section's one line — the bay frame
+       is desktop grammar. */
+    padding: 1.2rem 0 0;
+    border: 0;
+  }
+
+  .case-view__bay-nav {
+    margin-bottom: 1.6rem;
+  }
+
+  .case-view__bay-arrow {
+    display: grid;
+    place-items: center;
+    width: 2.75rem; /* 44px hit target */
+    height: 2.75rem;
+    margin: -0.75rem 0; /* vertical bleed only — targets never overlap */
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: rgb(255 255 255 / 66%);
+    font: 0.9rem / 1 var(--mono);
+    cursor: pointer;
+    transition: color var(--motion-ink);
+  }
+
+  .case-view__bay-arrow:first-of-type {
+    margin-left: auto;
+  }
+
+  .case-view__bay-arrow:last-of-type {
+    margin-right: -0.8rem; /* glyph optically meets panel padding, hit area kept */
+  }
+
+  .case-view__bay-arrow:hover,
+  .case-view__bay-arrow:focus-visible {
+    color: #fff;
+  }
+
+  .case-view__bay-arrow:focus-visible {
+    outline: 1px solid #fff;
+    outline-offset: 0.25rem;
+  }
+
+  /* After :hover — same specificity, the cascade keeps clamped ends dim. */
+  .case-view__bay-arrow[aria-disabled="true"] {
+    color: rgb(255 255 255 / 22%);
+    cursor: default;
+  }
+
+  .case-view__decision-list {
+    display: block;
+  }
+
+  /* Single column has no shared baseline row — no reserved second line. */
+  .case-view__decision h4 {
+    min-height: 0;
+  }
+
+  .case-view__decision + .case-view__decision {
+    margin-top: 2.5rem;
+  }
+
+  .case-view__decision > p:first-child {
+    margin-bottom: 1.5rem;
+  }
+
+  .case-view__limits {
+    display: block;
+  }
+
+  #case-limits {
+    margin-top: 1.5rem;
+  }
+
+  .case-view__footer-links {
+    flex-direction: column;
+    align-items: start;
+    gap: 2rem;
+  }
+
+  /* One seam width in the stack: the next-case rule and the handoff meter
+     both run edge to edge, label left / name+arrow right on the spread. */
+  .case-view__next-link {
+    display: flex;
+    width: 100%;
+  }
+
+  /* Contact copy appears IN PLACE (2026-07-17): sticky inside the runway
+     wrapper (row 1), hanging at the lower third — clear of the ending stage
+     band above — so "Still here?" prints, stands ~1.3 viewports while the
+     trefoil erodes and the deer condenses, and only then rides out. The
+     journey fade runs on the measured pin window (main.ts measureJourney),
+     so the copy is invisible during both rides. Row 2 keeps the copy-free
+     exit runway, +8rem so the copy box clears the viewport top with the same
+     tail ahead of the footer reveal as before. overflow: clip because a
+     hidden-overflow section is a scroll container and would eat the pin. */
+  .chapter--contact {
+    /* Row 1 grew 36rem -> 52rem (2026-07-17): the runway now opens with a
+       copy-free erosion beat (CONTACT_COPY_HOLD in main.ts) before "Still
+       here?" prints, and the copy still needs its ~1.3-viewport stand. */
+    grid-template-rows:
+      calc(100svh + 52rem)
+      max(4rem, calc(100svh - var(--footer-reveal) + 12rem));
+    overflow: clip;
+  }
+
+  /* Block flow, not grid: every engine agrees a plain block parent is the
+     sticky constraint box; grid areas are not portable across engines. */
+  .contact-runway {
+    display: block;
+  }
+
+  .chapter-copy--contact {
+    position: sticky;
+    top: calc(100svh - 16rem);
+  }
+
+  .site-footer {
+    grid-template-columns: 1fr;
+    /* One bottom-anchored colophon: trailer / note / links on a 3rem lattice.
+       The leftover footer height collects into the 1fr row behind the animal's
+       ending stage, which is measured down to 1.5rem above the trailer
+       (main.ts layoutGlyphDeer) — no dead spacer between stage and colophon. */
+    grid-template-rows: 1fr auto auto auto;
+    gap: 3rem;
+    min-height: var(--footer-floor);
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+  }
+
+  /* One status voice on this viewport: the pinned diff header's third line
+     already speaks the unstaged/applied swap, and stacked at 390px the
+     caption row repeated it verbatim on the same screen. The caption stays
+     desktop frame grammar only. */
+  .site-footer__current-status {
+    display: none;
+  }
+
+  .site-footer__identity {
+    grid-row: 2;
+  }
+
+  .site-footer__note {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    grid-row: 3;
+    grid-column: 1;
+    max-width: 22rem;
+    text-align: left;
+    transform: none;
+  }
+
+  html[data-experience-ready="true"]:not([data-ending-visible="true"])
+    .site-footer__note {
+    transform: translateY(1.1rem);
+  }
+
+  html[data-experience-ready="true"][data-ending-visible="true"]
+    .site-footer__note {
+    transform: none;
+  }
+
+  .site-footer__actions {
+    grid-row: 4;
+    grid-column: 1;
+    justify-content: flex-start;
+  }
+
+  /* The diff header stays viewport-pinned on mobile too (top-left, above the
+     animal's stage) so it reads while the morph plays, rather than scrolling
+     out of the contact section before the footer reveal drives the change.
+     The ending stage measures down from this block's real bottom (main.ts
+     layoutGlyphDeer), so however tall it runs the animal starts 1.5rem below.
+     No meter row: mobile keeps the bare pinned diff, one status voice. */
+  .ending-header {
+    /* Flush under the opaque 4.75rem header: the old 9svh clamp parked the
+       first diff line behind it on short phones (390x664). */
+    top: 4.75rem;
+  }
+
+  .ending-diff {
+    gap: 0.2rem;
+    line-height: 1.4;
+  }
+
+  .ending-header__meter {
+    display: none;
+  }
+}
+
+@media (max-width: 27rem) {
+  .site-footer__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .site-footer__actions a:last-child {
+    grid-column: 1 / -1;
+  }
+}

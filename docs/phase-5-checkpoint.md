@@ -1,5 +1,7 @@
 # Phase 5 handoff (historical)
 
+> Historical snapshot — 2026-07-19
+
 This checkpoint records the earlier Phase 5 baseline. It is not the current
 release verdict and predates the July 2026 compositing, case-motion, and Patch
 Current footer changes. The experience is served from `/`; `/concepts.html`

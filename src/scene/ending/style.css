@@ -1,0 +1,132 @@
+
+/* THE DIFF — the ending's git-diff header, viewport-pinned in the empty left
+   column so it holds against the wolf while the morph plays (an absolute header
+   in #contact scrolls off the top before the footer reveal lands the change).
+   Authentic lowercase git output: the deletion line is dim, the addition line is
+   bright, and the status line is dim. The block waits until the contact copy has
+   left the viewport; line emphasis follows the same applied-state decoder as the
+   footer status. */
+/* 2026-07-16 night (user-directed N8, supersedes W5b): the terminal window
+   chrome is gone. The header is the same plain hairline block as the case
+   handoff trailer (.case-view__handoff): diff lines, a status line swapping on
+   the applied-state decoder, and a hairline meter driven by the --ending-morph
+   scalar main.ts publishes (paint-only, never geometry). The reveal rides the
+   wrapper; .ending-diff keeps its own opacity channel because the ending suite
+   reads it directly. */
+.ending-header {
+  position: fixed;
+  top: clamp(4.5rem, 12svh, 11rem);
+  left: var(--edge);
+  z-index: 3;
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(1.1rem);
+  transition:
+    opacity 0.55s ease,
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"] .ending-header {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ending-diff {
+  /* Live-change ignite, the handoff trailer's ramp: monochrome at rest, diff
+     red/green while the morph is actually rewriting the animal. */
+  --ek: min(1, var(--ending-morph, 0) * 3.4);
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: none;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"] .ending-diff {
+  opacity: 1;
+}
+
+/* Applied = settled ink: the colors are a live-add signal only (N2), so the
+   resting wolf frame returns to the monochrome dim/bright decoder. */
+html[data-ending-applied="true"] .ending-diff {
+  --ek: 0;
+}
+
+.ending-diff > span {
+  color: #fff;
+  transition: opacity 0.35s ease;
+}
+
+.ending-diff > span:first-child {
+  opacity: 1;
+  color: color-mix(in srgb, #fff calc((1 - var(--ek)) * 100%), var(--diff-del) calc(var(--ek) * 100%));
+}
+
+/* Dim tier floor: 0.52 white on black measures 5.7:1 (0.4 sat at 3.7:1, under
+   the 4.5:1 floor). The dim/bright swap still reads as the applied state. */
+.ending-diff > span:nth-child(2) {
+  opacity: 0.52;
+  color: color-mix(in srgb, #fff calc((1 - var(--ek)) * 100%), var(--diff-add) calc(var(--ek) * 100%));
+}
+
+html[data-ending-applied="true"] .ending-diff > span:first-child {
+  opacity: 0.52;
+}
+
+html[data-ending-applied="true"] .ending-diff > span:nth-child(2) {
+  opacity: 1;
+}
+
+.ending-diff > span:last-child {
+  color: rgb(255 255 255 / 52%);
+}
+
+/* The status line swaps on the applied-state decoder, same as the footer
+   caption; stacked spans so the swap never reflows. */
+.ending-diff__status {
+  display: grid;
+}
+
+.ending-diff__status > span {
+  grid-area: 1 / 1;
+  transition: opacity 0.35s ease;
+}
+
+.ending-diff__status > span:last-child {
+  opacity: 0;
+}
+
+html[data-ending-applied="true"] .ending-diff__status > span:first-child {
+  opacity: 0;
+}
+
+html[data-ending-applied="true"] .ending-diff__status > span:last-child {
+  opacity: 1;
+}
+
+/* The morph meter: the handoff trailer's closing hairline, filled by the
+   ending's progress scalar. */
+.ending-header__meter {
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 14%);
+}
+
+.ending-header__meter > span {
+  display: block;
+  height: 100%;
+  width: calc(var(--ending-morph, 0) * 100%);
+  background: #fff;
+}

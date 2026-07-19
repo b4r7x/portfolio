@@ -1,0 +1,239 @@
+
+.site-footer {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(14rem, 26rem) max-content;
+  grid-template-rows: auto 1fr auto;
+  gap: clamp(1.5rem, 4vw, 5rem);
+  align-items: last baseline;
+  min-height: var(--footer-floor);
+  padding: 1.5rem var(--edge);
+  overflow: hidden;
+  color: #fff;
+  background: #000;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+
+/* Solid white + difference over whatever passes behind the footer (black, and
+   the wolf's glyphs drawn on the WebGL canvas above main): where a bright glyph
+   crosses a letter the overlap inverts and the letter survives as a silhouette.
+   No alpha dimming here — alpha dilutes the difference blend into gray on both
+   sides (same rule as the header labels). Hierarchy comes from size/spacing. */
+.site-footer[data-revealed="true"] {
+  z-index: 4;
+  background: transparent;
+}
+
+html[data-ending-visible="true"] .site-footer {
+  z-index: 4;
+  background: transparent;
+}
+
+.site-footer__current-status,
+.site-footer__identity,
+.site-footer__note {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+  mix-blend-mode: difference;
+}
+
+.site-footer__current-status,
+.site-footer__identity,
+.site-footer__actions {
+  transition:
+    opacity 0.55s ease,
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.site-footer__note {
+  transition:
+    opacity 0.55s ease,
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-experience-ready="true"]:not([data-ending-visible="true"])
+  .site-footer__current-status,
+html[data-experience-ready="true"]:not([data-ending-visible="true"])
+  .site-footer__identity,
+html[data-experience-ready="true"]:not([data-ending-visible="true"])
+  .site-footer__actions {
+  opacity: 0;
+  transform: translateY(1.1rem);
+}
+
+html[data-experience-ready="true"]:not([data-ending-visible="true"])
+  .site-footer__note {
+  opacity: 0;
+  transform: translate3d(-50%, 1.1rem, 0);
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__current-status,
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__identity,
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__actions {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__note {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__current-status {
+  transition-delay: 0.04s;
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__identity {
+  transition-delay: 0.12s;
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__note {
+  transition-delay: 0.16s;
+}
+
+html[data-experience-ready="true"][data-ending-visible="true"]
+  .site-footer__actions {
+  transition-delay: 0.2s;
+}
+
+.site-footer__current-status {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-self: start;
+  margin: 0;
+}
+
+.site-footer__identity {
+  grid-row: 3;
+  display: flex;
+  gap: 0.75ch;
+  align-items: baseline;
+  margin: 0;
+  text-transform: none;
+}
+
+/* The trailer signs itself: on the patch-apply edge site-chrome re-typesets
+   the identity line (same bytes) and stamps data-signed once it settles — the
+   block cursor then blinks twice and rests dark (base opacity 0, no fill). */
+.site-footer__identity[data-signed="true"] > span:last-child::after {
+  /* Empty alt keeps the decorative cursor out of the accessible text (same
+     convention as the work-directory "+" marker). */
+  content: "▌" / "";
+  margin-left: 0.4ch;
+  opacity: 0;
+  animation: footer-signoff-blink 0.8s steps(1) 2;
+}
+
+@keyframes footer-signoff-blink {
+  0% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0;
+  }
+}
+
+.site-footer__note {
+  position: absolute;
+  /* 1.5rem footer padding + 0.85rem calibration puts the note's baseline on
+     the identity/actions baseline (measured 13.6px low at bottom: 1.5rem —
+     the row's baseline is set by the 2.75rem-tall action links, not the
+     padding edge). All inputs are rem-fixed, so the offset holds. */
+  bottom: 2.35rem;
+  left: 50%;
+  max-width: 28rem;
+  margin: 0;
+  line-height: 1.6;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.site-footer__actions {
+  position: relative;
+  z-index: 1;
+  grid-row: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+.site-footer__actions a {
+  display: inline-flex;
+  gap: 1.2rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.85rem;
+  color: #fff;
+  background: #000;
+  text-decoration: none;
+  transition:
+    color var(--motion-ink),
+    background-color var(--motion-ink);
+}
+
+.site-footer__actions a:hover,
+.site-footer__actions a:focus-visible {
+  color: #000;
+  background: #fff;
+}
+
+.site-footer__actions a:focus-visible {
+  outline-color: #fff;
+  outline-offset: 0.2rem;
+}
+
+@media (max-width: 72rem) {
+  .site-footer {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-rows: auto 1fr auto auto;
+  }
+
+  .site-footer__identity {
+    grid-row: 3;
+  }
+
+  .site-footer__note {
+    grid-row: 4;
+    grid-column: 1;
+    /* Own-row stacking below identity: no shared baseline to calibrate to. */
+    bottom: 1.5rem;
+  }
+
+  .site-footer__actions {
+    grid-row: 3 / 5;
+    grid-column: 2;
+    align-self: end;
+  }
+}
+
+noscript {
+  position: fixed;
+  right: var(--edge);
+  bottom: var(--edge);
+  z-index: 40;
+  max-width: 22rem;
+  padding: 1rem;
+  color: #fff;
+  background: #000;
+  font: 0.75rem / 1.4 var(--mono);
+}

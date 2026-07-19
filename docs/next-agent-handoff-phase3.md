@@ -1,5 +1,7 @@
 # Handoff: Phase 3 and beyond
 
+> Historical snapshot — 2026-07-19
+
 Status: Phase 1 (split hero) and Phase 2 (project machines) delivered and
 gate-certified on 2026-07-13. This document is the complete brief for the next
 orchestrating agent. Copy it verbatim as the opening prompt.

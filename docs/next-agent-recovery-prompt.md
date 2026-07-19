@@ -1,5 +1,7 @@
 # Portfolio recovery handoff and next-agent prompt
 
+> Historical snapshot — 2026-07-19
+
 Status: focused fix implemented and verified locally
 
 Updated: 2026-07-13

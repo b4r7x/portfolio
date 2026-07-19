@@ -1,0 +1,480 @@
+
+.site-header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 4.75rem;
+  padding: 0 var(--edge);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: opacity 0.5s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-case-open="true"] .site-header {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Header entrance (user note 2026-07-14): the header is held below its resting
+   line through the whole print run and slides up into place as the final beat
+   once the page has set (data-intro-state flips to "settled" at the timeline
+   end), just after the copy typeset and with the scroll cue. Only the transient
+   run states hide it, and the hide itself is instant (under the loader) — the
+   entrance transition plays only on the way into "settled". So no-JS (attribute
+   absent), fallback, reduced motion, and every settle-on-load abort
+   (deep-linked case, already-scrolled) render straight into the visible header
+   with no slide. Transform/opacity only, to stay compatible with the header's
+   difference compositing. */
+/* Desktop only: the mobile entrance is the lightweight staged copy reveal, and
+   holding the header there breaks layout guarantees mid-glide (a programmatic
+   scroll settles the intro and the header would still be sliding while the
+   project sections measure themselves against its bottom edge — caught by
+   regressions.spec.ts:261 on 2026-07-14). */
+@media (min-width: 52.01rem) {
+  html[data-intro-state="storm"]:not([data-experience-ready="fallback"]) .site-header,
+  html[data-intro-state="printing"]:not([data-experience-ready="fallback"]) .site-header {
+    opacity: 0;
+    transform: translateY(0.8rem);
+    pointer-events: none;
+    transition: none;
+  }
+
+  html[data-intro-state="settled"] .site-header {
+    transition-delay: 0.15s;
+  }
+}
+
+/* 2026-07-15 (phase A): the case view is transparent (the dim machine shows
+   through), so the fixed main-page scroll cue leaked into a deep-linked case
+   (main still at scroll 0 → --hero-exit 0 → the ready rule below kept it at
+   opacity 1). Pin both attributes so the intended hide outranks that rule. */
+html[data-case-open="true"][data-experience-ready="true"] .scroll-cue {
+  opacity: 0;
+}
+
+.site-mark {
+  justify-self: start;
+  color: var(--page-fg);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.site-mark__viewport {
+  display: grid;
+  width: 6.5ch;
+  height: 1.2em;
+  overflow: hidden;
+}
+
+.site-mark__handle,
+.site-mark__name {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--motion-ink),
+    transform var(--motion-structural);
+}
+
+.site-mark__name {
+  opacity: 0;
+  transform: translateY(115%);
+}
+
+html[data-chrome-name="human"] .site-mark__handle,
+.site-mark:hover .site-mark__handle,
+.site-mark:focus-visible .site-mark__handle {
+  opacity: 0;
+  transform: translateY(-115%);
+}
+
+html[data-chrome-name="human"] .site-mark__name,
+.site-mark:hover .site-mark__name,
+.site-mark:focus-visible .site-mark__name {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* The label spans the full header and the separator's column centers on the
+   viewport, not the seam — with the 38vw split the label sits on the black
+   stage and difference resolves it white; anchoring it to the seam read as an
+   accident (user note 2026-07-14). Equal flexible side tracks land the "/"
+   box's center exactly on 50vw regardless of edge padding or font metrics
+   (the absolute grid spans the full header, so the earlier calc() against
+   --edge sat 57px left of center — measured 2026-07-14). */
+.site-state {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  margin: 0;
+  color: var(--page-fg);
+  pointer-events: none;
+}
+
+/* Dim the labels individually, never the shared parent: any alpha on the
+   separator dilutes the difference blend into gray on both sides of the
+   seam instead of cutting pure white / pure ink. */
+.site-state > [data-chrome-section] {
+  justify-self: end;
+  opacity: 0.68;
+}
+
+.site-state > [data-chrome-mode] {
+  justify-self: start;
+  opacity: 0.68;
+}
+
+/* The split hero puts an opaque paper panel under the fixed header's left
+   half. Children cannot blend through the fixed header's stacking context,
+   so the whole header difference-composites against the page; white source
+   text then resolves dark over paper and white over black, on every tone. */
+.site-header {
+  mix-blend-mode: difference;
+}
+
+.site-mark,
+.site-state,
+.site-index__toggle {
+  color: #fff;
+}
+
+.site-state__separator {
+  padding: 0 0.55rem;
+}
+
+.site-index {
+  position: relative;
+  grid-column: 3;
+  justify-self: end;
+}
+
+.site-index__toggle {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  min-height: 2.75rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.site-index__toggle::-webkit-details-marker {
+  display: none;
+}
+
+.site-index__toggle:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 0.4rem;
+}
+
+.site-index__mark {
+  display: inline-grid;
+  width: 1rem;
+  height: 1rem;
+  place-items: center;
+  font-size: 0.9rem;
+  transition: transform var(--motion-structural);
+}
+
+.site-index[open] .site-index__mark {
+  transform: rotate(45deg);
+}
+
+.site-index[data-closing="true"] .site-index__mark {
+  transform: rotate(0deg);
+}
+
+/* Closed details content is already skipped by the UA, but the overlay must
+   be provably inert — no paint, no hit-testing — without relying on that. */
+.site-index:not([open]) .site-index__overlay {
+  display: none;
+}
+
+/* The open index is a full-viewport registry surface. It lives inside the
+   fixed header's stacking context at negative z, so the chrome text stays
+   legible above it while the rest of the page sits beneath. */
+.site-index__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: grid;
+  grid-template-columns: minmax(15rem, 1fr) minmax(0, 1.35fr);
+  gap: clamp(2rem, 6vw, 7rem);
+  align-items: center;
+  padding: 6.5rem var(--edge) 4.5rem;
+  background: #000;
+  /* The surface unfurls from the INDEX toggle's corner, the same rect-wipe
+     grammar the case curtain uses from its trigger. */
+  animation: index-overlay-unfurl 480ms cubic-bezier(0.77, 0, 0.175, 1) both;
+}
+
+/* Close is brisker than the open but keeps an arc: the content drains first
+   (fade below), then the surface accelerates back into the toggle corner, so
+   rows never smear frozen inside the collapsing clip. */
+.site-index[data-closing="true"] .site-index__overlay {
+  animation: index-overlay-refurl 320ms cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+
+.site-index[data-closing="true"] .site-index__spec,
+.site-index[data-closing="true"] .site-index__nav a {
+  animation: index-exit-fade 120ms ease-out both;
+}
+
+/* A scan hairline rides just behind the unfurl's leading edge, clipped by the
+   overlay so it only exists on the arrived surface. */
+.site-index__overlay::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: #fff;
+  pointer-events: none;
+  /* The hairline IS the unfurl's leading left edge: identical duration,
+     easing and geometry as index-overlay-unfurl, so it can never desync. */
+  animation: index-scan 480ms cubic-bezier(0.77, 0, 0.175, 1) both;
+}
+
+.site-index[data-closing="true"] .site-index__overlay::after {
+  animation: none;
+  opacity: 0;
+}
+
+/* Difference-compositing would dissolve the black overlay against the page,
+   so the header blends normally while the index is open. */
+html[data-index-open="true"] .site-header {
+  mix-blend-mode: normal;
+}
+
+html[data-index-open="true"] .site-mark,
+html[data-index-open="true"] .site-index__toggle {
+  color: #fff;
+}
+
+html[data-index-open="true"] #experience-canvas {
+  opacity: 0.18;
+  transition: opacity 320ms ease;
+}
+
+.site-index__field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.site-index__spec {
+  position: relative;
+  display: grid;
+  gap: 0.55rem;
+  justify-items: start;
+  max-width: 24rem;
+  color: #fff;
+  font-size: 0.66rem;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  pointer-events: none;
+  animation: index-rise-in 460ms cubic-bezier(0.16, 1, 0.3, 1) 420ms both;
+}
+
+.site-index__spec p {
+  margin: 0;
+}
+
+.site-index__spec-ref {
+  opacity: 0.45;
+}
+
+.site-index__spec-hunk {
+  margin-top: 1.3rem;
+  opacity: 0.4;
+}
+
+.site-index__spec-now {
+  font-size: 0.78rem;
+}
+
+.site-index__spec-note {
+  min-height: 3.2em;
+  max-width: 21rem;
+  margin-top: 2.4rem;
+  opacity: 0.62;
+}
+
+.site-index__spec-hint {
+  margin-top: 2.4rem;
+  opacity: 0.35;
+}
+
+.site-index__nav {
+  position: relative;
+  display: grid;
+  align-content: center;
+}
+
+.site-index__nav a {
+  --row: 0;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  gap: 1.2rem;
+  align-items: baseline;
+  padding: clamp(1.05rem, 2.4vh, 1.6rem) 1rem;
+  text-decoration: none;
+  animation: index-rise-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(300ms + var(--row) * 70ms);
+}
+
+.site-index__nav a:nth-child(2) {
+  --row: 1;
+}
+
+.site-index__nav a:nth-child(3) {
+  --row: 2;
+}
+
+.site-index__nav a:nth-child(4) {
+  --row: 3;
+}
+
+/* Each row's hairline is drawn by that row's decode: it starts with the
+   label, grows linearly at the decode's per-character pace (schedule
+   published by createIndexReveal), and completes as the last character
+   resolves. */
+.site-index__nav a::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: rgb(255 255 255 / 0.22);
+  transform-origin: left;
+  animation: index-rule-in var(--decode-run, 240ms) linear both;
+  animation-delay: var(--decode-start, calc(360ms + var(--row) * 70ms));
+}
+
+/* The highlight is a white bar sliding under difference-blended text, so the
+   label flips to ink as the bar passes beneath it. */
+.site-index__nav a::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--motion-structural);
+}
+
+.site-index__nav a:hover::before,
+.site-index__nav a:focus-visible::before,
+.site-index__nav a[aria-current="location"]::before {
+  transform: scaleX(1);
+}
+
+/* On open the bar must not precede its row: it sweeps in only once the row's
+   decode has resolved (hairline complete), same grammar as the hover slide. */
+.site-index__nav a[aria-current="location"]::before {
+  animation: index-bar-in 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(var(--decode-start, 360ms) + var(--decode-run, 240ms));
+}
+
+/* While pointing or tabbing elsewhere the current-location bar retracts, so
+   the highlight reads as one bar sliding between rows. */
+.site-index__nav:hover a[aria-current="location"]:not(:hover)::before,
+.site-index__nav:focus-within a[aria-current="location"]:not(:focus-visible)::before {
+  transform: scaleX(0);
+}
+
+.site-index__nav a > span {
+  color: #fff;
+  mix-blend-mode: difference;
+}
+
+.site-index__nav a > span:first-child {
+  font-size: 0.62rem;
+  opacity: 0.45;
+}
+
+.site-index__nav a > span:last-child {
+  font-family: "Archivo Variable", sans-serif;
+  font-size: clamp(2.1rem, 4.6vw, 3.4rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.site-index__nav a:focus-visible {
+  outline: 0;
+}
+
+.site-index__nav a:hover > span:first-child,
+.site-index__nav a:focus-visible > span:first-child,
+.site-index__nav a[aria-current="location"] > span:first-child {
+  opacity: 0.75;
+}
+
+@keyframes index-overlay-unfurl {
+  from {
+    clip-path: inset(0 0 100% 78%);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes index-overlay-refurl {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 100% 78%);
+  }
+}
+
+@keyframes index-scan {
+  from {
+    transform: translateX(calc(78vw + 14px));
+    opacity: 0;
+  }
+  6% {
+    opacity: 0.72;
+  }
+  88% {
+    opacity: 0.72;
+  }
+  to {
+    transform: translateX(14px);
+    opacity: 0;
+  }
+}
+
+@keyframes index-rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0.55rem, 0);
+  }
+}
+
+@keyframes index-rule-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes index-bar-in {
+  from {
+    transform: scaleX(0);
+  }
+}

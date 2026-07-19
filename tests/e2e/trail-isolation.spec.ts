@@ -1,16 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 
-declare global {
-  interface Window {
-    __portfolioDiagnostics?: {
-      freezeMotion(value: boolean): void;
-      setGlyphContourDebugMode(mode: "composite" | "bypass" | "mask" | "contour"): void;
-      getGlyphContourDiagnostics(): { readonly strength: number };
-      requestFrame(): void;
-    };
-  }
-}
-
 type ChromaStats = {
   readonly coloredPixels: number;
   readonly maximumChroma: number;

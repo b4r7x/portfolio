@@ -2,7 +2,7 @@
 
 Status: implemented in Phase B; compositing contract revised 2026-07-13
 
-Primary code: `src/experience/glyph-contour-pass.ts`
+Primary code: `src/scene/trail/contour-pass.ts`
 
 ## Problem
 

@@ -1,0 +1,124 @@
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .ending-header,
+  .ending-diff__status > span,
+  .ending-diff,
+  .ending-diff > span,
+  .site-footer__current-status,
+  .site-footer__identity,
+  .site-footer__note,
+  .site-footer__actions {
+    transition: none;
+  }
+
+  /* Sign-off stays static: no cursor blink (the identity decode itself
+     already settles instantly under reduced motion). */
+  .site-footer__identity[data-signed="true"] > span:last-child::after {
+    animation: none;
+  }
+
+  html[data-experience-ready="true"] .hero-panel {
+    position: absolute;
+    transform: none;
+    opacity: 1;
+    will-change: auto;
+  }
+
+  /* No print run under reduced motion: the sheet edge and proof frame never
+     render, and the final-beat cues arrive without a fade. */
+  .print-edge,
+  .registration {
+    display: none;
+  }
+
+  .scroll-cue,
+  .stage-tag--pointer,
+  .site-header {
+    transition: none;
+  }
+
+  html[data-experience-ready="true"] .scroll-cue {
+    opacity: 1;
+  }
+
+  .loader i,
+  .scroll-cue i,
+  .hero-instrument__status::after,
+  .case-view__map-flow {
+    animation: none;
+  }
+
+  /* Reduced motion arrives at the settled hero directly (bootstrap sets
+     data-intro-state="settled"), so the mobile staged entrance never runs. */
+  .hero-copy > * {
+    transition: none;
+  }
+
+  .glyph-title__glyph {
+    transform: none !important;
+    will-change: auto;
+  }
+
+  #experience-canvas,
+  .site-header,
+  .site-mark__handle,
+  .site-mark__name,
+  .site-index__mark,
+  .case-view__video,
+  .case-view__close,
+  .case-view__close-label,
+  .case-view__close-mark,
+  .case-view__map-node-ring,
+  .case-view__map-node-index,
+  .case-view__map-node-name,
+  .case-view__registry-row,
+  .case-view__next-link,
+  .case-view__next-mark,
+  .site-footer__actions a {
+    transition: none;
+  }
+
+  .work-directory__bar,
+  .work-readout__glyphs,
+  .work-readout__caption {
+    transition: none;
+  }
+
+  /* No leader march; the "+" staged marker still appears, instantly. */
+  .work-directory a.is-active .work-directory__leader {
+    animation: none;
+  }
+
+  .work-directory__index::before {
+    transition: none;
+  }
+
+  .scroll-rail__thumb,
+  .scroll-rail__label {
+    transition: none;
+  }
+
+  .case-view__step:hover,
+  .case-view__step:focus-visible,
+  .case-view__step[aria-selected="true"],
+  .case-view__registry-row[aria-selected="true"] {
+    padding-left: 0;
+  }
+
+  .site-index__overlay,
+  .site-index__overlay::after,
+  .site-index__spec,
+  .site-index__nav a,
+  .site-index__nav a::after,
+  .site-index__nav a[aria-current="location"]::before {
+    animation: none;
+  }
+
+  .site-index__nav a::before {
+    transition: none;
+  }
+}

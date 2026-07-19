@@ -5,6 +5,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   timeout: 20_000,
+  snapshotPathTemplate: "{testDir}/{arg}{ext}",
   expect: {
     timeout: 5_000,
   },
