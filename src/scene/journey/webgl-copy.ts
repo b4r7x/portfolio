@@ -9,11 +9,21 @@ import {
   type WebGLRenderer,
 } from "three";
 import { Text } from "troika-three-text";
-import { resolveJourneyCopyMotion, resolveJourneyPageMotion } from "./copy-motion";
+import { clamp } from "../scalar-math";
+import {
+  parseJourneyPage,
+  resolveJourneyCopyMotion,
+  resolveJourneyPageMotion,
+  type JourneyPage,
+} from "./copy-motion";
 
 const CAMERA_DISTANCE = 4;
 const VIEWPORT_MARGIN = 80;
 const WIDTH_EPSILON = 0.25;
+const UNICODE_FONTS_URL = new URL(
+  `${import.meta.env.BASE_URL}troika-unicode/`,
+  typeof location === "undefined" ? import.meta.url : location.href,
+).href;
 
 type CopyRole = "heading" | "body" | "meta" | "link";
 type TextAlignment = "left" | "right" | "center" | "justify";
@@ -36,6 +46,7 @@ export type WebGLCopyCreateOptions = {
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
   readonly elements: Iterable<HTMLElement>;
+  readonly signal?: AbortSignal;
 };
 
 type CopyEntry = {
@@ -45,7 +56,7 @@ type CopyEntry = {
   readonly journeyIndex: number | null;
   // One stage, two pages: copy inside an about page carries the page key so
   // the mask multiplies the same page fade the DOM ink rides.
-  readonly pageKey: string | null;
+  readonly pageKey: JourneyPage | null;
   readonly baseOpacity: number;
   maxWidth: number;
   journeyOpacity: number;
@@ -61,10 +72,6 @@ function resolveOutlineWidth(role: CopyRole, foreground: 0 | 1): string {
   if (role === "heading") return "0.55%";
   if (role === "body") return "0.8%";
   return "0.75%";
-}
-
-function clamp(value: number, minimum = 0, maximum = 1): number {
-  return Math.min(maximum, Math.max(minimum, value));
 }
 
 function parseNumber(value: string, fallback: number): number {
@@ -135,8 +142,30 @@ function applyTypography(text: Text, style: CSSStyleDeclaration): void {
   text.overflowWrap = resolveOverflowWrap(style.overflowWrap);
 }
 
-function synchronize(text: Text): Promise<void> {
-  return new Promise((resolve) => text.sync(resolve));
+function synchronize(text: Text, signal?: AbortSignal): Promise<void> {
+  if (signal === undefined) return new Promise((resolve) => text.sync(resolve));
+  return new Promise((resolve, reject) => {
+    const abort = (): void => reject(signal.reason);
+    const complete = (): void => {
+      signal.removeEventListener("abort", abort);
+      resolve();
+    };
+    if (signal.aborted) {
+      abort();
+      return;
+    }
+    signal.addEventListener("abort", abort, { once: true });
+    try {
+      text.sync(complete);
+    } catch (error: unknown) {
+      signal.removeEventListener("abort", abort);
+      reject(error);
+    }
+  });
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted === true) throw signal.reason;
 }
 
 function createEntry(
@@ -151,6 +180,7 @@ function createEntry(
 
   text.text = element.innerText;
   text.font = font.url;
+  text.unicodeFontsURL = UNICODE_FONTS_URL;
   text.fontWeight = font.weight;
   text.maxWidth = Math.max(1, bounds.width);
   text.anchorX = "left";
@@ -172,7 +202,7 @@ function createEntry(
     text,
     role,
     journeyIndex: findJourneyIndex(element, journeyNodes),
-    pageKey: element.closest<HTMLElement>("[data-copy-page]")?.dataset.copyPage ?? null,
+    pageKey: parseJourneyPage(element.closest<HTMLElement>("[data-copy-page]")?.dataset.copyPage),
     baseOpacity: readStaticOpacity(element),
     maxWidth: text.maxWidth,
     journeyOpacity: 1,
@@ -188,6 +218,14 @@ export class WebGLCopy {
   private foreground: 0 | 1 = 1;
   private globalOpacity = 1;
   private isDisposed = false;
+  private revisionCount = 0;
+  // Glyph geometry lands asynchronously — explicit sync() calls and troika's
+  // own font-load re-layouts both finish with "synccomplete". Bumping the
+  // revision lets the frame publication re-render its cached mask once the
+  // text is real.
+  private readonly bumpRevision = (): void => {
+    this.revisionCount += 1;
+  };
 
   private constructor(
     private readonly scene: Scene,
@@ -201,6 +239,9 @@ export class WebGLCopy {
     this.entries = Array.from(uniqueElements, (element) =>
       createEntry(scene, element, journeyNodes),
     );
+    for (const entry of this.entries) {
+      entry.text.addEventListener("synccomplete", this.bumpRevision);
+    }
     this.setJourneyOpacity(0);
     this.update();
   }
@@ -209,15 +250,22 @@ export class WebGLCopy {
     scene,
     camera,
     elements,
+    signal,
   }: WebGLCopyCreateOptions): Promise<WebGLCopy> {
+    throwIfAborted(signal);
     const copy = new WebGLCopy(scene, camera, elements);
     try {
-      await Promise.all(copy.entries.map((entry) => synchronize(entry.text)));
+      await Promise.all(copy.entries.map((entry) => synchronize(entry.text, signal)));
+      throwIfAborted(signal);
       return copy;
     } catch (error: unknown) {
       copy.dispose();
       throw error;
     }
+  }
+
+  get revision(): number {
+    return this.revisionCount;
   }
 
   resize(): void {
@@ -234,15 +282,16 @@ export class WebGLCopy {
     this.update();
   }
 
-  warmup(renderer: WebGLRenderer): void {
+  async warmup(renderer: WebGLRenderer): Promise<void> {
     if (this.isDisposed) return;
-    const visibility = this.entries.map((entry) => entry.text.visible);
+    const snapshots = this.entries.map((entry) => ({ text: entry.text, visible: entry.text.visible }));
     for (const entry of this.entries) entry.text.visible = true;
-    renderer.compile(this.scene, this.camera);
-    renderer.render(this.scene, this.camera);
-    this.entries.forEach((entry, index) => {
-      entry.text.visible = visibility[index] ?? false;
-    });
+    try {
+      await renderer.compileAsync(this.scene, this.camera);
+      renderer.render(this.scene, this.camera);
+    } finally {
+      for (const { text, visible } of snapshots) text.visible = visible;
+    }
   }
 
   update(): void {
@@ -314,6 +363,7 @@ export class WebGLCopy {
     if (this.isDisposed) return;
     this.isDisposed = true;
     for (const entry of this.entries) {
+      entry.text.removeEventListener("synccomplete", this.bumpRevision);
       entry.text.removeFromParent();
       entry.text.dispose();
     }
@@ -321,6 +371,11 @@ export class WebGLCopy {
 
   private refreshEntry(entry: CopyEntry, bounds: DOMRect): void {
     let needsSync = false;
+    const nextText = entry.element.innerText;
+    if (entry.text.text !== nextText) {
+      entry.text.text = nextText;
+      needsSync = true;
+    }
     if (bounds.width > 0 && Math.abs(bounds.width - entry.maxWidth) > WIDTH_EPSILON) {
       entry.maxWidth = bounds.width;
       entry.text.maxWidth = bounds.width;

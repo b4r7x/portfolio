@@ -20,7 +20,7 @@
 
 import { PROJECTS } from "./projects";
 
-export type WorkStageGeometry = {
+type WorkStageGeometry = {
   readonly container: HTMLElement;
   readonly articles: readonly HTMLElement[];
   readonly pinStart: number;

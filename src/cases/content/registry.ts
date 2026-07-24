@@ -4,13 +4,12 @@ import { bindGlyphRoll, createDecode, type DecodeHandle, type GlyphRollHandle } 
 
 export type CaseRegistryHandle = {
   render(project: PortfolioProject): void;
-  setActive(index: number): void;
   setReduced(value: boolean): void;
   reset(): void;
   dispose(): void;
 };
 
-export type CaseRegistryOptions = {
+type CaseRegistryOptions = {
   readonly root: HTMLElement;
   readonly reducedMotion: MediaQueryList;
   // Focus writes stay controller-owned: children request a move, the
@@ -204,7 +203,6 @@ export function createCaseRegistry(options: CaseRegistryOptions): CaseRegistryHa
       list.scrollLeft = 0;
       activate(0, true);
     },
-    setActive(index): void { activate(index, false); },
     setReduced(value): void {
       reduced = value;
       stopMotion();

@@ -1,3 +1,5 @@
+import { clamp, smooth } from "../scalar-math";
+
 export const ENDING_WAIT_MS = 1_200;
 export const ENDING_MORPH_MS = 3_200;
 export const ENDING_RETURN_MS = 700;
@@ -17,26 +19,17 @@ type EndingState =
   | { readonly kind: "wolf" }
   | { readonly kind: "returning"; readonly from: number; readonly startedAt: number };
 
-function clamp(value: number): number {
-  return Math.min(1, Math.max(0, value));
-}
-
-function smoothstep(value: number): number {
-  const t = clamp(value);
-  return t * t * (3 - 2 * t);
-}
-
 function progressFor(state: EndingState, now: number): number {
   switch (state.kind) {
     case "away":
     case "waiting":
       return 0;
     case "morphing":
-      return smoothstep((now - state.startedAt) / ENDING_MORPH_MS);
+      return smooth((now - state.startedAt) / ENDING_MORPH_MS);
     case "wolf":
       return 1;
     case "returning":
-      return state.from * (1 - smoothstep((now - state.startedAt) / ENDING_RETURN_MS));
+      return state.from * (1 - smooth((now - state.startedAt) / ENDING_RETURN_MS));
     default: {
       const exhaustive: never = state;
       return exhaustive;
@@ -57,7 +50,7 @@ export class EndingStateMachine {
     this.syncSnapshot(0);
   }
 
-  onVisibilityChange(_hidden: boolean, _now: number): void {
+  onVisibilityChange(): void {
     this.reset();
   }
 
@@ -96,7 +89,10 @@ export class EndingStateMachine {
 
     let progress = progressFor(this.state, now);
     if (this.state.kind === "returning" && progress <= 0.001) {
-      this.state = { kind: "away" };
+      // Re-entering the footer during the return must resume the dwell, not go
+      // idle: a bare `away` leaves needsFrame false and strands the machine
+      // until an unrelated frame arrives.
+      this.state = atBottom ? { kind: "waiting", enteredAt: now } : { kind: "away" };
       progress = 0;
     }
     this.syncSnapshot(progress);

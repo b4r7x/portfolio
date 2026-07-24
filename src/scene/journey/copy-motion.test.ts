@@ -1,11 +1,26 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  parseJourneyPage,
   resetJourneyCopyMotion,
   resolveJourneyCopyMotion,
   resolveJourneyPageMotion,
   setJourneyPageWindows,
   setJourneyPinWindows,
 } from "./copy-motion";
+
+describe("parseJourneyPage", () => {
+  it("accepts the two profile pages", () => {
+    expect(parseJourneyPage("statement")).toBe("statement");
+    expect(parseJourneyPage("record")).toBe("record");
+  });
+
+  it("rejects malformed or missing markup so the mask reads through", () => {
+    expect(parseJourneyPage("statment")).toBeNull();
+    expect(parseJourneyPage("")).toBeNull();
+    expect(parseJourneyPage(undefined)).toBeNull();
+    expect(parseJourneyPage(null)).toBeNull();
+  });
+});
 
 describe("resolveJourneyCopyMotion", () => {
   beforeEach(() => {

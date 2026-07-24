@@ -6,6 +6,13 @@ import Lenis from "lenis";
 // REAL window scroll position (it intercepts wheel, then writes the native
 // scrollTop each frame), so every consumer stays a pure function of scroll.
 
+declare global {
+  interface Window {
+    /** E2E pin helper — abandons an in-flight Lenis lerp. */
+    __interruptPageScroll?: () => void;
+  }
+}
+
 let lenis: Lenis | null = null;
 let frame = 0;
 const locks = new Set<symbol>();
@@ -60,6 +67,9 @@ export function startScrollEngine(): void {
   media = window.matchMedia("(prefers-reduced-motion: reduce)");
   media.addEventListener("change", handleMotionChange);
   if (!media.matches) create();
+  // E2E helpers pin scroll via native scrollTo; expose the same interrupt
+  // hash-navigation uses so in-flight Lenis lerps cannot overwrite the pin.
+  window.__interruptPageScroll = interruptEngineFlight;
 }
 
 // The intro lock and an open case pause the engine: overflow:hidden blocks
@@ -122,4 +132,7 @@ export function disposeScrollEngine(): void {
   media = null;
   destroy();
   locks.clear();
+  if (window.__interruptPageScroll === interruptEngineFlight) {
+    delete window.__interruptPageScroll;
+  }
 }

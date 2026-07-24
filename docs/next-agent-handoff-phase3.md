@@ -82,9 +82,9 @@ What changed vs the 2026-07-13 split hero:
   stage and difference-resolves white (styles.css:211 comment).
 
 Deer shader work (aAnatomy/anatomyOrder, aPrintX, storm/pulse/edgeRadius
-uniforms, vLock ridge) is done; `tests/unit/glyph-block-deer.test.ts` still
+uniforms, vLock ridge) is done; `testing/unit/glyph-block-deer.test.ts` still
 reflects `anatomyOrder` (crown-first assembly, seed softening, clamping). New
-coverage: `tests/e2e/hero-intro.spec.ts` pins the settled frame, scroll
+coverage: `testing/e2e/hero-intro.spec.ts` pins the settled frame, scroll
 lock/restore, wheel fast-forward, programmatic-scroll settle, reduced motion,
 and the deep-link abort. `regressions.spec.ts` moved its hero-heading assertion
 to the thesis h1 (dated comment at :157).

@@ -7,12 +7,12 @@
 export type ConstellationCategory =
   | "react" | "quality" | "release" | "guards" | "write" | "audit";
 
+export type ConstellationRole = "hub" | "precursor" | "sat" | "node";
+
 export type ConstellationNode = {
   readonly name: string;
   readonly cat: ConstellationCategory;
-  readonly hub?: true;
-  readonly sat?: true;
-  readonly precursor?: true;
+  readonly role: ConstellationRole;
 };
 
 export const CONSTELLATION_CATEGORIES = [
@@ -24,38 +24,51 @@ export const CONSTELLATION_CATEGORIES = [
   { key: "audit", label: "audit", count: 3 },
 ] as const satisfies readonly { key: ConstellationCategory; label: string; count: number }[];
 
-// Annotated (not `as const`) so optional hub/sat/precursor stay accessible on
-// every member; the geometry module reads those flags directly.
+type ConstellationPoint = { readonly x: number; readonly y: number };
+
+// The six category field centers, in the same object space as the machines.
+// geometry.ts anchors every field node and its registry labels here; dock.ts
+// weights the focused REGISTER condense from the same coordinates — one datum so
+// the field and the focused dock cannot drift apart.
+export const CONSTELLATION_CENTROIDS: Record<ConstellationCategory, ConstellationPoint> = {
+  react: { x: -2.55, y: 0.35 },
+  quality: { x: -0.35, y: 2.45 },
+  release: { x: 2.35, y: 1.35 },
+  guards: { x: 2.75, y: -0.95 },
+  write: { x: 1.05, y: -2.45 },
+  audit: { x: -1.75, y: -2.05 },
+};
+
 export const CONSTELLATION_NODES: readonly ConstellationNode[] = [
-  { name: "react-senior-guide", cat: "react", hub: true },
-  { name: "react-usecallback", cat: "react", sat: true },
-  { name: "react-usememo", cat: "react", sat: true },
-  { name: "react-usecontext", cat: "react", sat: true },
-  { name: "react-useref", cat: "react", sat: true },
-  { name: "react-useeffect", cat: "react", sat: true },
-  { name: "react-design-patterns", cat: "react", sat: true },
-  { name: "react-anti-patterns", cat: "react", sat: true },
-  { name: "react-guard", cat: "react" },
-  { name: "react-hook-authoring", cat: "react" },
-  { name: "react-hook-authoring-fix", cat: "react" },
-  { name: "anti-slop", cat: "quality" },
-  { name: "anti-slop-fix", cat: "quality" },
-  { name: "code-quality", cat: "quality" },
-  { name: "test-behavior-not-implementation", cat: "quality" },
-  { name: "release-audit", cat: "release" },
-  { name: "handoff-readiness", cat: "release" },
-  { name: "docs-deploy-readiness", cat: "release" },
-  { name: "security-surface-audit", cat: "release" },
-  { name: "jargon-leak", cat: "release" },
-  { name: "nextjs-guard", cat: "guards" },
-  { name: "nextjs-supabase-guard", cat: "guards" },
-  { name: "expo-bulletproof-structure", cat: "guards" },
-  { name: "sota-structure", cat: "guards" },
-  { name: "human-commit", cat: "write" },
-  { name: "humanize-readme", cat: "write" },
-  { name: "improve-prompt", cat: "write" },
-  { name: "deep-plan", cat: "write" },
-  { name: "convergence-loop", cat: "audit", precursor: true },
-  { name: "code-audit", cat: "audit", precursor: true },
-  { name: "audit-toolkit", cat: "audit", precursor: true },
+  { name: "react-senior-guide", cat: "react", role: "hub" },
+  { name: "react-usecallback", cat: "react", role: "sat" },
+  { name: "react-usememo", cat: "react", role: "sat" },
+  { name: "react-usecontext", cat: "react", role: "sat" },
+  { name: "react-useref", cat: "react", role: "sat" },
+  { name: "react-useeffect", cat: "react", role: "sat" },
+  { name: "react-design-patterns", cat: "react", role: "sat" },
+  { name: "react-anti-patterns", cat: "react", role: "sat" },
+  { name: "react-guard", cat: "react", role: "node" },
+  { name: "react-hook-authoring", cat: "react", role: "node" },
+  { name: "react-hook-authoring-fix", cat: "react", role: "node" },
+  { name: "anti-slop", cat: "quality", role: "node" },
+  { name: "anti-slop-fix", cat: "quality", role: "node" },
+  { name: "code-quality", cat: "quality", role: "node" },
+  { name: "test-behavior-not-implementation", cat: "quality", role: "node" },
+  { name: "release-audit", cat: "release", role: "node" },
+  { name: "handoff-readiness", cat: "release", role: "node" },
+  { name: "docs-deploy-readiness", cat: "release", role: "node" },
+  { name: "security-surface-audit", cat: "release", role: "node" },
+  { name: "jargon-leak", cat: "release", role: "node" },
+  { name: "nextjs-guard", cat: "guards", role: "node" },
+  { name: "nextjs-supabase-guard", cat: "guards", role: "node" },
+  { name: "expo-bulletproof-structure", cat: "guards", role: "node" },
+  { name: "sota-structure", cat: "guards", role: "node" },
+  { name: "human-commit", cat: "write", role: "node" },
+  { name: "humanize-readme", cat: "write", role: "node" },
+  { name: "improve-prompt", cat: "write", role: "node" },
+  { name: "deep-plan", cat: "write", role: "node" },
+  { name: "convergence-loop", cat: "audit", role: "precursor" },
+  { name: "code-audit", cat: "audit", role: "precursor" },
+  { name: "audit-toolkit", cat: "audit", role: "precursor" },
 ];

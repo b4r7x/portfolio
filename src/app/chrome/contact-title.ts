@@ -53,6 +53,7 @@ export function createContactGlyphTitle(element: HTMLHeadingElement): ContactTit
   layout.append(probe, layer);
   element.replaceChildren(semantic, layout);
   let disposed = false;
+  let lastResolved = Number.NaN;
 
   return {
     resize(): void {
@@ -72,6 +73,11 @@ export function createContactGlyphTitle(element: HTMLHeadingElement): ContactTit
     setProgress(progress: number, staticMotion: boolean): void {
       if (disposed) return;
       const resolved = staticMotion ? 1 : clamp(progress);
+      // The glyph styles are a pure function of the resolved progress, so a
+      // clamped terminal plateau (0 or 1) that repeats across scroll frames
+      // cannot produce a different frame — skip the loop until it moves again.
+      if (resolved === lastResolved) return;
+      lastResolved = resolved;
       glyphs.forEach((glyph, index) => {
         const path = TITLE_GLYPH_PATHS[index] ?? { x: 0, y: -220, rotation: 0, delay: 0 };
         const local = clamp((resolved - path.delay) / (1 - path.delay));

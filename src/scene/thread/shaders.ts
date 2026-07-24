@@ -1,4 +1,4 @@
-import { LANE_MIN, LANE_SPAN, RETURN_MAX, RETURN_SPAN } from "../machines/sample";
+import { LANE_MIN, LANE_SPAN, RETURN_MAX, RETURN_SPAN } from "../machines/wire-scales";
 
 const ATLAS_COLUMNS = 8;
 const ATLAS_ROWS = 8;

@@ -1,6 +1,6 @@
 import type { PortfolioDiagnostics } from "../shared/portfolio-diagnostics";
 
-export type SceneDiagnosticsOptions = {
+type SceneDiagnosticsOptions = {
   readonly target: Window;
   readonly enabled: boolean;
   readonly diagnostics: PortfolioDiagnostics;

@@ -1,15 +1,8 @@
-import type { MaterialPreviewMode } from "../material-preview";
-
-const MATERIAL_MODES = ["solid", "wire", "points", "glyphs"] as const;
+import { isMaterialPreviewMode, type MaterialPreviewMode } from "../../shared/material-preview";
 
 type MaterialInstrumentOptions = {
   readonly onChange: (mode: MaterialPreviewMode | null) => void;
 };
-
-function isMaterialMode(value: unknown): value is MaterialPreviewMode {
-  return typeof value === "string"
-    && MATERIAL_MODES.some((mode) => mode === value);
-}
 
 function requiredElement<T extends HTMLElement>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -74,7 +67,7 @@ export class MaterialInstrument {
     const entry = entries.find((candidate) => candidate.target === this.section);
     if (entry === undefined) return;
     this.sectionVisible = entry.isIntersecting && entry.intersectionRatio >= 0.18;
-    if (!this.sectionVisible) this.setPreview(null);
+    this.setPreview(this.lockedMode);
   };
 
   private readonly handlePointerOver = (event: PointerEvent): void => {
@@ -114,7 +107,7 @@ export class MaterialInstrument {
     if (!(target instanceof Element)) return null;
     const button = target.closest<HTMLButtonElement>("[data-material-mode]");
     const mode = button?.dataset.materialMode;
-    return isMaterialMode(mode) ? mode : null;
+    return isMaterialPreviewMode(mode) ? mode : null;
   }
 
   private setPreview(mode: MaterialPreviewMode | null): void {

@@ -1,0 +1,303 @@
+/* The organism ribbon sweeps the centre-right and passes through the vertical
+   read line, so every profile line is held inside the quiet left column
+   (< ~24vw) where the sheet never reaches. Copy stays crisp; geometry stays
+   intact behind it — no carved hole. */
+.chapter-copy--profile {
+  grid-column: 1 / span 6;
+  /* Pinned about beat (desktop, user-directed 2026-07-17): the copy pins so
+     the whole desktop about journey reveals in place — same sticky grammar as
+     the instrument beat. The composition (record left, geometry right) is
+     unchanged; only the reveal grammar. Mobile overrides top to 0. */
+  position: sticky;
+  top: 18svh;
+  align-self: start;
+  max-width: 33rem;
+}
+
+#about .profile-summary {
+  max-width: 20rem;
+}
+
+.chapter-copy--instrument {
+  position: sticky;
+  top: 31svh;
+  grid-column: 1 / span 4;
+  align-self: start;
+}
+
+/* The runway wrapper is the copy's sticky containing block on BOTH profiles —
+   a sticky grid child would constrain against the whole section's content box
+   (both rows), never unpinning before the ending runway ends. Block flow (the
+   mobile lesson): a plain block parent is the portable sticky container across
+   engines. Still a grid ITEM of the section (row 1, left five columns) — only
+   its own child layout changes. */
+.contact-runway {
+  display: block;
+  grid-row: 1;
+  grid-column: 1 / span 5;
+}
+
+.chapter-copy--contact {
+  /* Pinned beat (desktop, user-directed 2026-07-17): the copy reveals in place
+     at the lower-middle, holds while the trefoil erodes (CONTACT_COPY_HOLD),
+     and releases before the footer. Mobile overrides top to hang it lower. */
+  position: sticky;
+  top: calc(50svh - 8rem);
+  z-index: 3;
+}
+
+.meta {
+  margin: 0 0 1.05rem;
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  line-height: 1.45;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.58;
+}
+
+h1,
+h2,
+p {
+  text-wrap: pretty;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-weight: 460;
+  letter-spacing: -0.055em;
+}
+
+h1 {
+  font-size: clamp(3.5rem, 7vw, 6.8rem);
+  line-height: 0.82;
+}
+
+/* #hero-title is now the display thesis; its type is owned by .hero-headline. */
+
+h2 {
+  max-width: 10ch;
+  font-size: clamp(2.35rem, 3.7vw, 3.65rem);
+  line-height: 0.96;
+}
+
+#form-title {
+  max-width: 12ch;
+}
+
+/* The facts read as a git-style profile record: a ref line, a hairline, then
+   diff `+` rows aligning marker / key / value. Same diff-registry voice as the
+   hero spec, one column so it stays in the quiet left band. Muting is opacity,
+   not colour, so it composites the same as the difference-blended copy. */
+.profile-record {
+  max-width: 20rem;
+  margin-top: clamp(2.75rem, 6vw, 4.75rem);
+}
+
+.profile-record__ref {
+  margin: 0 0 0.7rem;
+  font: 0.6rem / 1.45 var(--mono);
+  letter-spacing: 0.055em;
+  opacity: 0.46;
+}
+
+.profile-facts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  max-width: none;
+  margin: 0;
+  border-top: 1px solid rgb(255 255 255 / 22%);
+}
+
+.profile-facts > div {
+  display: grid;
+  grid-template-columns: 1.1rem 4.6rem 1fr;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+
+.profile-facts > div::before {
+  content: "+";
+  grid-column: 1;
+  font: 0.68rem / 1.5 var(--mono);
+  opacity: 0.4;
+}
+
+.profile-facts dt,
+.profile-facts dd {
+  margin: 0;
+}
+
+.profile-facts dt {
+  grid-column: 2;
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.03em;
+  opacity: 0.5;
+}
+
+.profile-facts dd {
+  grid-column: 3;
+  font: 0.73rem / 1.5 var(--mono);
+  letter-spacing: 0.005em;
+}
+
+.material-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: clamp(3rem, 8vw, 6rem);
+}
+
+.material-switcher button {
+  min-height: 2.75rem;
+  padding: 0.7rem 0.9rem;
+  color: var(--page-fg);
+  border: 1px solid rgb(255 255 255 / 42%);
+  background: transparent;
+  font: 0.61rem / 1 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    color var(--motion-ink),
+    background-color var(--motion-ink),
+    border-color var(--motion-ink);
+}
+
+.material-switcher button:hover,
+.material-switcher button:focus-visible,
+.material-switcher button[aria-pressed="true"] {
+  color: #000;
+  border-color: #fff;
+  background: #fff;
+}
+
+.material-switcher button:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: 0.25rem;
+}
+
+.material-switcher button:disabled {
+  color: var(--page-fg);
+  border-color: currentColor;
+  background: transparent;
+  cursor: default;
+  opacity: 0.28;
+}
+
+.chapter-copy > p:not(.meta),
+.profile-statement > p:not(.meta),
+.work-intro > p:not(.meta) {
+  max-width: 27rem;
+  margin: 1.5rem 0 0;
+  font-size: clamp(1rem, 1.25vw, 1.18rem);
+  line-height: 1.48;
+  letter-spacing: -0.015em;
+}
+
+/* The live status is a direct paragraph child of the instrument copy, so it
+   matches the generic paragraph rule above at equal specificity. Ordered after
+   that group, this precise selector wins on source order — the compact mono
+   readout holds without escalating importance. */
+.chapter-copy > p.material-switcher__status {
+  margin-top: 0.85rem;
+  font: 0.58rem / 1.4 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.48;
+}
+
+.lede {
+  margin: 0;
+  max-width: 17ch;
+  font-family: "Geist Variable", "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  font-weight: 340;
+  font-size: clamp(1.875rem, 3.2vw, 3rem);
+  line-height: 1.14;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+/* Instrument tags on the black stage: quiet white mono labels. The move-pointer
+   prompt only appears where the pointer trail is actually live. */
+.stage-tag {
+  position: absolute;
+  z-index: 4;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.66);
+  pointer-events: none;
+}
+
+.stage-tag--pointer {
+  right: 4vw;
+  top: 47vh;
+  transition: opacity 0.6s ease;
+}
+
+html:not([data-trail-mode="interactive"]) .stage-tag--pointer {
+  display: none;
+}
+
+/* White under difference — the same per-pixel inversion as .scroll-rail — so
+   the cue reads as ink once the paper panel sweeps full-bleed beneath it. */
+.scroll-cue {
+  position: fixed;
+  right: 3.2vw;
+  bottom: 4.6vh;
+  z-index: 4;
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  margin: 0;
+  color: #fff;
+  mix-blend-mode: difference;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: opacity 0.6s ease;
+}
+
+.scroll-cue i {
+  display: block;
+  width: 3.25rem;
+  height: 1px;
+  background: currentColor;
+  animation: scroll-line 1.8s ease-in-out infinite;
+}
+
+@keyframes scroll-line {
+  50% {
+    transform: scaleX(0.32);
+    transform-origin: right;
+  }
+}
+
+/* Fixed = stationary; the ×4 steepened curve retires the cue in place within
+   the first ~350px of scroll (--hero-exit ~0.14), as soon as scrolling is
+   demonstrated, instead of riding the inversion stage out half-faded. */
+html[data-experience-ready="true"] .scroll-cue {
+  opacity: calc(1 - min(1, var(--hero-exit, 0) * 4));
+}
+
+/* Final beat: the scroll cue and the move-pointer tag are held out through the
+   whole print run and only fade in once the page has set (data-intro-state
+   flips to "settled" at the timeline's end), so the invitation to move arrives
+   last, after the copy. */
+html[data-intro-state="armed"] .scroll-cue,
+html[data-intro-state="storm"] .scroll-cue,
+html[data-intro-state="printing"] .scroll-cue,
+html[data-intro-state="armed"] .stage-tag--pointer,
+html[data-intro-state="storm"] .stage-tag--pointer,
+html[data-intro-state="printing"] .stage-tag--pointer {
+  opacity: 0;
+}
+

@@ -2,20 +2,20 @@ import { PROJECTS, type ProjectSlug } from "../shared/projects";
 
 const HISTORY_ENTRY_VERSION = 1;
 
-export type Route =
+type Route =
   | { readonly kind: "index" }
   | { readonly kind: "case"; readonly project: ProjectSlug };
 
 type CaseEntrySource = "direct" | "pushed";
 
-export type IndexHistoryEntry = {
+type IndexHistoryEntry = {
   readonly version: 1;
   readonly kind: "index";
   readonly scrollY: number;
   readonly focusProject: ProjectSlug | null;
 };
 
-export type CaseHistoryEntry = {
+type CaseHistoryEntry = {
   readonly version: 1;
   readonly kind: "case";
   readonly project: ProjectSlug;
@@ -23,28 +23,18 @@ export type CaseHistoryEntry = {
   readonly source: CaseEntrySource;
 };
 
-export type HistoryEntry = IndexHistoryEntry | CaseHistoryEntry;
+type HistoryEntry = IndexHistoryEntry | CaseHistoryEntry;
 
-export type CreateIndexEntryInput = {
+type CreateIndexEntryInput = {
   readonly scrollY: number;
   readonly focusProject?: ProjectSlug | null;
 };
 
-export type CreateCaseEntryInput = {
+type CreateCaseEntryInput = {
   readonly project: ProjectSlug;
   readonly returnY: number;
   readonly source: CaseEntrySource;
 };
-
-export type NavigationClick = Pick<
-  MouseEvent,
-  | "altKey"
-  | "button"
-  | "ctrlKey"
-  | "defaultPrevented"
-  | "metaKey"
-  | "shiftKey"
->;
 
 export function isProjectSlug(value: unknown): value is ProjectSlug {
   return (
@@ -64,24 +54,10 @@ export function parseRoute(url: URL): Route {
   return { kind: "index" };
 }
 
-export function buildProjectUrl(
-  project: ProjectSlug,
-  source: URL = new URL(window.location.href),
-): URL {
-  const destination = new URL(source.href);
-  destination.searchParams.set("project", project);
-  destination.hash = "";
-  return destination;
-}
-
 export function createIndexEntry({
   scrollY,
   focusProject = null,
 }: CreateIndexEntryInput): IndexHistoryEntry {
-  if (focusProject !== null && !isProjectSlug(focusProject)) {
-    throw new TypeError("focusProject must be a known project slug or null");
-  }
-
   return {
     version: HISTORY_ENTRY_VERSION,
     kind: "index",
@@ -95,13 +71,6 @@ export function createCaseEntry({
   returnY,
   source,
 }: CreateCaseEntryInput): CaseHistoryEntry {
-  if (!isProjectSlug(project)) {
-    throw new TypeError("project must be a known project slug");
-  }
-  if (!isCaseEntrySource(source)) {
-    throw new TypeError("source must be direct or pushed");
-  }
-
   return {
     version: HISTORY_ENTRY_VERSION,
     kind: "case",
@@ -163,17 +132,6 @@ export function parseHistoryState(state: unknown): HistoryEntry | null {
   }
 
   return null;
-}
-
-export function isUnmodifiedPrimaryClick(event: NavigationClick): boolean {
-  return (
-    event.button === 0 &&
-    !event.defaultPrevented &&
-    !event.altKey &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.shiftKey
-  );
 }
 
 function isCaseEntrySource(value: unknown): value is CaseEntrySource {

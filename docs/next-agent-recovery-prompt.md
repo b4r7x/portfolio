@@ -180,12 +180,12 @@ Then run the affected browser files:
 
 ```bash
 pnpm exec playwright test \
-  tests/e2e/glyph-contour.spec.ts \
-  tests/e2e/glyph-contour-visual.spec.ts \
-  tests/e2e/trail-isolation.spec.ts \
-  tests/e2e/regressions.spec.ts \
-  tests/e2e/case-studies.spec.ts \
-  tests/e2e/patch-current.spec.ts
+  testing/e2e/glyph-contour.spec.ts \
+  testing/e2e/glyph-contour-visual.spec.ts \
+  testing/e2e/trail-isolation.spec.ts \
+  testing/e2e/regressions.spec.ts \
+  testing/e2e/case-studies.spec.ts \
+  testing/e2e/patch-current.spec.ts
 ```
 
 Required visual checks at 1440 × 900 and 390 × 844:

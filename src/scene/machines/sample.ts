@@ -4,17 +4,28 @@ import { sampleDiffraction } from "./diffraction";
 import { sampleReactor } from "./reactor";
 import { sampleRelay } from "./relay";
 
-export const LANE_MIN = -3.6;
-export const LANE_SPAN = 5.8;
-export const RETURN_MAX = 1.55;
-export const RETURN_SPAN = 5.15;
-
 const SAMPLERS = {
   diffraction: sampleDiffraction,
   relay: sampleRelay,
   reactor: sampleReactor,
   constellation: sampleConstellation,
 } satisfies Readonly<Record<MachineKind, MachineSampler>>;
+
+function rejectSamplerPointsOutsideGrid(
+  strand: number,
+  sample: number,
+  strands: number,
+  samples: number,
+): void {
+  if (
+    strand < 0
+    || sample < 0
+    || strand >= strands
+    || sample >= samples
+  ) {
+    throw new RangeError("sampler point outside the grid");
+  }
+}
 
 export function sampleMachine(
   kind: MachineKind,
@@ -24,5 +35,6 @@ export function sampleMachine(
   strands: number,
   samples: number,
 ): MachineSample {
+  rejectSamplerPointsOutsideGrid(strand, sample, strands, samples);
   return SAMPLERS[kind](strand, sample, strands, samples, focused);
 }

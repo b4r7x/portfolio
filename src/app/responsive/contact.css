@@ -1,0 +1,110 @@
+@media (max-width: 52rem) {
+  .case-view__step-panel {
+    min-height: 12rem;
+    margin-top: 3rem;
+    /* The strip's track hairline is the section's one line — the bay frame
+       is desktop grammar. */
+    padding: 1.2rem 0 0;
+    border: 0;
+  }
+
+  .case-view__bay-nav {
+    margin-bottom: 1.6rem;
+  }
+
+  .case-view__bay-arrow {
+    display: grid;
+    place-items: center;
+    width: 2.75rem; /* 44px hit target */
+    height: 2.75rem;
+    margin: -0.75rem 0; /* vertical bleed only — targets never overlap */
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: rgb(255 255 255 / 66%);
+    font: 0.9rem / 1 var(--mono);
+    cursor: pointer;
+    transition: color var(--motion-ink);
+  }
+
+  .case-view__bay-arrow:first-of-type {
+    margin-left: auto;
+  }
+
+  .case-view__bay-arrow:last-of-type {
+    margin-right: -0.8rem; /* glyph optically meets panel padding, hit area kept */
+  }
+
+  .case-view__bay-arrow:hover,
+  .case-view__bay-arrow:focus-visible {
+    color: #fff;
+  }
+
+  .case-view__bay-arrow:focus-visible {
+    outline: 1px solid #fff;
+    outline-offset: 0.25rem;
+  }
+
+  /* After :hover — same specificity, the cascade keeps clamped ends dim. */
+  .case-view__bay-arrow[aria-disabled="true"] {
+    color: rgb(255 255 255 / 22%);
+    cursor: default;
+  }
+
+  .case-view__decision-list {
+    display: block;
+  }
+
+  /* Single column has no shared baseline row — no reserved second line. */
+  .case-view__decision h4 {
+    min-height: 0;
+  }
+
+  .case-view__decision + .case-view__decision {
+    margin-top: 2.5rem;
+  }
+
+  .case-view__decision > p:first-child {
+    margin-bottom: 1.5rem;
+  }
+
+  .case-view__limits {
+    display: block;
+  }
+
+  #case-limits {
+    margin-top: 1.5rem;
+  }
+
+  .case-view__footer-links {
+    flex-direction: column;
+    align-items: start;
+    gap: 2rem;
+  }
+
+  /* One seam width in the stack: the next-case rule and the handoff meter
+     both run edge to edge, label left / name+arrow right on the spread. */
+  .case-view__next-link {
+    display: flex;
+    width: 100%;
+  }
+
+  /* Contact copy appears IN PLACE (2026-07-17): sticky inside the runway
+     wrapper (row 1), hanging at the lower third — clear of the ending stage
+     band above — so "Still here?" prints, stands ~1.3 viewports while the
+     trefoil erodes and the deer condenses, and only then rides out. The
+     journey fade runs on the measured pin window (main.ts measureJourney),
+     so the copy is invisible during both rides. Row 2 keeps the copy-free
+     exit runway, +8rem so the copy box clears the viewport top with the same
+     tail ahead of the footer reveal as before. overflow: clip because a
+     hidden-overflow section is a scroll container and would eat the pin. */
+  .chapter--contact {
+    /* Row 1 grew 36rem -> 52rem (2026-07-17): the runway now opens with a
+       copy-free erosion beat (CONTACT_COPY_HOLD in main.ts) before "Still
+       here?" prints, and the copy still needs its ~1.3-viewport stand. */
+    grid-template-rows:
+      calc(100svh + 52rem)
+      max(4rem, calc(100svh - var(--footer-reveal) + 12rem));
+    overflow: clip;
+  }
+}

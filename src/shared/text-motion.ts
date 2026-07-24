@@ -30,11 +30,9 @@ export function bindGlyphRoll(
   const original = element.textContent ?? "";
   const control = pinLabel ? element.closest<HTMLElement>("a, button, summary") : null;
   let installedLabel = false;
-  if (control !== null) {
-    if (control !== null && !control.hasAttribute("aria-label")) {
-      control.setAttribute("aria-label", original);
-      installedLabel = true;
-    }
+  if (control !== null && !control.hasAttribute("aria-label")) {
+    control.setAttribute("aria-label", original);
+    installedLabel = true;
   }
   let frame: number | null = null;
 
@@ -49,6 +47,10 @@ export function bindGlyphRoll(
     if (reducedMotion.matches) return;
     const started = performance.now();
     const draw = (timestamp: number): void => {
+      if (reducedMotion.matches) {
+        stop();
+        return;
+      }
       const elapsed = timestamp - started;
       element.textContent = Array.from(original, (character, index) => {
         if (character === " ") return character;
@@ -131,6 +133,11 @@ export function createDecode(
       : options.charMs ?? 24;
     const started = performance.now();
     const draw = (timestamp: number): void => {
+      if (reducedMotion.matches) {
+        settle(text);
+        onSettle?.();
+        return;
+      }
       const elapsed = timestamp - started;
       element.textContent = Array.from(text, (character, position) => {
         if (character === " ") return character;

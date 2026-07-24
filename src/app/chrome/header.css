@@ -1,0 +1,149 @@
+
+.site-header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 4.75rem;
+  padding: 0 var(--edge);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: opacity 0.5s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-case-open="true"] .site-header {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Header entrance (user note 2026-07-14): the header is held below its resting
+   line through the whole print run and slides up into place as the final beat
+   once the page has set (data-intro-state flips to "settled" at the timeline
+   end), just after the copy typeset and with the scroll cue. Only the transient
+   run states hide it, and the hide itself is instant (under the loader) — the
+   entrance transition plays only on the way into "settled". So no-JS (attribute
+   absent), fallback, reduced motion, and every settle-on-load abort
+   (deep-linked case, already-scrolled) render straight into the visible header
+   with no slide. Transform/opacity only, to stay compatible with the header's
+   difference compositing. */
+/* Desktop only: the mobile entrance is the lightweight staged copy reveal, and
+   holding the header there breaks layout guarantees mid-glide (a programmatic
+   scroll settles the intro and the header would still be sliding while the
+   project sections measure themselves against its bottom edge — caught by
+   regressions.spec.ts:261 on 2026-07-14). */
+@media (min-width: 52.01rem) {
+  html[data-intro-state="storm"]:not([data-experience-ready="fallback"]) .site-header,
+  html[data-intro-state="printing"]:not([data-experience-ready="fallback"]) .site-header {
+    opacity: 0;
+    transform: translateY(0.8rem);
+    pointer-events: none;
+    transition: none;
+  }
+
+  html[data-intro-state="settled"] .site-header {
+    transition-delay: 0.15s;
+  }
+}
+
+/* 2026-07-15 (phase A): the case view is transparent (the dim machine shows
+   through), so the fixed main-page scroll cue leaked into a deep-linked case
+   (main still at scroll 0 → --hero-exit 0 → the ready rule below kept it at
+   opacity 1). Pin both attributes so the intended hide outranks that rule. */
+html[data-case-open="true"][data-experience-ready="true"] .scroll-cue {
+  opacity: 0;
+}
+
+.site-mark {
+  justify-self: start;
+  color: var(--page-fg);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.site-mark__viewport {
+  display: grid;
+  width: 6.5ch;
+  height: 1.2em;
+  overflow: hidden;
+}
+
+.site-mark__handle,
+.site-mark__name {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--motion-ink),
+    transform var(--motion-structural);
+}
+
+.site-mark__name {
+  opacity: 0;
+  transform: translateY(115%);
+}
+
+html[data-chrome-name="human"] .site-mark__handle,
+.site-mark:hover .site-mark__handle,
+.site-mark:focus-visible .site-mark__handle {
+  opacity: 0;
+  transform: translateY(-115%);
+}
+
+html[data-chrome-name="human"] .site-mark__name,
+.site-mark:hover .site-mark__name,
+.site-mark:focus-visible .site-mark__name {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* The label spans the full header and the separator's column centers on the
+   viewport, not the seam — with the 38vw split the label sits on the black
+   stage and difference resolves it white; anchoring it to the seam read as an
+   accident (user note 2026-07-14). Equal flexible side tracks land the "/"
+   box's center exactly on 50vw regardless of edge padding or font metrics
+   (the absolute grid spans the full header, so the earlier calc() against
+   --edge sat 57px left of center — measured 2026-07-14). */
+.site-state {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  margin: 0;
+  color: var(--page-fg);
+  pointer-events: none;
+}
+
+/* Dim the labels individually, never the shared parent: any alpha on the
+   separator dilutes the difference blend into gray on both sides of the
+   seam instead of cutting pure white / pure ink. */
+.site-state > [data-chrome-section] {
+  justify-self: end;
+  opacity: 0.68;
+}
+
+.site-state > [data-chrome-mode] {
+  justify-self: start;
+  opacity: 0.68;
+}
+
+/* The split hero puts an opaque paper panel under the fixed header's left
+   half. Children cannot blend through the fixed header's stacking context,
+   so the whole header difference-composites against the page; white source
+   text then resolves dark over paper and white over black, on every tone. */
+.site-header {
+  mix-blend-mode: difference;
+}
+
+.site-mark,
+.site-state,
+.site-index__toggle {
+  color: #fff;
+}
+
+.site-state__separator {
+  padding: 0 0.55rem;
+}
+

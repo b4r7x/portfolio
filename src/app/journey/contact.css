@@ -1,0 +1,33 @@
+.text-link,
+.project__link {
+  display: inline-flex;
+  gap: 0.65rem;
+  align-items: center;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--page-fg);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.chapter--contact {
+  /* Contact copy is a pinned beat on desktop too (user-directed 2026-07-17):
+     row 1 grows into a tall runway so the copy pins and reveals in place —
+     "Still here?" prints once the reactor erosion is underway (CONTACT_COPY_HOLD
+     in main.ts) and releases into the copy-free exit runway (row 2). overflow:
+     clip, not hidden — a hidden-overflow section is a scroll container that
+     would eat the pin. */
+  grid-template-rows:
+    calc(100svh + 28rem)
+    max(4rem, calc(100svh - var(--footer-reveal) + 4rem));
+  min-height: 108svh;
+  overflow: clip;
+  padding-bottom: 0;
+}
+
+[data-dom-glyphs] {
+  position: relative;
+  white-space: nowrap;
+}
+

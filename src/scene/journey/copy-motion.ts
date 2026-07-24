@@ -55,7 +55,7 @@ function isMobileProfile(): boolean {
   return mobileProfile?.matches ?? false;
 }
 
-export type JourneyCopyMotion = {
+type JourneyCopyMotion = {
   readonly opacity: number;
   readonly offsetY: number;
   // True until the latched settle rests at its target. The tween is
@@ -96,6 +96,15 @@ export function setJourneyPinWindows(
 // multiplies the body opacity in main.ts and webgl-copy.ts. No registered
 // window means pass-through: desktop, fallback and the pre-ready boot read
 // every page at full ink.
+// The about hold has exactly two pages. A page key is validated at the DOM
+// boundary (parseJourneyPage); unknown markup falls through to full ink rather
+// than silently gating the mask on a window that can never exist.
+export type JourneyPage = "statement" | "record";
+
+export function parseJourneyPage(value: string | null | undefined): JourneyPage | null {
+  return value === "statement" || value === "record" ? value : null;
+}
+
 let pageWindows: ReadonlyMap<string, JourneyPinWindow> = new Map();
 
 export function setJourneyPageWindows(
@@ -161,7 +170,7 @@ export function resolveJourneyCopyMotion(
 export function resolveJourneyPageMotion(
   position: number,
   journeyIndex: number,
-  page: string,
+  page: JourneyPage,
   now = performance.now(),
 ): JourneyCopyMotion {
   const key = `${journeyIndex}:${page}`;

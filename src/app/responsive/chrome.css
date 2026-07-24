@@ -1,0 +1,158 @@
+@media (max-width: 52rem) {
+  :root {
+    /* 20rem min (was 24rem): keeps the reveal short on short phones. The
+       animal's ending stage is measured from the colophon's real position
+       (main.ts layoutGlyphDeer), so the floor can never collide them. */
+    --footer-floor: clamp(20rem, 55svh, 30rem);
+  }
+
+  /* The mobile header speaks the same difference grammar as desktop
+     (transparent, mix-blend-mode:difference, white children) — the opaque
+     strip is retired. The 4.75rem box is unchanged: copy clearances and the
+     ending diff pin depend on it. */
+  .site-header {
+    grid-template-columns: 1fr auto;
+  }
+
+  .site-state {
+    display: none;
+  }
+
+  .site-index {
+    grid-column: auto;
+  }
+
+  .site-index__overlay {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+    gap: 2.2rem;
+    align-items: end;
+    padding: 5.5rem var(--edge) 2.2rem;
+  }
+
+  .site-index__nav {
+    order: -1;
+    align-self: center;
+  }
+
+  .site-index__nav a {
+    grid-template-columns: 2.6rem minmax(0, 1fr);
+    gap: 0.9rem;
+    padding-inline: 0.6rem;
+  }
+
+  .site-index__spec-hunk,
+  .site-index__spec-hint {
+    display: none;
+  }
+
+  .site-index__spec-note {
+    min-height: 0;
+    margin-top: 0.9rem;
+  }
+
+  .chapter {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    min-height: 118svh;
+  }
+
+  .chapter-copy {
+    z-index: 3;
+    max-width: 22rem;
+  }
+
+  .chapter-copy--hero,
+  .chapter-copy--profile,
+  .chapter-copy--instrument,
+  .contact-runway {
+    grid-column: 1 / -1;
+  }
+
+  /* Stacked hero on ONE ground (user-directed 2026-07-17): copy block first,
+     the deer band below, both on the shared black stage — the paper copy
+     sheet is retired, and the black→paper change is the existing scroll
+     inversion instead of a static split. The section runs a fifth of a
+     viewport past one screen: that runway is the pinned copy's release travel
+     (it fades in place before the section unpins), not bottom padding. */
+  .chapter--hero {
+    flex-direction: column;
+    min-height: 120svh;
+    padding: 0;
+  }
+
+  /* The stacked hero section is taller than one viewport (the copy pins over a
+     half-viewport release runway), so the desktop bottom-of-section anchor
+     pushed the cue below the fold — it only scrolled into view mid-band,
+     floating over the deer. Anchor it inside the FIRST viewport instead,
+     present from the start. */
+  .scroll-cue {
+    top: calc(100svh - 3.4rem);
+    bottom: auto;
+  }
+
+  .hero-panel {
+    display: none;
+  }
+
+  /* Stacked hero has no paper column to print across and no black stage to frame,
+     so the press theatrics never run on mobile. */
+  .print-edge,
+  .registration {
+    display: none;
+  }
+
+  /* The copy joins the journey difference grammar here (the desktop column
+     keeps its literal ink-on-paper): white source ink over the black stage,
+     resolving to dark the moment the inversion flips the page to paper — no
+     tone can ever collide, even mid-flip or under reduced motion. */
+  .chapter-copy--hero {
+    align-self: stretch;
+    width: 100%;
+    max-width: none;
+    color: #fff;
+    mix-blend-mode: difference;
+    /* Pinned beat (about/instrument sticky grammar): the copy holds through
+       the section's release runway and its journey window fades it in place
+       before the page flips to paper — it never rides out under the moving
+       band. Unconditional, like the other sticky beats. */
+    position: sticky;
+    top: 0;
+  }
+
+  /* The column's ink ladder, re-based on the white source ink. */
+  .hero-eyebrow {
+    color: rgb(255 255 255 / 0.62);
+  }
+
+  .hero-lede {
+    color: rgb(255 255 255 / 0.86);
+  }
+
+  .hero-qualifier {
+    color: rgb(255 255 255 / 0.56);
+  }
+
+  /* The stacked hero drops the footer rule: with the readout collapsed up
+     against the mantra it read as an underline, not the desktop paper seam. */
+  .hero-instrument {
+    border-top: 0;
+    color: rgb(255 255 255 / 0.78);
+  }
+
+  /* White source ink under difference selects like every other journey copy:
+     the global page swap, not the desktop column's literal ink/paper pair. */
+  .chapter-copy--hero ::selection {
+    color: var(--page-bg);
+    background: color-mix(in srgb, var(--page-fg) 99%, transparent);
+  }
+
+  .hero-copy {
+    height: auto;
+    padding: 6.5rem var(--edge) 1.6rem;
+  }
+
+  /* No chroma on mobile: the CMYK ghost stage never plays. */
+  .ghost {
+    display: none;
+  }
+}

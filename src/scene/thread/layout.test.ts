@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PROJECTS } from "../../shared/projects";
 import {
   createVisualStateLayout,
   createVisualStateManifest,
   expandVisualStateValues,
 } from "./layout";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("createVisualStateLayout", () => {
   it("adds journey and routed case states for every project", () => {
@@ -55,5 +60,19 @@ describe("createVisualStateLayout", () => {
 
   it("rejects an incomplete reference palette", () => {
     expect(() => expandVisualStateValues(["only-zero"], [0, 2])).toThrow(RangeError);
+  });
+
+  it("includes constellation in the production visual manifest", () => {
+    const manifest = createVisualStateManifest(PROJECTS);
+    const constellationIndex = PROJECTS.findIndex(
+      (project) => project.visual.kind === "constellation",
+    );
+    expect(constellationIndex).toBeGreaterThanOrEqual(0);
+    const journeyState = manifest.layout.journeyState(constellationIndex);
+    const caseState = manifest.layout.caseState(constellationIndex);
+    expect(manifest.referenceStateIndices[journeyState]).toBe(11);
+    expect(manifest.referenceStateIndices[caseState]).toBe(12);
+    expect(manifest.statesForKind("constellation")).toContain(journeyState);
+    expect(manifest.statesForKind("constellation")).toContain(caseState);
   });
 });

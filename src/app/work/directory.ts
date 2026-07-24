@@ -7,10 +7,10 @@ export type WorkReadout = {
   readonly caption: HTMLElement;
 };
 
-export type DisposableHandle = { dispose(): void };
+type DisposableHandle = { dispose(): void };
 
 function randomGlyph(): string {
-  return DECODE_GLYPHS[Math.floor(Math.random() * DECODE_GLYPHS.length)] ?? "#";
+  return DECODE_GLYPHS.charAt(Math.floor(Math.random() * DECODE_GLYPHS.length));
 }
 
 function closestRow(target: EventTarget | null): HTMLElement | null {
@@ -24,9 +24,9 @@ export function createWorkDirectory(
 ): DisposableHandle {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const hoverCapable = window.matchMedia("(hover: hover)");
-  const ownsHoverListeners = hoverCapable.matches;
   let decodeFrame = 0;
   let activeRow: HTMLElement | null = null;
+  let hoverAttached = false;
   let disposed = false;
 
   const setGlyphs = (value: string): void => {
@@ -44,7 +44,7 @@ export function createWorkDirectory(
       const revealed = Math.floor(progress * phrase.length);
       let output = "";
       for (let index = 0; index < phrase.length; index += 1) {
-        const character = phrase[index] ?? "";
+        const character = phrase.charAt(index);
         output += index < revealed || character === "/" || character === " "
           ? character
           : randomGlyph();
@@ -90,23 +90,51 @@ export function createWorkDirectory(
     const next = event.relatedTarget;
     if (!(next instanceof Node) || !directory.contains(next)) clear();
   };
-
-  if (ownsHoverListeners) {
+  const attachHover = (): void => {
+    if (hoverAttached) return;
+    hoverAttached = true;
     directory.addEventListener("pointerover", onPointerOver);
     directory.addEventListener("pointerleave", clear);
-  }
+  };
+  const detachHover = (): void => {
+    if (!hoverAttached) return;
+    hoverAttached = false;
+    directory.removeEventListener("pointerover", onPointerOver);
+    directory.removeEventListener("pointerleave", clear);
+  };
+  // A live preference flip must settle the decode to its final state; a CSS
+  // media rule cannot cancel this scripted RAF.
+  const onReducedMotionChange = (event: MediaQueryListEvent): void => {
+    if (!event.matches) return;
+    cancelAnimationFrame(decodeFrame);
+    setGlyphs(activeRow === null ? RESTING_GLYPHS : activeRow.dataset.readoutPhrase ?? "");
+  };
+  // Hover capability can change in-session (hybrid/device-mode). Detach the
+  // pointer handlers when it is lost and drop a hover-only activation, but keep
+  // a keyboard focus that still owns the row.
+  const onHoverCapabilityChange = (event: MediaQueryListEvent): void => {
+    if (event.matches) {
+      attachHover();
+      return;
+    }
+    detachHover();
+    if (activeRow !== null && activeRow !== document.activeElement) clear();
+  };
+
+  if (hoverCapable.matches) attachHover();
   directory.addEventListener("focusin", onFocusIn);
   directory.addEventListener("focusout", onFocusOut);
+  reducedMotion.addEventListener("change", onReducedMotionChange);
+  hoverCapable.addEventListener("change", onHoverCapabilityChange);
   setGlyphs(RESTING_GLYPHS);
 
   return {
     dispose(): void {
       if (disposed) return;
       disposed = true;
-      if (ownsHoverListeners) {
-        directory.removeEventListener("pointerover", onPointerOver);
-        directory.removeEventListener("pointerleave", clear);
-      }
+      reducedMotion.removeEventListener("change", onReducedMotionChange);
+      hoverCapable.removeEventListener("change", onHoverCapabilityChange);
+      detachHover();
       directory.removeEventListener("focusin", onFocusIn);
       directory.removeEventListener("focusout", onFocusOut);
       clear();

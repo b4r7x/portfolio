@@ -1,0 +1,363 @@
+/* Section rhythm: one fixed 9rem slot gap between devices (--case-slot) —
+   air is authored per-slot, replacing the old viewport-relative accidents.
+   Each section repeats the master template so its tracks coincide. */
+.case-view__registry,
+.case-view__system,
+.case-view__decisions {
+  display: grid;
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
+  margin-top: var(--case-slot);
+}
+
+/* Findings / skill registry: one interaction (roving tablist + detail panel)
+   for Diffgazer's five lenses on this repo and the nuke-skills kit. */
+.case-view__registry[hidden] {
+  display: none;
+}
+
+.case-view__registry-body {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
+  row-gap: 0;
+}
+
+.case-view__registry-list {
+  grid-column: 2 / 9;
+  align-self: start;
+  border-top: 1px solid var(--case-rule);
+}
+
+.case-view__registry-row {
+  display: grid;
+  grid-template-columns: 3.2rem 8rem 1fr;
+  grid-template-areas:
+    "tag head loc"
+    "tag title title";
+  gap: 0.35rem 1rem;
+  align-items: baseline;
+  width: 100%;
+  padding: 1.05rem 0.4rem 1.05rem 0;
+  color: rgb(255 255 255 / 66%);
+  border: 0;
+  border-bottom: 1px solid var(--case-hair);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color var(--motion-ink),
+    background var(--motion-ink),
+    padding-left var(--motion-structural);
+}
+
+.case-view__registry-tag {
+  grid-area: tag;
+  font: 0.6rem / 1.3 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.case-view__registry-head {
+  grid-area: head;
+  font: 0.74rem / 1.2 var(--mono);
+  letter-spacing: 0.02em;
+}
+
+.case-view__registry-title-line {
+  grid-area: title;
+  max-width: 68ch;
+  font-size: 0.94rem;
+  line-height: 1.32;
+  letter-spacing: -0.01em;
+}
+
+.case-view__registry-loc {
+  grid-area: loc;
+  overflow: hidden;
+  font: 0.6rem / 1.3 var(--mono);
+  letter-spacing: 0.01em;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.62;
+}
+
+.case-view__registry-row:hover,
+.case-view__registry-row:focus-visible,
+.case-view__registry-row[aria-selected="true"] {
+  color: #fff;
+}
+
+.case-view__registry-row[aria-selected="true"] {
+  padding-left: 0.85rem;
+  background: rgb(255 255 255 / 4%);
+  box-shadow: inset 2px 0 #fff;
+}
+
+.case-view__registry-row:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: -1px;
+}
+
+/* The skills registry's mono heads (react-hook-authoring-fix) wrap to three
+   lines in the findings kind's 8rem column — give them a wider one. */
+#case-registry[data-registry-kind="skills"] .case-view__registry-row {
+  grid-template-columns: 3.2rem 12rem 1fr;
+}
+
+/* Pinned against the .case-view scrollport while the long list column scrolls:
+   the containing grid row ends with the list, so the panel parks at the body's
+   bottom edge and can never intrude into the system section. The bay opens on
+   one bright top rule, level with the list's opening rule (the ring box was
+   removed 2026-07-17 line-subtraction); the scroll lives on the inner fields
+   block — the sticky offset and max-height budget are unchanged. */
+.case-view__registry-detail {
+  grid-column: 9 / -1;
+  position: sticky;
+  top: 4.5rem; /* = .case-view scroll-padding-top chrome exclusion */
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  max-height: calc(100svh - 6.5rem); /* 4.5rem offset + 2rem bottom air */
+  padding: 1.2rem 0 1.6rem;
+  border-top: 1px solid rgb(255 255 255 / 58%);
+}
+
+.case-view__registry-fields {
+  min-height: 0;
+}
+
+/* The sticky bay's max-height only needs an inner scroller on fine pointers,
+   where a wheel inside the panel is deliberate and the thin rail makes the
+   overflow visible. Touch never scrolls inside the card — an auto scroller
+   with contain swallows the drag even at zero overflow, trapping the page. */
+@media (pointer: fine) {
+  .case-view__registry-fields {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 52%) transparent;
+  }
+}
+
+/* Coarse pointer at any width: the card sizes to its content and the page
+   owns scrolling, so the desktop height budget never clips unscrollably. */
+@media (pointer: coarse) {
+  .case-view__registry-detail {
+    position: static;
+    max-height: none;
+  }
+}
+
+/* Readout print (#4): the controller tweens --print-y 0→1 on activation; the
+   body reveals top-to-bottom behind a 1px sweep rule riding the clip edge. At
+   rest the var falls back to 1, so the panel is whole without any tween. The
+   hero's intro/why/facts join the grammar for the open transition (W4b). */
+.case-view__intro,
+.case-view__why,
+#case-facts,
+.case-view__registry-fields,
+.case-view__step-body {
+  position: relative;
+  clip-path: inset(0 0 calc((1 - var(--print-y, 1)) * 100%) 0);
+}
+
+.case-view__intro::after,
+.case-view__why::after,
+#case-facts::after,
+.case-view__registry-fields::after,
+.case-view__step-body::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--print-y, 1) * 100% - 1px);
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: rgb(255 255 255 / 58%);
+  /* Clamped on: visible while printing, exactly 0 at settle. */
+  opacity: calc((1 - var(--print-y, 1)) * 60);
+  pointer-events: none;
+}
+
+/* The locus is the device's title bar; the full path lives here while the
+   row's copy of it truncates. */
+.case-view__registry-locus {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem 1rem;
+  flex-wrap: wrap;
+  margin: 0 0 1.4rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--case-hair);
+  color: rgb(255 255 255 / 68%);
+  font: 0.62rem / 1.4 var(--mono);
+  letter-spacing: 0.03em;
+  word-break: break-word;
+}
+
+/* The selected row's tag chip, landed in the title bar (#4 FLIP target).
+   Type-matched to .case-view__registry-tag so the flight is translate-only. */
+.case-view__registry-locus-tag {
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 92%);
+}
+
+.case-view__registry-locus-head {
+  color: rgb(255 255 255 / 92%);
+  letter-spacing: 0.04em;
+}
+
+.case-view__registry-locus-path {
+  margin-left: auto;
+  text-align: right;
+  opacity: 0.66;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.case-view__registry-field + .case-view__registry-field {
+  margin-top: 1.8rem;
+}
+
+.case-view__registry-field-label {
+  margin: 0 0 0.6rem;
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.case-view__registry-field-body {
+  margin: 0;
+  color: rgb(255 255 255 / 90%);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.case-view__registry-caption {
+  grid-column: 2 / 9;
+  margin: clamp(2rem, 4vw, 3rem) 0 0;
+  font: 0.6rem / 1.4 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+@media (max-width: 48rem) {
+  .case-view__registry-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+
+  /* Chip strip: registry rows reflow into the steps-strip grammar (same width,
+     seam and snap), so selection and the detail bay coexist in one viewport
+     even at 31 rows. The skills-kind selector above carries ID specificity,
+     so the reflow must name it too. */
+  .case-view__registry-list {
+    /* Back onto the explicit single column: the inherited 2 / -1 span would
+       land in an implicit auto track sized to the 31-chip strip and drag the
+       page scroller wide. */
+    grid-column: 1 / -1;
+    display: flex;
+    overflow-x: auto;
+    border-top: 0;
+    /* ONE track hairline under the strip (= steps strip); chips drop their
+       per-chip bottom borders and the white seam marks the active segment. */
+    border-bottom: 1px solid var(--case-hair);
+    scroll-snap-type: x proximity;
+    /* = steps strip: snap and recenter clear the edge fade. */
+    scroll-padding-inline: 2.75rem;
+
+    /* Same edge-fade contract as the steps strip. */
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--strip-fade-start, 0px),
+      #000 calc(100% - var(--strip-fade-end, 0px)),
+      transparent
+    );
+  }
+
+  .case-view__registry-list[data-at-start="false"] {
+    --strip-fade-start: 2.25rem;
+  }
+
+  .case-view__registry-list[data-at-end="false"] {
+    --strip-fade-end: 2.25rem;
+  }
+
+  .case-view__registry-row,
+  #case-registry[data-registry-kind="skills"] .case-view__registry-row {
+    flex: 0 0 min(72vw, 15rem); /* = .case-view__step mobile width */
+    display: block;
+    /* Containing block for the chip's absolutely-positioned visually-hidden
+       locus twin: unanchored it sits at the chip's strip offset, escapes the
+       list's scroll clip and drags the page scroller 7000px wide. */
+    position: relative;
+    padding: 1rem 1rem 1rem 0;
+    border-bottom: 0;
+    scroll-snap-align: start;
+  }
+
+  .case-view__registry-tag {
+    display: inline;
+  }
+
+  .case-view__registry-head {
+    display: inline-block;
+    max-width: calc(100% - 3.6rem);
+    margin-left: 0.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom; /* keeps TAG + long heads on one clean line */
+  }
+
+  .case-view__registry-title-line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    margin-top: 0.65rem;
+    font-size: 0.9rem;
+    line-height: 1.35;
+  }
+
+  /* The full path lives in the detail title bar. */
+  .case-view__registry-loc {
+    display: none;
+  }
+
+  .case-view__registry-row[aria-selected="true"] {
+    padding-left: 0;
+    background: transparent;
+    box-shadow: inset 0 -2px #fff; /* = steps strip active seam */
+  }
+
+  .case-view__registry-detail {
+    grid-column: 1 / -1;
+    position: static;
+    min-height: 16rem; /* damps caption jitter across entry lengths */
+    max-height: none;
+    overflow: visible;
+    /* The strip's track hairline is the section's one line — the bay frame
+       is desktop grammar. */
+    padding: 1.2rem 0 0;
+    border: 0;
+  }
+
+  /* Double class: the base display:none for the registry nav sits later in
+     the file (next to the step-position base rule), so this reveal needs to
+     win on specificity, not source order. */
+  .case-view__bay-nav.case-view__bay-nav--registry {
+    display: flex;
+    margin-bottom: 1.4rem;
+  }
+}
+

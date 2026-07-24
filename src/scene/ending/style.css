@@ -10,7 +10,7 @@
    chrome is gone. The header is the same plain hairline block as the case
    handoff trailer (.case-view__handoff): diff lines, a status line swapping on
    the applied-state decoder, and a hairline meter driven by the --ending-morph
-   scalar main.ts publishes (paint-only, never geometry). The reveal rides the
+   scalar ending/controller.ts publishes (paint-only, never geometry). The reveal rides the
    wrapper; .ending-diff keeps its own opacity channel because the ending suite
    reads it directly. */
 .ending-header {

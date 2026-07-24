@@ -1,6 +1,18 @@
+import { createSeededRandom } from "../../shared/deterministic-random";
+import { completeCleanup, type PrimaryFailure } from "./cleanup";
+
 const GLYPHS = ["+", "-", "=", "/", "|", ":", "#", "<", ">", "~"] as const;
 const FRAME_INTERVAL = 1_000 / 24;
 const STATIC_TIME = 3.4;
+// Per-frame source-field work is proportional to the cell count, so the grid is
+// held to this many cells; typical desktops stay well under it.
+export const MAX_FIELD_CELLS = 24_000;
+
+type FieldGrid = {
+  readonly cellWidth: number;
+  readonly cellHeight: number;
+  readonly fontSize: number;
+};
 
 type FieldSource = {
   readonly position: number;
@@ -29,17 +41,6 @@ function fract(value: number): number {
   return value - Math.floor(value);
 }
 
-function createRandom(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state += 0x6d2b_79f5;
-    let value = state;
-    value = Math.imul(value ^ (value >>> 15), value | 1);
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
-  };
-}
-
 function cellHash(column: number, row: number): number {
   let value = Math.imul(column + 11, 0x45d9_f3b) ^ Math.imul(row + 17, 0x119d_e1f3);
   value = Math.imul(value ^ (value >>> 16), 0x7feb_352d);
@@ -51,16 +52,33 @@ function wrappedDistance(value: number, range: number): number {
   return Math.min(absolute, range - absolute);
 }
 
+// The field is an 11x15 glyph grid (10x14 narrow). Past MAX_FIELD_CELLS the
+// cell size grows with viewport area so ultrawide and 4K overlays hold the grid
+// — and its per-frame cost — at the budget instead of multiplying it unbounded.
+export function resolveFieldGrid(width: number, height: number): FieldGrid {
+  const narrow = width < 720;
+  const cellWidth = narrow ? 10 : 11;
+  const cellHeight = narrow ? 14 : 15;
+  const fontSize = narrow ? 8 : 9;
+  const cells = (width / cellWidth) * (height / cellHeight);
+  if (cells <= MAX_FIELD_CELLS) return { cellWidth, cellHeight, fontSize };
+  const scale = Math.sqrt(cells / MAX_FIELD_CELLS);
+  return {
+    cellWidth: cellWidth * scale,
+    cellHeight: cellHeight * scale,
+    fontSize: fontSize * scale,
+  };
+}
+
 class MenuField implements MenuFieldController {
   private readonly root = document.documentElement;
   private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   private readonly desktopMotion = window.matchMedia("(min-width: 52.001rem) and (hover: hover)");
   private readonly sources: readonly FieldSource[];
-  private readonly mutationObserver: MutationObserver;
-  private readonly resizeObserver: ResizeObserver;
+  private mutationObserver: MutationObserver | null = null;
+  private resizeObserver: ResizeObserver | null = null;
   private frameRequest: number | null = null;
   private lastDraw = 0;
-  private frameCount = 0;
   private width = 1;
   private height = 1;
   private pointerX = 0.5;
@@ -70,6 +88,7 @@ class MenuField implements MenuFieldController {
   private wasOpen = false;
   private disposed = false;
   private readonly canvasAttributes: readonly [string, string][];
+  private readonly canvasStyle: { readonly width: string; readonly height: string };
 
   constructor(
     private readonly overlay: HTMLElement,
@@ -80,7 +99,8 @@ class MenuField implements MenuFieldController {
       canvas.attributes,
       ({ name, value }) => [name, value],
     );
-    const random = createRandom(0x1d0e_2026);
+    this.canvasStyle = { width: canvas.style.width, height: canvas.style.height };
+    const random = createSeededRandom(0x1d0e_2026);
     this.sources = Array.from({ length: 8 }, (_, index) => ({
       position: index / 8 + random() * 0.07,
       lane: 0.06 + random() * 0.88,
@@ -88,34 +108,55 @@ class MenuField implements MenuFieldController {
       radius: 0.09 + random() * 0.07,
       speed: 0.005 + random() * 0.007,
     }));
-    this.mutationObserver = new MutationObserver(this.sync);
-    this.mutationObserver.observe(this.root, {
-      attributes: true,
-      attributeFilter: ["data-index-open"],
-    });
-    this.resizeObserver = new ResizeObserver(this.resize);
-    this.resizeObserver.observe(this.overlay);
-    this.overlay.addEventListener("pointermove", this.handlePointerMove, { passive: true });
-    this.overlay.addEventListener("pointerleave", this.handlePointerLeave);
-    document.addEventListener("visibilitychange", this.sync);
-    this.reducedMotion.addEventListener("change", this.sync);
-    this.desktopMotion.addEventListener("change", this.sync);
-    this.resize();
+    try {
+      const mutationObserver = new MutationObserver(this.sync);
+      this.mutationObserver = mutationObserver;
+      mutationObserver.observe(this.root, {
+        attributes: true,
+        attributeFilter: ["data-index-open"],
+      });
+      const resizeObserver = new ResizeObserver(this.resize);
+      this.resizeObserver = resizeObserver;
+      resizeObserver.observe(this.overlay);
+      this.overlay.addEventListener("pointermove", this.handlePointerMove, { passive: true });
+      this.overlay.addEventListener("pointerleave", this.handlePointerLeave);
+      document.addEventListener("visibilitychange", this.sync);
+      this.reducedMotion.addEventListener("change", this.sync);
+      this.desktopMotion.addEventListener("change", this.sync);
+      this.resize();
+    } catch (error: unknown) {
+      this.cleanup({ error });
+    }
   }
 
   dispose(): void {
-    if (this.disposed) return;
+    this.cleanup();
+  }
+
+  private cleanup(primaryFailure?: PrimaryFailure): void {
+    if (this.disposed) {
+      if (primaryFailure !== undefined) throw primaryFailure.error;
+      return;
+    }
     this.disposed = true;
-    this.cancelFrame();
-    this.mutationObserver.disconnect();
-    this.resizeObserver.disconnect();
-    this.overlay.removeEventListener("pointermove", this.handlePointerMove);
-    this.overlay.removeEventListener("pointerleave", this.handlePointerLeave);
-    document.removeEventListener("visibilitychange", this.sync);
-    this.reducedMotion.removeEventListener("change", this.sync);
-    this.desktopMotion.removeEventListener("change", this.sync);
-    for (const { name } of Array.from(this.canvas.attributes)) this.canvas.removeAttribute(name);
-    for (const [name, value] of this.canvasAttributes) this.canvas.setAttribute(name, value);
+    completeCleanup([
+      () => this.cancelFrame(),
+      () => this.desktopMotion.removeEventListener("change", this.sync),
+      () => this.reducedMotion.removeEventListener("change", this.sync),
+      () => document.removeEventListener("visibilitychange", this.sync),
+      () => this.overlay.removeEventListener("pointerleave", this.handlePointerLeave),
+      () => this.overlay.removeEventListener("pointermove", this.handlePointerMove),
+      () => this.resizeObserver?.disconnect(),
+      () => this.mutationObserver?.disconnect(),
+      () => {
+        for (const { name } of Array.from(this.canvas.attributes)) this.canvas.removeAttribute(name);
+        for (const [name, value] of this.canvasAttributes) this.canvas.setAttribute(name, value);
+        // Opening measures the field, writing an inline pixel box; teardown must
+        // restore the authored inline size so the DOM returns to static markup.
+        this.canvas.style.width = this.canvasStyle.width;
+        this.canvas.style.height = this.canvasStyle.height;
+      },
+    ], primaryFailure);
   }
 
   private readonly resize = (): void => {
@@ -163,7 +204,6 @@ class MenuField implements MenuFieldController {
     this.pointerX = clamp((event.clientX - bounds.left) / Math.max(1, bounds.width));
     this.pointerY = clamp((event.clientY - bounds.top) / Math.max(1, bounds.height));
     this.pointerActive = true;
-    this.canvas.dataset.interaction = "active";
     if (this.root.dataset.indexOpen === "true") {
       this.requestFrame();
     }
@@ -171,14 +211,12 @@ class MenuField implements MenuFieldController {
 
   private readonly handlePointerLeave = (): void => {
     this.pointerActive = false;
-    this.canvas.dataset.interaction = "idle";
   };
 
   private resetPointer(): void {
     this.pointerX = 0.5;
     this.pointerY = 0.5;
     this.pointerActive = false;
-    this.canvas.dataset.interaction = "idle";
   }
 
   private requestFrame(): void {
@@ -217,9 +255,7 @@ class MenuField implements MenuFieldController {
     const settle = this.canvas.dataset.motion === "static"
       ? 1
       : smoothstep(0.05, 0.7, time - this.openedAt);
-    const cellWidth = width < 720 ? 10 : 11;
-    const cellHeight = width < 720 ? 14 : 15;
-    const fontSize = width < 720 ? 8 : 9;
+    const { cellWidth, cellHeight, fontSize } = resolveFieldGrid(width, height);
     const pointerX = this.pointerX * width;
     const pointerY = this.pointerY * height;
     const positions = this.sources.map((source, index) => {
@@ -264,7 +300,7 @@ class MenuField implements MenuFieldController {
         const alpha = (body * 0.48 + sprinkle + wash) * weight;
         if (alpha < 0.02) continue;
         const flicker = body > 0.4 ? Math.floor(time * 1.6 + hash % 7) : 0;
-        const glyph = GLYPHS[(hash + flicker) % GLYPHS.length] ?? "+";
+        const glyph = GLYPHS[(hash + flicker) % GLYPHS.length];
         const fringe = interaction * (1 - smoothstep(0.2, 0.8, body)) * alpha;
         if (fringe > 0.012) {
           context.fillStyle = `rgb(0 200 220 / ${Math.min(0.42, fringe * 0.75)})`;
@@ -278,14 +314,10 @@ class MenuField implements MenuFieldController {
         context.fillText(glyph, x, y);
       }
     }
-    this.frameCount += 1;
-    this.canvas.dataset.frame = String(this.frameCount);
   }
 }
 
-export function startMenuField(): MenuFieldController {
-  const overlay = document.querySelector<HTMLElement>("[data-index-overlay]");
-  if (overlay === null) return NOOP_MENU_FIELD;
+export function startMenuField(overlay: HTMLElement): MenuFieldController {
   const canvas = overlay.querySelector<HTMLCanvasElement>("[data-index-field]");
   if (canvas === null) return NOOP_MENU_FIELD;
   const context = canvas.getContext("2d", { alpha: true });

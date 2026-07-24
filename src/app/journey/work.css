@@ -1,0 +1,395 @@
+.work {
+  position: relative;
+  /* Floor only — the live height is the ONE pinned stage container (100svh
+     + 5x110svh of travel on desktop, 5x130svh on mobile; the intro is beat
+     0), holding the total 650svh/750svh budget the 150svh intro + 4-beat
+     stage used to add up to. The floor covers the static fallback layout. */
+  min-height: 564svh;
+  padding: 0 var(--edge);
+}
+
+/* Work-intro copy (N6 lineage): the copy pins below the fixed header — the
+   sticky top carries the old header-clearing pad, so the title still lands
+   under the header band — while the shared journey fade
+   (journey-copy-motion.ts) resolves the whole block in place, the same
+   reveal grammar as the material-instrument beat. On the live layout the
+   intro is beat 0 of the pinned stage (grid-stacked below), so the copy
+   stands for the whole container travel and dissolves before beat 1 — its
+   old private 150svh pin released right at the intro→stage seam and rode
+   the copy up the page. The 150svh min-height is the static fallback
+   travel. */
+.work-intro {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  min-height: 150svh;
+}
+
+.work-intro__copy {
+  grid-column: 1 / -1;
+  position: sticky;
+  top: clamp(7rem, 14vh, 9.5rem);
+  z-index: 3;
+  align-self: start;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
+}
+
+.work-intro__copy > .meta,
+.work-intro__copy > h2 {
+  grid-column: 1 / span 4;
+}
+
+.work-directory {
+  position: relative;
+  grid-column: 1 / span 5;
+  display: grid;
+  /* Capped so the hairlines and the sliding ink bar always end clear of the
+     organism on the right — no rule or rectangle edge may meet the object. */
+  max-width: min(36rem, 42vw);
+  margin-top: clamp(2rem, 3.5vw, 3rem);
+  border-top: 1px solid currentColor;
+}
+
+/* The active-row highlight. Inside the difference-blended copy group a #fff
+   fill reads as ink on paper and stays white on dark; the active row's text
+   flips to #000 so it inverts to paper on the bar. One shared bar slides
+   between rows via --active-y/--active-h set on hover/focus. */
+.work-directory__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 0;
+  height: var(--active-h, 0px);
+  transform: translateY(var(--active-y, 0px));
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--motion-structural),
+    opacity var(--motion-ink);
+}
+
+.work-directory[data-active="true"] .work-directory__bar {
+  opacity: 1;
+}
+
+.work-directory a {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: clamp(2.1rem, 2.8vw, 2.9rem) 1fr;
+  column-gap: clamp(0.85rem, 1.5vw, 1.35rem);
+  align-items: start;
+  padding: clamp(0.9rem, 1.55vw, 1.45rem) clamp(0.55rem, 1vw, 0.9rem);
+  border-bottom: 1px solid currentColor;
+  color: inherit;
+  text-decoration: none;
+}
+
+.work-directory__index {
+  position: relative;
+  font: 0.62rem / 1 var(--mono);
+  letter-spacing: 0.06em;
+  opacity: 0.5;
+  transform: translateY(0.35em);
+}
+
+/* Staged-diff marker: "+" arms the row number on .is-active. Absolutely
+   positioned in the link's padding so the grid columns never move; the empty
+   alt keeps it out of the link's accessible name, which must not flap. */
+.work-directory__index::before {
+  content: "+" / "";
+  position: absolute;
+  right: calc(100% + 0.3em);
+  opacity: 0;
+  transition: opacity var(--motion-ink);
+}
+
+.work-directory a.is-active .work-directory__index::before {
+  opacity: 1;
+}
+
+/* TOC row (C2): name, dotted leader, status on one baseline — the directory
+   reads as a table of contents indexing into the case files below. */
+.work-directory__entry {
+  display: flex;
+  /* Wrap only when name + status outgrow the row (832–1000px): the status
+     drops to its own line, still flush right, instead of bleeding past the
+     hairline's end. */
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* Dots live in a background, not a dotted border, so .is-active can march
+   them via background-position (staged-diff arming). Height matches the old
+   1px border box exactly — the row's geometry must not move. */
+.work-directory__leader {
+  --leader-ink: color-mix(in srgb, currentColor 40%, transparent);
+  flex: 1 1 auto;
+  align-self: center;
+  height: 1px;
+  background-image: linear-gradient(90deg, var(--leader-ink) 0 1px, transparent 1px);
+  background-size: 4px 1px;
+  transform: translateY(-0.15em);
+}
+
+.work-directory__name {
+  font-weight: 480;
+  font-size: clamp(2.05rem, 3.5vw, 3.3rem);
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+
+.work-directory__status {
+  flex: none;
+  margin-left: auto;
+  font: 0.6rem / 1.3 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: right;
+  opacity: 0.5;
+}
+
+/* Active row sits on the ink bar: flip text to #000 so difference inverts it
+   back to paper (paper theme) / black (dark theme). Driven only by .is-active,
+   which JS pairs with the visible bar and never sets on a coarse pointer, so a
+   tap can't invert row text with no bar behind it. */
+.work-directory a.is-active .work-directory__name {
+  color: #000;
+}
+
+.work-directory a.is-active .work-directory__index,
+.work-directory a.is-active .work-directory__status {
+  color: #000;
+  opacity: 0.62;
+}
+
+.work-directory a.is-active .work-directory__leader {
+  --leader-ink: color-mix(in srgb, #000 40%, transparent);
+  animation: work-leader-march 600ms linear infinite;
+}
+
+/* One 4px period per cycle — the dots crawl toward the status while the row
+   is armed; seamless loop because the shift equals the pattern period. */
+@keyframes work-leader-march {
+  to {
+    background-position-x: 4px;
+  }
+}
+
+/* The inverted ink bar is the focus indicator (rows are script-rendered, so it
+   is always present when a row can be focused). */
+.work-directory a:focus-visible {
+  outline: none;
+}
+
+.work-readout {
+  grid-column: 1 / span 6;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  /* Footnote band (C3): docks under the TOC at the same measure. Row 04's own
+     border-bottom is the list's single closing rule; the resting glyphs are the
+     single index signature. */
+  max-width: min(36rem, 42vw);
+  min-height: 3.4rem;
+  margin: clamp(1.6rem, 2.6vw, 2.4rem) 0 0;
+}
+
+.work-readout__glyphs {
+  font: 0.82rem / 1.3 var(--mono);
+  letter-spacing: 0.14em;
+  opacity: 0.4;
+  transition: opacity var(--motion-ink);
+}
+
+.work-readout[data-active="true"] .work-readout__glyphs {
+  opacity: 0.9;
+}
+
+.work-readout__caption {
+  max-width: 26rem;
+  font: 0.78rem / 1.5 var(--mono);
+  letter-spacing: 0.015em;
+  opacity: 0;
+  transform: translateY(0.4rem);
+  transition:
+    opacity var(--motion-ink),
+    transform var(--motion-structural);
+}
+
+.work-readout[data-active="true"] .work-readout__caption {
+  opacity: 0.55;
+  transform: none;
+}
+
+.project-index {
+  position: relative;
+}
+
+/* ONE pinned work stage (2026-07-17, user-directed; supersedes the N5
+   per-project sticky beats): the intro header and the four articles are
+   grid-stacked over the FULL height of one tall container, and every
+   layer's sticky body pins at its hang line for the whole container travel
+   — scroll across the container is purely a time axis. Copy resolves in
+   place through the shared journey fade and NOTHING composed ever rides a
+   sticky release: every per-beat pin boundary is gone — the intro's own
+   release at the intro→stage seam included — and the machine owns the
+   viewport between beats. The pin stays ON the blended body itself — a
+   sticky wrapper above it would open a stacking context and isolate the
+   difference blend (the .work-intro__copy lesson). Height = one viewport
+   + 5x110svh of travel, holding the old 150svh intro + ~4x124svh budget.
+   Gated on the live experience: no-JS, WebGL fallback and reduced motion
+   read the plain stacked sections (all copy present, no empty stage). */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-experience-ready="true"] .project-index {
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: 650svh;
+  }
+
+  /* Stacked layers: every layer spans the whole container, so the shell
+     must never eat pointer input meant for a sibling layer — only the
+     active beat's body is interactive. Default the bodies to none; beat-
+     scrub enables the active beat each scroll frame. Leaving them auto
+     let the sticky work-intro directory keep stealing clicks from project
+     triggers during the one-frame gap (or whenever scrub geometry was
+     briefly null). */
+  html[data-experience-ready="true"] .work-intro,
+  html[data-experience-ready="true"] .project {
+    grid-area: 1 / 1;
+    min-height: 0;
+    align-items: start;
+    pointer-events: none;
+  }
+
+  html[data-experience-ready="true"] .work-intro__copy,
+  html[data-experience-ready="true"] .project__body {
+    pointer-events: none;
+  }
+
+  html[data-experience-ready="true"] .project__body {
+    /* The composition holds the N5 pose — pinned at the 18svh hang line,
+       64svh tall, facts/actions docked to the beat floor — but the pin now
+       spans the WHOLE container, so the body is stationary from well before
+       its first engaged frame to well past its last. */
+    position: sticky;
+    top: 18svh;
+    align-self: start;
+    height: min(64svh, 40rem);
+  }
+}
+
+.project {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: center;
+  min-height: 124svh;
+  scroll-margin-top: 4.5rem;
+}
+
+.project__body {
+  grid-column: 1 / span 5;
+  /* The blended copy group sits above the fixed canvas; the difference
+     blend must live on this element (see the .work-intro__copy stacking
+     note in the 52rem block). Meta/title/lede hold the top of the
+     composition; facts and actions dock to its floor (margin-top auto on
+     the facts) whenever the pinned stage gives the body its fixed height. */
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 37rem;
+}
+
+.project__open {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Reserved machine stage: on ≤52rem this band (inside the pinned body, after
+   the copy strata) is what the WebGL machine contain-fits; desktop machines
+   keep their canvas-anchored side placement. */
+.project__stage {
+  display: none;
+}
+
+/* nth-of-type, not nth-child: the intro header is the container's first
+   child, and it must not shift which projects read right-aligned. */
+.project:nth-of-type(even) .project__body {
+  grid-column: 8 / span 5;
+  justify-self: end;
+  max-width: 28rem;
+}
+
+/* Folio (B2; its top rule was removed 2026-07-17 line-subtraction — the
+   case-hero meta is the model: bare mono eyebrow, the facts ledger below is
+   the beat's one ruled instrument): serial left, year+status pushed right. */
+.project__meta {
+  display: flex;
+  gap: 1.2rem;
+  max-width: 28rem;
+  margin: 0 0 1.2rem;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  /* Readability floor over live machine glyphs (Phase A addendum): wider
+     tracking + more ink than the old 0.58, still quieter than the 0.85
+     facts floor. */
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+.project__meta > span:nth-child(2) {
+  margin-left: auto;
+}
+
+.project h3 {
+  margin: 0;
+  font-size: clamp(3rem, 4.8vw, 4.8rem);
+  font-weight: 500;
+  line-height: 0.9;
+  letter-spacing: -0.055em;
+}
+
+.project__description {
+  max-width: 28rem;
+  margin: 1.1rem 0 0;
+  font-size: clamp(1.06rem, 1.42vw, 1.28rem);
+  line-height: 1.45;
+}
+
+.project__preview-facts {
+  display: grid;
+  gap: 0;
+  /* Facts adopt the lede's measure. The auto margin docks facts + actions to
+     the pinned beat's floor (N5): meta/title/lede hold the top, editorial air
+     falls between. The ≤52rem block restores a fixed break — the mobile beat
+     gives its spare height to the machine band instead. */
+  max-width: 28rem;
+  margin: auto 0 0;
+  padding-top: clamp(2.25rem, 3.2vw, 3rem);
+}
+
+.project__preview-facts > div {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 1rem;
+  padding: 0.72rem 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  /* Near-black ink floor (jury 74-settled-nuke): 0.54 washed to ~4:1 gray on
+     the paper theme; 0.85 reads dark charcoal there (~11.7:1) and near-white
+     on black. Hierarchy vs the lede is carried by size, not alpha. */
+  opacity: 0.85;
+}
+

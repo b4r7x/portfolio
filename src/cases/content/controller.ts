@@ -1,5 +1,4 @@
-import { PROJECTS, type PortfolioProject } from "../../shared/projects";
-import { buildProjectUrl } from "../routing";
+import type { PortfolioProject } from "../../shared/projects";
 import type { CaseRegistryHandle } from "./registry";
 import type { CaseSystemStepsHandle } from "./system-steps";
 import { createDecode, type DecodeHandle } from "../../shared/text-motion";
@@ -119,67 +118,12 @@ export function createCaseContent(options: CaseContentOptions): CaseContentHandl
     armSemanticObservers();
     armHunkMotion();
   };
-  const renderFooter = (project: PortfolioProject): void => {
-    const index = PROJECTS.findIndex((candidate) => candidate.slug === project.slug);
-    const next = PROJECTS[(index + 1) % PROJECTS.length];
-    if (next === undefined) return;
-    const rail = document.createElement("p");
-    rail.className = "case-view__footer-rail";
-    rail.setAttribute("aria-hidden", "true");
-    rail.textContent = `case ${project.slug}..${project.year}  ·  @@ end of file`;
-    const children: Node[] = [rail];
-    const registry = "registry" in project ? project.registry : undefined;
-    const note = registry !== undefined && "note" in registry ? registry.note : undefined;
-    if (note !== undefined) {
-      const install = document.createElement("div");
-      install.className = "case-view__install";
-      const label = document.createElement("span");
-      label.className = "case-view__install-label";
-      label.textContent = "Install";
-      const code = document.createElement("code");
-      code.className = "case-view__install-code";
-      code.textContent = note;
-      install.append(label, code);
-      children.push(install);
-    }
-    const links = document.createElement("div");
-    links.className = "case-view__footer-links";
-    if (project.href === null) {
-      const state = document.createElement("p");
-      state.className = "case-view__source-state";
-      state.textContent = "Private work in progress / source not published";
-      links.append(state);
-    } else {
-      const source = document.createElement("a");
-      source.className = "case-view__source-link";
-      source.href = project.href;
-      source.target = "_blank";
-      source.rel = "noreferrer";
-      source.innerHTML = "<span>View source</span><span aria-hidden=\"true\">&#8599;</span>";
-      links.append(source);
-    }
-    const nextLink = document.createElement("a");
-    nextLink.className = "case-view__next-link";
-    nextLink.href = buildProjectUrl(next.slug).toString();
-    nextLink.dataset.caseTrigger = next.slug;
-    for (const [className, text] of [["case-view__next-label", "Next case"], ["case-view__next-name", next.name], ["case-view__next-mark", "→"]]) {
-      const span = document.createElement("span");
-      span.className = className;
-      span.textContent = text;
-      if (className === "case-view__next-mark") span.setAttribute("aria-hidden", "true");
-      nextLink.append(span);
-    }
-    links.append(nextLink);
-    children.push(links);
-    actions.replaceChildren(...children);
-  };
   return {
     render(project): void {
       active = !options.root.hidden;
       if (renderedSlug !== project.slug) {
         options.registry.render(project);
         options.systemSteps.render(project);
-        renderFooter(project);
         renderHunks(project);
         renderedSlug = project.slug;
       }

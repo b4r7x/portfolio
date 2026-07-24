@@ -1,9 +1,20 @@
 declare module "troika-three-text" {
-  import type { ColorRepresentation, Mesh } from "three";
+  import type {
+    BufferGeometry,
+    ColorRepresentation,
+    Material,
+    Mesh,
+    Object3DEventMap,
+  } from "three";
 
-  export class Text extends Mesh {
+  type TextEventMap = Object3DEventMap & {
+    synccomplete: Record<string, never>;
+  };
+
+  export class Text extends Mesh<BufferGeometry, Material | Material[], TextEventMap> {
     text: string;
     font: string | null;
+    unicodeFontsURL: string | null;
     fontSize: number;
     fontWeight: number | "normal" | "bold";
     letterSpacing: number;

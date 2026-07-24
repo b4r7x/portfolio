@@ -2,7 +2,7 @@
 
 ## Lenis
 
-Smooth scrolling in `src/experience/scroll-engine.ts` is provided by
+Smooth scrolling in `src/shared/page-scroll.ts` is provided by
 [Lenis](https://github.com/darkroomengineering/lenis), published by
 darkroom.engineering under the MIT License.
 
@@ -28,7 +28,7 @@ SOFTWARE.
 
 ## Codrops Grid Deformation Effect
 
-The grid-displacement simulation in `src/experience/pixel-trail-pass.ts` is
+The grid-displacement simulation in `src/scene/trail/pixel-pass.ts` is
 adapted from [J0SUKE/grid-deformation-effect](https://github.com/J0SUKE/grid-deformation-effect),
 published by Codrops under the MIT License.
 

@@ -3,13 +3,12 @@ import { createDecode, type DecodeHandle } from "../../shared/text-motion";
 
 export type CaseSystemStepsHandle = {
   render(project: PortfolioProject): void;
-  setActive(index: number): void;
   setReduced(value: boolean): void;
   reset(): void;
   dispose(): void;
 };
 
-export type CaseSystemStepsOptions = {
+type CaseSystemStepsOptions = {
   readonly root: HTMLElement;
   readonly reducedMotion: MediaQueryList;
   // Focus writes stay controller-owned: children request a move, the
@@ -149,7 +148,6 @@ export function createSystemSteps(options: CaseSystemStepsOptions): CaseSystemSt
       list.scrollLeft = 0;
       activate(0, true);
     },
-    setActive(index): void { activate(index, false); },
     setReduced(value): void { reduced = value; if (value) stopMotion(); },
     reset(): void { stopMotion(); project = null; list.replaceChildren(); },
     dispose(): void {

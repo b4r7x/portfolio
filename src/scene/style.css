@@ -1,10 +1,3 @@
-
-@keyframes index-exit-fade {
-  to {
-    opacity: 0;
-  }
-}
-
 #experience-canvas {
   position: fixed;
   inset: 0;

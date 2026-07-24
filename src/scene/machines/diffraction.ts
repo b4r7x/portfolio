@@ -7,21 +7,8 @@ const TAU = Math.PI * 2;
 // the glyph-index texture, so silhouette and typography can never drift apart.
 
 import type { MachineSample, MachineSampler } from "./contract";
-
-function hashUnit(value: number, salt: number): number {
-  let hashed = (Math.imul(value + 1, 0x45d9_f3b) + Math.imul(salt + 7, 0x9e37_79b1)) >>> 0;
-  hashed = Math.imul(hashed ^ (hashed >>> 16), 0x7feb_352d);
-  hashed = Math.imul(hashed ^ (hashed >>> 15), 0x846c_a68b);
-  return ((hashed ^ (hashed >>> 16)) >>> 0) / 4_294_967_296;
-}
-
-function pick(chars: string, value: number, salt: number): string {
-  return chars[Math.floor(hashUnit(value, salt) * chars.length)];
-}
-
-function parked(x: number, y: number, z: number): MachineSample {
-  return { x, y, z, size: 0.4, shade: 0, flow: 0, glyph: "." };
-}
+import { hashUnit } from "../deterministic-hash";
+import { parked, pick } from "./sample-primitives";
 
 /* ------------------------------------------------------------------ */
 /* Diffgazer: a glyph aperture. Concentric character rings converge on */

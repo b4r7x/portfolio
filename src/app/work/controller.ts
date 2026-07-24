@@ -1,4 +1,4 @@
-import { isUnmodifiedPrimaryClick } from "../../cases/routing";
+import { isUnmodifiedPrimaryClick } from "../../shared/case-route";
 import { scrollToPosition } from "../../shared/page-scroll";
 import { PROJECTS } from "../../shared/projects";
 import {
@@ -10,8 +10,6 @@ import {
 import { createBeatScrub } from "./beat-scrub";
 import { createWorkDirectory, type WorkReadout } from "./directory";
 import { renderProjectCard } from "./project-card";
-
-export type DisposableHandle = { dispose(): void };
 
 type ElementBaseline = {
   readonly element: HTMLElement;
@@ -41,9 +39,9 @@ function requiredElement(id: string): HTMLElement {
   return element;
 }
 
-function closestRow(target: EventTarget | null): HTMLElement | null {
+function closestRow(target: EventTarget | null): HTMLAnchorElement | null {
   if (!(target instanceof Element)) return null;
-  return target.closest<HTMLElement>("[data-directory-project]");
+  return target.closest<HTMLAnchorElement>("[data-directory-project]");
 }
 
 function findReadout(): WorkReadout | null {
@@ -66,7 +64,7 @@ function beatLandingFor(slug: string): number | null {
   return Math.max(0, top - (window.innerHeight - article.offsetHeight) / 2);
 }
 
-export function startWorkIndex(): DisposableHandle {
+export function startWorkIndex(): { dispose(): void } {
   const index = requiredElement("project-index");
   const directory = requiredElement("work-directory");
   const intro = index.querySelector<HTMLElement>(".work-intro");
@@ -93,12 +91,16 @@ export function startWorkIndex(): DisposableHandle {
 
   const onDirectoryClick = (event: MouseEvent): void => {
     if (!isUnmodifiedPrimaryClick(event)) return;
-    const slug = closestRow(event.target)?.dataset.directoryProject;
-    if (slug === undefined) return;
+    const row = closestRow(event.target);
+    const slug = row?.dataset.directoryProject;
+    if (row === null || slug === undefined) return;
     const landing = beatLandingFor(slug);
     if (landing === null) return;
     event.preventDefault();
     scrollToPosition(landing);
+    // Suppressing native navigation to land on the beat means this handler owns
+    // the fragment/history entry the document hash listener would have pushed.
+    history.pushState(null, "", row.hash);
   };
   const onIndexFocus = (event: FocusEvent): void => {
     if (!(event.target instanceof Element)) return;
@@ -120,12 +122,19 @@ export function startWorkIndex(): DisposableHandle {
     layers,
     window.matchMedia("(prefers-reduced-motion: reduce)"),
   );
+  // A live WebGL context loss switches the root to "fallback" and drops the
+  // pinned-stage grid without emitting a resize. Remeasuring reads the now
+  // static layout as null geometry, which releases every inline pointer-events
+  // override the scrub pinned on the non-active bodies.
+  const onWebglFallback = (): void => beatScrub.remeasure();
+  window.addEventListener("b4r7x:webgl-fallback", onWebglFallback);
   let disposed = false;
 
   return {
     dispose(): void {
       if (disposed) return;
       disposed = true;
+      window.removeEventListener("b4r7x:webgl-fallback", onWebglFallback);
       beatScrub.dispose();
       workDirectory.dispose();
       index.removeEventListener("focusin", onIndexFocus);

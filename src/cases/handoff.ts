@@ -38,6 +38,7 @@ export type CaseHandoffOptions = {
 const THRESHOLD = 600;
 const DEADZONE = 90;
 const RELEASE_MS = 240;
+const HISTORY_LIMIT = 32;
 const ARM_BAND = 0.3;
 const MORPH_START = 0.3;
 const MORPH_END = 0.85;
@@ -100,6 +101,9 @@ export function createCaseHandoff(options: CaseHandoffOptions): CaseHandoffHandl
   const setState = (next: typeof state): void => {
     if (state === next) return;
     transitions.push(`${state}→${next}`);
+    if (transitions.length > HISTORY_LIMIT) {
+      transitions.splice(0, transitions.length - HISTORY_LIMIT);
+    }
     state = next;
   };
   const restStatus = (): string => {
@@ -162,7 +166,7 @@ export function createCaseHandoff(options: CaseHandoffOptions): CaseHandoffHandl
     scrambleTimer = window.setInterval(() => {
       if (disposed || generation !== asyncGeneration || pair !== commitPair) return;
       reveal = Math.min(target.length, reveal + 1 + Math.floor(Math.random() * 2));
-      options.meta.textContent = target.slice(0, reveal) + target.slice(reveal).replace(/[^\s]/g, () => glyphs[Math.floor(Math.random() * glyphs.length)] ?? "#");
+      options.meta.textContent = target.slice(0, reveal) + target.slice(reveal).replace(/[^\s]/g, () => glyphs.charAt(Math.floor(Math.random() * glyphs.length)));
       if (reveal >= target.length) window.clearInterval(scrambleTimer);
     }, 46);
     tween?.kill();
@@ -206,15 +210,16 @@ export function createCaseHandoff(options: CaseHandoffOptions): CaseHandoffHandl
   const eligible = (): boolean => canCommit() && !options.view.hidden;
   const atBottom = (): boolean => options.view.scrollTop + options.view.clientHeight >= options.view.scrollHeight - 1;
   const onWheel = (event: WheelEvent): void => {
-    if (!eligible()) return;
     if (state === "committed") { event.preventDefault(); return; }
-    if (!atBottom() || (event.deltaY <= 0 && state !== "armed")) return;
+    if (!eligible() || !atBottom() || (event.deltaY <= 0 && state !== "armed")) return;
     event.preventDefault();
     accumulate(event.deltaY);
   };
   const onTouchStart = (event: TouchEvent): void => { pointerY = event.touches[0]?.clientY ?? null; };
   const onTouchMove = (event: TouchEvent): void => {
-    if (!eligible() || pointerY === null) return;
+    if (pointerY === null) return;
+    if (state === "committed") { event.preventDefault(); return; }
+    if (!eligible()) return;
     const y = event.touches[0]?.clientY ?? pointerY;
     const delta = pointerY - y;
     pointerY = y;
@@ -228,6 +233,7 @@ export function createCaseHandoff(options: CaseHandoffOptions): CaseHandoffHandl
   options.view.addEventListener("touchstart", onTouchStart, { passive: true });
   options.view.addEventListener("touchmove", onTouchMove, { passive: false });
   options.view.addEventListener("touchend", onTouchEnd, { passive: true });
+  options.view.addEventListener("touchcancel", onTouchEnd, { passive: true });
   options.root.addEventListener("click", onTap);
 
   return {
@@ -258,6 +264,7 @@ export function createCaseHandoff(options: CaseHandoffOptions): CaseHandoffHandl
       disposed = true;
       reset();
       options.root.removeEventListener("click", onTap);
+      options.view.removeEventListener("touchcancel", onTouchEnd);
       options.view.removeEventListener("touchend", onTouchEnd);
       options.view.removeEventListener("touchmove", onTouchMove);
       options.view.removeEventListener("touchstart", onTouchStart);

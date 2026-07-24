@@ -1,0 +1,229 @@
+/* Hero faceplate: heading in the field (c2–8), fig.01 dock in the bay (c9–12),
+   and the facts spec bar as the faceplate's shared bottom edge — the old
+   ~45vh void under the dock is structurally deleted. */
+.case-view__hero {
+  display: grid;
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
+  align-items: start;
+  padding: clamp(5.5rem, 10vh, 7rem) 0 0;
+}
+
+.case-view__heading {
+  grid-column: 2 / 9;
+  max-width: none;
+  /* cqi source for the fit-the-field title rule below. */
+  container-type: inline-size;
+}
+
+.case-view__meta {
+  margin: 0 0 1.2rem;
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 62%);
+}
+
+.case-view h2 {
+  position: relative;
+  /* Own stacking context so the CMY ghosts' z-index -1 stays inside the h2
+     (never behind the drain canvas) while the crisp name paints on top. */
+  isolation: isolate;
+  max-width: none;
+  margin: 1.2rem 0 0;
+  /* Fit-the-field (#3): sized per name from the controller-measured advance
+     (--title-em, em units) so every project name terminates at the bay seam
+     instead of a fixed clamp leaving a dead band right of short names. The
+     fallback ≈ a 12ch name until the controller stamps the real measure.
+     26rem clears the largest measured seam-fit in the supported range
+     (Diffgazer, 25.5rem at 2560) — the cap only guards a degenerate stamp. */
+  font-size: clamp(2.75rem, calc(100cqi / var(--title-em, 4.8)), 26rem);
+  line-height: 0.88;
+  letter-spacing: -0.045em;
+  /* The title ink is driven from the drain coverage at its (FLIP-moving) centre
+     (case-controller renderDrainFrame): ink on paper where the wipe hasn't
+     arrived, white once it has. This replaces mix-blend-mode:difference, which
+     reads light-on-paper wherever the drain canvas is still transparent (§6). */
+}
+
+/* The title receives focus as the dialog's initial focus (the FLIP's landing).
+   Pointer opens show no ring on the programmatic focus; keyboard opens keep a
+   designed indicator in the close button's language (tight ring + inset ink
+   bar). The Tab trap + Escape + restore-to-trigger contracts stay intact. */
+#case-title:focus {
+  outline: none;
+}
+
+#case-title:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: 6px;
+  box-shadow: inset 0 -2px 0 #fff;
+}
+
+/* Deep-link opens (2026-07-15): the initial-load programmatic focus is an
+   announcement, not a keyboard gesture — no ring on that one path. Keyboard-
+   driven opens keep the designed indicator above. */
+#case-title.case-view__title-focus-quiet:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* CMY snap at the FLIP landing (§6): three ghost twins of the name in the
+   hero's ghost grammar, driven by --case-cmy (a bell around p≈0.76, written
+   by the case controller's transition update). Inks are the glyph-contour
+   production plates with the dark-theme lift, so they read on the settled
+   black page; at rest the var is 0 and the ghosts are spent. */
+.case-view__title-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  opacity: calc(var(--case-cmy, 0) * 0.42);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The name lives in content, not textContent — #case-title must keep reading
+   as the pure project name. */
+.case-view__title-ghost::before {
+  content: attr(data-text);
+}
+
+.case-view__title-ghost--c {
+  color: rgb(0 178 196);
+  transform: translate(calc(var(--case-cmy, 0) * -4px), calc(var(--case-cmy, 0) * 2px));
+}
+
+.case-view__title-ghost--m {
+  color: rgb(237 0 123);
+  transform: translate(calc(var(--case-cmy, 0) * 3px), calc(var(--case-cmy, 0) * -2px));
+}
+
+.case-view__title-ghost--y {
+  color: rgb(200 151 0);
+  transform: translate(calc(var(--case-cmy, 0) * 2px), calc(var(--case-cmy, 0) * 3px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .case-view__title-ghost {
+    display: none;
+  }
+}
+
+.case-view__intro {
+  max-width: 52ch;
+  margin: 1.8rem 0 0;
+  font-size: clamp(1.05rem, 1.5vw, 1.32rem);
+  line-height: 1.5;
+  letter-spacing: -0.018em;
+  color: rgb(255 255 255 / 90%);
+}
+
+/* The why line (#2): one authored mono line in diff-add grammar under the
+   intro, mined from the project's own repo (data.ts cites each source). */
+.case-view__why {
+  max-width: none;
+  margin: 1.6rem 0 0;
+  font: 0.68rem / 1.6 var(--mono);
+  letter-spacing: 0.04em;
+  color: rgb(255 255 255 / 62%);
+}
+
+.case-view__aside {
+  grid-column: 9 / -1;
+  display: grid;
+  align-content: start;
+  gap: clamp(2rem, 4vw, 3.2rem);
+}
+
+/* Reserved fig.01 instrument slot: a hairline frame with inset registration
+   corners over the live (dim) machine. Phase C brightens and
+   reparents the machine into this region; Phase A reserves and captions it. */
+.case-view__fig {
+  display: grid;
+  gap: 0;
+  /* Right-rail alignment: the fig's right edge sits on the shared vertical
+     rail with the media frame and the hunk hairlines. */
+  width: min(100%, 40vh, 22rem);
+  margin: 0 0 0 auto;
+}
+
+.case-view__fig-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--case-hair);
+}
+
+/* Registration L-marks drawn inset over the frame border (the hero
+   .registration grammar) — never hung outside the frame. */
+.case-view__fig-corner {
+  position: absolute;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 0 solid rgb(255 255 255 / 58%);
+}
+
+.case-view__fig-corner--tl { top: -1px; left: -1px; border-top-width: 1px; border-left-width: 1px; }
+.case-view__fig-corner--tr { top: -1px; right: -1px; border-top-width: 1px; border-right-width: 1px; }
+.case-view__fig-corner--bl { bottom: -1px; left: -1px; border-bottom-width: 1px; border-left-width: 1px; }
+.case-view__fig-corner--br { bottom: -1px; right: -1px; border-bottom-width: 1px; border-right-width: 1px; }
+
+/* Sealed as the dock's attached status bar: the device reads as one closed
+   instrument while the frame interior stays clear of text. */
+.case-view__fig-caption {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--case-hair);
+  border-top: 0;
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 55%);
+}
+
+/* The spec bar: the facts leave the heading column and run the full field
+   width under both the headline and the fig.01 dock — the faceplate's shared
+   bottom edge (equal-width cells on one shared top rule; the bracketed
+   labels and the column air carry the cell separation). */
+#case-facts {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  max-width: none;
+  margin: clamp(2.5rem, 5vh, 3.5rem) 0 0;
+  border-top: 1px solid var(--case-rule);
+}
+
+.case-view__fact {
+  display: block;
+  padding: 1.05rem 1.4rem 1.05rem 0;
+  border-top: 0;
+}
+
+.case-view__fact dt,
+.case-view__fact dd {
+  margin: 0;
+}
+
+.case-view__fact dt {
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.02em;
+  color: rgb(255 255 255 / 62%);
+  font-variant-numeric: tabular-nums;
+}
+
+.case-view__fact dt::before { content: "["; opacity: 0.55; }
+.case-view__fact dt::after { content: "]"; opacity: 0.55; }
+
+.case-view__fact dd {
+  /* Two-value-line reservation: cells share one bottom edge per project even
+     when a sibling's value wraps. */
+  min-height: 2.9em;
+  margin-top: 0.5rem;
+  font-size: 0.96rem;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 92%);
+  font-variant-numeric: tabular-nums;
+}
+

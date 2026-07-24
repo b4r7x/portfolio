@@ -10,6 +10,8 @@ import {
   ShaderMaterial,
   type PerspectiveCamera,
 } from "three";
+import { completeCleanup, constructWithRollback } from "./construction";
+import { createSeededRandom } from "../shared/deterministic-random";
 
 const ATLAS_GRID = 4;
 const ATLAS_CELL = 96;
@@ -38,17 +40,6 @@ export type HeroAmbientField = {
   update(state: HeroAmbientFieldState): void;
   dispose(): void;
 };
-
-function mulberry32(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const vertexShader = /* glsl */ `
   attribute vec2 aBase;
@@ -159,110 +150,120 @@ function drawAtlas(context: CanvasRenderingContext2D): void {
 }
 
 function buildField(material: ShaderMaterial): InstancedMesh {
-  const geometry = new PlaneGeometry(1, 1);
-  const mesh = new InstancedMesh(geometry, material, FIELD_COUNT);
-  // Positions live entirely in the vertex shader; the identity instance
-  // matrices would cull everything to the origin.
-  mesh.frustumCulled = false;
+  return constructWithRollback((scope) => {
+    const geometry = scope.acquire(
+      () => new PlaneGeometry(1, 1),
+      (owned) => owned.dispose(),
+    );
+    const mesh = new InstancedMesh(geometry, material, FIELD_COUNT);
+    // Positions live entirely in the vertex shader; the identity instance
+    // matrices would cull everything to the origin.
+    mesh.frustumCulled = false;
 
-  const bases = new Float32Array(FIELD_COUNT * 2);
-  const depths = new Float32Array(FIELD_COUNT);
-  const cells = new Float32Array(FIELD_COUNT * 2);
-  const sizes = new Float32Array(FIELD_COUNT);
-  const seeds = new Float32Array(FIELD_COUNT);
-  const shades = new Float32Array(FIELD_COUNT);
-  const random = mulberry32(41);
-  for (let i = 0; i < FIELD_COUNT; i += 1) {
-    bases[i * 2] = random();
-    bases[i * 2 + 1] = random();
-    depths[i] = -1.2 - random() * 1.4;
-    cells[i * 2] = Math.floor(random() * ATLAS_GRID);
-    cells[i * 2 + 1] = Math.floor(random() * ATLAS_GRID);
-    const sizeRoll = random();
-    const base = sizeRoll < 0.08 ? 0.16 : sizeRoll < 0.4 ? 0.105 : 0.07;
-    sizes[i] = base * (0.85 + random() * 0.3);
-    seeds[i] = random();
-    shades[i] = random();
-  }
-  geometry.setAttribute("aBase", new InstancedBufferAttribute(bases, 2));
-  geometry.setAttribute("aDepth", new InstancedBufferAttribute(depths, 1));
-  geometry.setAttribute("aCell", new InstancedBufferAttribute(cells, 2));
-  geometry.setAttribute("aSize", new InstancedBufferAttribute(sizes, 1));
-  geometry.setAttribute("aSeed", new InstancedBufferAttribute(seeds, 1));
-  geometry.setAttribute("aShade", new InstancedBufferAttribute(shades, 1));
-  return mesh;
+    const bases = new Float32Array(FIELD_COUNT * 2);
+    const depths = new Float32Array(FIELD_COUNT);
+    const cells = new Float32Array(FIELD_COUNT * 2);
+    const sizes = new Float32Array(FIELD_COUNT);
+    const seeds = new Float32Array(FIELD_COUNT);
+    const shades = new Float32Array(FIELD_COUNT);
+    const random = createSeededRandom(41);
+    for (let i = 0; i < FIELD_COUNT; i += 1) {
+      bases[i * 2] = random();
+      bases[i * 2 + 1] = random();
+      depths[i] = -1.2 - random() * 1.4;
+      cells[i * 2] = Math.floor(random() * ATLAS_GRID);
+      cells[i * 2 + 1] = Math.floor(random() * ATLAS_GRID);
+      const sizeRoll = random();
+      const base = sizeRoll < 0.08 ? 0.16 : sizeRoll < 0.4 ? 0.105 : 0.07;
+      sizes[i] = base * (0.85 + random() * 0.3);
+      seeds[i] = random();
+      shades[i] = random();
+    }
+    geometry.setAttribute("aBase", new InstancedBufferAttribute(bases, 2));
+    geometry.setAttribute("aDepth", new InstancedBufferAttribute(depths, 1));
+    geometry.setAttribute("aCell", new InstancedBufferAttribute(cells, 2));
+    geometry.setAttribute("aSize", new InstancedBufferAttribute(sizes, 1));
+    geometry.setAttribute("aSeed", new InstancedBufferAttribute(seeds, 1));
+    geometry.setAttribute("aShade", new InstancedBufferAttribute(shades, 1));
+    return mesh;
+  });
 }
 
 export function createHeroAmbientField(camera: PerspectiveCamera): HeroAmbientField {
-  const canvas = document.createElement("canvas");
-  canvas.width = ATLAS_CELL * ATLAS_GRID;
-  canvas.height = ATLAS_CELL * ATLAS_GRID;
-  const context = canvas.getContext("2d");
-  if (context === null) throw new Error("Could not create the ambient field atlas.");
-  drawAtlas(context);
-  const atlas = new CanvasTexture(canvas);
-  atlas.colorSpace = NoColorSpace;
-  atlas.generateMipmaps = true;
-  atlas.minFilter = LinearMipmapLinearFilter;
-  atlas.anisotropy = 8;
-  atlas.needsUpdate = true;
+  return constructWithRollback((scope) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = ATLAS_CELL * ATLAS_GRID;
+    canvas.height = ATLAS_CELL * ATLAS_GRID;
+    const context = canvas.getContext("2d");
+    if (context === null) throw new Error("Could not create the ambient field atlas.");
+    drawAtlas(context);
+    const atlas = scope.acquire(() => new CanvasTexture(canvas), (owned) => owned.dispose());
+    atlas.colorSpace = NoColorSpace;
+    atlas.generateMipmaps = true;
+    atlas.minFilter = LinearMipmapLinearFilter;
+    atlas.anisotropy = 8;
+    atlas.needsUpdate = true;
 
-  const uniforms: FieldUniforms = {
-    uAtlas: { value: atlas },
-    uCell: { value: 1 / ATLAS_GRID },
-    uTime: { value: 0 },
-    uIntro: { value: 0 },
-    uFade: { value: 1 },
-    uTanHalfFov: { value: Math.tan((camera.fov * Math.PI) / 360) },
-    uAspect: { value: camera.aspect },
-    uCameraZ: { value: camera.position.z },
-    uPaper: { value: 0 },
-    uLand: { value: 0 },
-    uSplitX: { value: 0 },
-  };
-  const material = new ShaderMaterial({
-    name: "HeroAmbientField",
-    uniforms,
-    vertexShader,
-    fragmentShader,
-    side: DoubleSide,
+    const uniforms: FieldUniforms = {
+      uAtlas: { value: atlas },
+      uCell: { value: 1 / ATLAS_GRID },
+      uTime: { value: 0 },
+      uIntro: { value: 0 },
+      uFade: { value: 1 },
+      uTanHalfFov: { value: Math.tan((camera.fov * Math.PI) / 360) },
+      uAspect: { value: camera.aspect },
+      uCameraZ: { value: camera.position.z },
+      uPaper: { value: 0 },
+      uLand: { value: 0 },
+      uSplitX: { value: 0 },
+    };
+    const material = scope.acquire(() => new ShaderMaterial({
+      name: "HeroAmbientField",
+      uniforms,
+      vertexShader,
+      fragmentShader,
+      side: DoubleSide,
+    }), (owned) => owned.dispose());
+
+    const field = buildField(material);
+    scope.defer(() => field.geometry.dispose());
+    const root = new Group();
+    root.name = "hero-ambient-field";
+    root.add(field);
+
+    let disposed = false;
+    document.fonts
+      .load(ATLAS_FONT_LOAD)
+      .then(() => {
+        if (disposed) return;
+        drawAtlas(context);
+        atlas.needsUpdate = true;
+      })
+      .catch(() => {});
+
+    return {
+      root,
+      update(state) {
+        uniforms.uTime.value = state.time;
+        uniforms.uIntro.value = state.intro;
+        uniforms.uFade.value = state.fade;
+        uniforms.uTanHalfFov.value = Math.tan((camera.fov * Math.PI) / 360);
+        uniforms.uAspect.value = camera.aspect;
+        uniforms.uCameraZ.value = camera.position.z;
+        uniforms.uPaper.value = state.paper;
+        uniforms.uLand.value = state.land;
+        uniforms.uSplitX.value = state.splitX;
+      },
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        completeCleanup([
+          () => root.remove(field),
+          () => field.geometry.dispose(),
+          () => material.dispose(),
+          () => atlas.dispose(),
+        ]);
+      },
+    };
   });
-
-  const field = buildField(material);
-  const root = new Group();
-  root.name = "hero-ambient-field";
-  root.add(field);
-
-  let disposed = false;
-  document.fonts
-    .load(ATLAS_FONT_LOAD)
-    .then(() => {
-      if (disposed) return;
-      drawAtlas(context);
-      atlas.needsUpdate = true;
-    })
-    .catch(() => {});
-
-  return {
-    root,
-    update(state) {
-      uniforms.uTime.value = state.time;
-      uniforms.uIntro.value = state.intro;
-      uniforms.uFade.value = state.fade;
-      uniforms.uTanHalfFov.value = Math.tan((camera.fov * Math.PI) / 360);
-      uniforms.uAspect.value = camera.aspect;
-      uniforms.uCameraZ.value = camera.position.z;
-      uniforms.uPaper.value = state.paper;
-      uniforms.uLand.value = state.land;
-      uniforms.uSplitX.value = state.splitX;
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      root.remove(field);
-      field.geometry.dispose();
-      material.dispose();
-      atlas.dispose();
-    },
-  };
 }

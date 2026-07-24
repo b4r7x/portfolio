@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry } from "three";
+import { ConstructionResources } from "../construction";
 
 function hashUnit(value: number, salt: number): number {
   const hashed = Math.sin((value + 1) * (salt + 17) * 12.9898) * 43758.5453;
@@ -35,20 +36,25 @@ function setRibbonAttributes(geometry: BufferGeometry, strands: number, samples:
 
 function buildSurfaceGeometry(strands: number, samples: number): BufferGeometry {
   const geometry = new BufferGeometry();
-  setRibbonAttributes(geometry, strands, samples);
-  const indices: number[] = [];
-  for (let strand = 0; strand < strands; strand += 1) {
-    const start = strand * samples * 2;
-    for (let sample = 0; sample < samples - 1; sample += 1) {
-      const left = start + sample * 2;
-      const right = left + 1;
-      const nextLeft = left + 2;
-      const nextRight = right + 2;
-      indices.push(left, nextLeft, right, right, nextLeft, nextRight);
+  try {
+    setRibbonAttributes(geometry, strands, samples);
+    const indices: number[] = [];
+    for (let strand = 0; strand < strands; strand += 1) {
+      const start = strand * samples * 2;
+      for (let sample = 0; sample < samples - 1; sample += 1) {
+        const left = start + sample * 2;
+        const right = left + 1;
+        const nextLeft = left + 2;
+        const nextRight = right + 2;
+        indices.push(left, nextLeft, right, right, nextLeft, nextRight);
+      }
     }
+    geometry.setIndex(indices);
+    return geometry;
+  } catch (error) {
+    geometry.dispose();
+    throw error;
   }
-  geometry.setIndex(indices);
-  return geometry;
 }
 
 // Non-indexed segment pairs: each wire vertex carries its own texel coords AND
@@ -101,15 +107,20 @@ function buildWireGeometry(strands: number, samples: number): BufferGeometry {
     partnerDelay[b] = vertexDelay(sampleA, rowA);
   });
   const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(position, 3));
-  geometry.setAttribute("aSample", new BufferAttribute(sample, 1));
-  geometry.setAttribute("aRow", new BufferAttribute(row, 1));
-  geometry.setAttribute("aDelay", new BufferAttribute(delay, 1));
-  geometry.setAttribute("aRank", new BufferAttribute(rank, 1));
-  geometry.setAttribute("aPartnerSample", new BufferAttribute(partnerSample, 1));
-  geometry.setAttribute("aPartnerRow", new BufferAttribute(partnerRow, 1));
-  geometry.setAttribute("aPartnerDelay", new BufferAttribute(partnerDelay, 1));
-  return geometry;
+  try {
+    geometry.setAttribute("position", new BufferAttribute(position, 3));
+    geometry.setAttribute("aSample", new BufferAttribute(sample, 1));
+    geometry.setAttribute("aRow", new BufferAttribute(row, 1));
+    geometry.setAttribute("aDelay", new BufferAttribute(delay, 1));
+    geometry.setAttribute("aRank", new BufferAttribute(rank, 1));
+    geometry.setAttribute("aPartnerSample", new BufferAttribute(partnerSample, 1));
+    geometry.setAttribute("aPartnerRow", new BufferAttribute(partnerRow, 1));
+    geometry.setAttribute("aPartnerDelay", new BufferAttribute(partnerDelay, 1));
+    return geometry;
+  } catch (error) {
+    geometry.dispose();
+    throw error;
+  }
 }
 
 function buildPointGeometry(strands: number, samples: number): BufferGeometry {
@@ -135,21 +146,36 @@ function buildPointGeometry(strands: number, samples: number): BufferGeometry {
     }
   }
 
-  geometry.setAttribute("position", new BufferAttribute(position, 3));
-  geometry.setAttribute("aSample", new BufferAttribute(sample, 1));
-  geometry.setAttribute("aStrand", new BufferAttribute(strand, 1));
-  geometry.setAttribute("aDelay", new BufferAttribute(delay, 1));
-  geometry.setAttribute("aRank", new BufferAttribute(rank, 1));
-  geometry.setAttribute("aScale", new BufferAttribute(scale, 1));
-  return geometry;
+  try {
+    geometry.setAttribute("position", new BufferAttribute(position, 3));
+    geometry.setAttribute("aSample", new BufferAttribute(sample, 1));
+    geometry.setAttribute("aStrand", new BufferAttribute(strand, 1));
+    geometry.setAttribute("aDelay", new BufferAttribute(delay, 1));
+    geometry.setAttribute("aRank", new BufferAttribute(rank, 1));
+    geometry.setAttribute("aScale", new BufferAttribute(scale, 1));
+    return geometry;
+  } catch (error) {
+    geometry.dispose();
+    throw error;
+  }
 }
 
 
-export type ThreadGeometryResources = {
+type ThreadGeometryResources = {
   readonly surfaceGeometry: BufferGeometry;
   readonly wireGeometry: BufferGeometry;
   readonly pointGeometry: BufferGeometry;
 };
 export function createThreadGeometry(strands: number, samples: number): ThreadGeometryResources {
-  return { surfaceGeometry: buildSurfaceGeometry(strands, samples), wireGeometry: buildWireGeometry(strands, samples), pointGeometry: buildPointGeometry(strands, samples) };
+  const resources = new ConstructionResources();
+  try {
+    const surfaceGeometry = resources.own(buildSurfaceGeometry(strands, samples));
+    const wireGeometry = resources.own(buildWireGeometry(strands, samples));
+    const pointGeometry = resources.own(buildPointGeometry(strands, samples));
+    resources.release();
+    return { surfaceGeometry, wireGeometry, pointGeometry };
+  } catch (error) {
+    resources.rollback();
+    throw error;
+  }
 }

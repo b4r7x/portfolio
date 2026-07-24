@@ -1,0 +1,265 @@
+.case-view__footer {
+  display: grid;
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  gap: 2.2rem var(--case-gap);
+  margin-top: var(--case-slot);
+  padding-top: clamp(3rem, 7vh, 5rem);
+  border-top: 1px solid var(--case-rule);
+}
+
+.case-view__footer-rail {
+  grid-column: 2 / -1;
+  margin: 0;
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.1em;
+  opacity: 0.5;
+}
+
+/* The end-of-file trailer: a git-diff header (--- a/x / +++ b/y), status line
+   and arm meter that are always part of the file's end — the over-scroll
+   gesture only energizes them. Every visual is a pure paint function of the
+   --case-handoff scalar the controller writes on this root (color/width only,
+   never geometry), so no state can reflow the footer. */
+.case-view__handoff {
+  --case-handoff: 0;
+  /* Energy ramp: 0 at rest, saturating across the arm band (0..0.30). */
+  --hk: min(1, var(--case-handoff) * 3.4);
+
+  /* Mounted under NEXT CASE in the meter bay, where the eye already parks.
+     Position is static CSS; every energized state stays paint-only. */
+  grid-column: 9 / -1;
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  /* Reserved slot, constant across every state. */
+  min-height: 6.9rem;
+  padding: 1.2rem 0 0;
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.04em;
+  /* git output is lowercase — grammar parity with the ending's deer→wolf diff. */
+  text-transform: none;
+}
+
+.case-view__handoff-diff {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+}
+
+/* At rest the trailer is monochrome dim; the arm gesture ignites the diff
+   colors through the energy ramp. */
+.case-view__handoff-diff [data-handoff-from] {
+  color: color-mix(in srgb, rgb(255 255 255 / 52%) calc((1 - var(--hk)) * 100%), var(--diff-del) calc(var(--hk) * 100%));
+}
+
+.case-view__handoff-diff [data-handoff-to] {
+  color: color-mix(in srgb, rgb(255 255 255 / 52%) calc((1 - var(--hk)) * 100%), var(--diff-add) calc(var(--hk) * 100%));
+}
+
+.case-view__handoff-status {
+  margin: 0;
+  color: rgb(255 255 255 / 45%);
+}
+
+/* Restrained CMY snap, only inside the apply window (p 0.80–0.90). */
+.case-view__handoff.is-apply .case-view__handoff-status {
+  color: #fff;
+  text-shadow: 1.5px 0 rgb(255 0 255 / 55%), -1.5px 0 rgb(0 255 255 / 55%);
+}
+
+.case-view__handoff-meter {
+  /* The bay's closing bottom edge: seam to content right, same span as the
+     NEXT CASE rule above it. */
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 14%);
+}
+
+.case-view__handoff-meter > span {
+  display: block;
+  height: 100%;
+  width: calc(min(1, var(--case-handoff) / 0.3) * 100%);
+  background: #fff;
+}
+
+/* Coarse pointer: the over-scroll drag drives the real meter (same
+   accumulation scalar as wheel); the trailer also stays a tap affordance
+   forwarded to the NEXT CASE link. Never .is-apply on press: the CMY snap
+   only fires from the committed timeline. */
+@media (pointer: coarse) {
+  .case-view__handoff {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Fixed orientation readout: `NN / MM label`, updated per section by an
+   IntersectionObserver over the scroll container. Operational chrome, not body
+   copy, so it stays quiet at the bottom-left corner. */
+.case-view__orient {
+  position: fixed;
+  right: var(--edge);
+  bottom: 1.1rem;
+  z-index: 3;
+  display: flex;
+  gap: 0.7rem;
+  margin: 0;
+  font: 0.6rem / 1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: right;
+  pointer-events: none;
+  /* The left column (registry/step lists) runs full height; the right-column
+     detail panels are short, so the bottom-right corner stays clear of body
+     copy through the scroll. Difference keeps it legible over the dim machine. */
+  mix-blend-mode: difference;
+  transition: opacity 260ms ease;
+}
+
+/* Once the footer (the terminus) is on screen the readout is redundant and its
+   corner is where the footer links land — fade it out of the way. */
+.case-view[data-case-terminus="true"] .case-view__orient {
+  opacity: 0;
+}
+
+.case-view__orient [data-orient-index] {
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.case-view__orient [data-orient-label] {
+  color: rgb(255 255 255 / 62%);
+}
+
+.case-view__install {
+  grid-column: 2 / 6;
+  display: inline-flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-self: start;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--case-hair);
+  background: rgb(255 255 255 / 3%);
+}
+
+.case-view__install-label {
+  /* 0.6rem is the case mono floor (A11 law) — 0.55 sat under it. */
+  font: 0.6rem / 1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.5;
+}
+
+.case-view__install-code {
+  color: #fff;
+  font: 0.8rem / 1 var(--mono);
+  letter-spacing: 0.01em;
+}
+
+.case-view__footer-links {
+  grid-column: 2 / -1;
+  /* Identical nested template: the 11 tracks coincide with the master's, so
+     the links land on the same seams as the install chip and the trailer. */
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
+  align-items: end;
+}
+
+/* Underline hugs label + arrow at every width — the NEXT CASE link grammar.
+   The seam voices of this footer are the rail rule and the next-case rule +
+   meter pair; a link's underline never stretches to fake a seam. */
+.case-view__source-link {
+  grid-column: 1 / 5;
+  display: inline-flex;
+  gap: 0.9rem;
+  align-items: center;
+  justify-self: start;
+  width: max-content;
+  padding: 1.2rem 0;
+  color: #fff;
+  border-bottom: 1px solid rgb(255 255 255 / 40%);
+  font: 0.68rem / 1 var(--mono);
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: border-color var(--motion-ink);
+}
+
+.case-view__source-link:hover,
+.case-view__source-link:focus-visible {
+  border-color: #fff;
+}
+
+.case-view__source-link:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: 0.35rem;
+}
+
+.case-view__source-state {
+  grid-column: 1 / 5;
+  margin: 0;
+  font: 0.61rem / 1.4 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.48;
+}
+
+.case-view__next-link {
+  /* Same cells as the handoff trailer (master 9 / -1): its border-bottom is
+     the seam-to-edge rule the trailer hangs from at every width. */
+  grid-column: 8 / -1;
+  display: inline-flex;
+  gap: 0.9rem;
+  align-items: baseline;
+  padding: 1.2rem 0;
+  color: #fff;
+  border-bottom: 1px solid rgb(255 255 255 / 40%);
+  font: 0.68rem / 1 var(--mono);
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition:
+    border-color var(--motion-ink),
+    gap var(--motion-structural);
+}
+
+.case-view__next-link:hover,
+.case-view__next-link:focus-visible {
+  gap: 1.5rem;
+  border-color: #fff;
+}
+
+.case-view__next-link:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: 0.35rem;
+}
+
+.case-view__next-label {
+  /* Label sits on the seam; name + arrow stay flush right. */
+  margin-right: auto;
+  opacity: 0.5;
+}
+
+/* The footer is the loud closing beat and the next case is its gesture: the
+   destination name gets display scale while the label and arrow stay chrome. */
+.case-view__next-name {
+  font: 450 clamp(1.5rem, 2.6vw, 2.4rem) / 1 "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: -0.03em;
+  text-transform: none;
+}
+
+.case-view__next-mark {
+  font-size: 1.1rem;
+}
+
+.case-view__next-mark {
+  transition: transform var(--motion-structural);
+}
+
+.case-view__next-link:hover .case-view__next-mark,
+.case-view__next-link:focus-visible .case-view__next-mark {
+  transform: translateX(0.3rem);
+}
+

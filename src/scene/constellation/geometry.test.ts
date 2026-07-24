@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CONSTELLATION_CENTROIDS } from "./data";
 import {
   CONSTELLATION_GEO,
   dockCondense,
@@ -8,6 +9,14 @@ import {
 const CENTROIDS = [...new Map(
   CONSTELLATION_GEO.map((node) => [node.cat, node.centroid]),
 ).values()];
+
+describe("field centroids", () => {
+  it("anchors every node to the shared centroid datum", () => {
+    for (const node of CONSTELLATION_GEO) {
+      expect(node.centroid).toEqual(CONSTELLATION_CENTROIDS[node.cat]);
+    }
+  });
+});
 
 describe("dockCondense", () => {
   it("pulls each cluster anchor to ~45% spread", () => {

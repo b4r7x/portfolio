@@ -1,4 +1,5 @@
 import type { CaseMotion } from "../shared/case-motion";
+import { completeCleanup } from "./construction";
 import { Experience, setExperienceStartSignal } from "./experience";
 import { MaterialInstrument } from "./journey/material-instrument";
 
@@ -13,6 +14,10 @@ let pendingStartAbort: AbortController | null = null;
 async function start(signal: AbortSignal): Promise<SceneHandle> {
   let experience: Experience | null = null;
   let instrument: MaterialInstrument | null = null;
+  const disposeOwned = (): void => completeCleanup([
+    () => instrument?.dispose(),
+    () => experience?.dispose(),
+  ]);
   try {
     await document.fonts.ready;
     signal.throwIfAborted();
@@ -31,15 +36,17 @@ async function start(signal: AbortSignal): Promise<SceneHandle> {
     return {
       setCaseMotion(motion): void { experience?.setCaseMotion(motion); },
       dispose(): void {
-        instrument?.dispose();
-        experience?.dispose();
+        disposeOwned();
         instrument = null;
         experience = null;
       },
     };
   } catch (error: unknown) {
-    instrument?.dispose();
-    experience?.dispose();
+    try {
+      disposeOwned();
+    } catch {
+      // The startup failure stays authoritative.
+    }
     throw error;
   }
 }

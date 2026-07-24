@@ -1,18 +1,11 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "src/bootstrap.ts",
-    "tests/**/*.ts",
-    "vite.config.ts",
-    "vitest.config.ts",
-    "playwright.config.ts"
+    "testing/**/*.ts"
   ],
   "project": [
     "src/**/*.ts",
-    "tests/**/*.ts",
+    "testing/**/*.ts",
     "*.config.ts"
-  ],
-  "ignore": [
-    "src/types/**/*.d.ts"
   ]
 }

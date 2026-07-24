@@ -10,13 +10,14 @@ import {
   UnsignedByteType,
 } from "three";
 import { dockCondense } from "../constellation/geometry";
-import { PROJECTS } from "../../shared/projects";
+import { hashUnit } from "../deterministic-hash";
 import { sampleMachine } from "../machines/sample";
-import { packMachineAux, type MachineKind } from "../machines/contract";
+import { packMachineAux } from "../machines/contract";
 import { clamp, smooth } from "../scalar-math";
-import { createVisualStateManifest } from "./layout";
+import { VISUAL_MANIFEST } from "./visual-state-manifest";
+import { machineForState } from "./machine-state";
+import { ConstructionResources } from "../construction";
 
-const VISUAL_MANIFEST = createVisualStateManifest(PROJECTS);
 const STATE_COUNT = VISUAL_MANIFEST.layout.stateCount;
 const TAU = Math.PI * 2;
 const ATLAS_COLUMNS = 8;
@@ -29,22 +30,6 @@ const GLYPHS = [
   "!", "&", "·", "~", "%",
 ] as const;
 
-// Reference states that render as project machines instead of ribbon forms.
-const MACHINE_REFERENCE_STATES: ReadonlyMap<number, { kind: MachineKind; focused: boolean }> =
-  new Map([
-    [4, { kind: "diffraction", focused: false }],
-    [5, { kind: "relay", focused: false }],
-    [6, { kind: "reactor", focused: false }],
-    [8, { kind: "diffraction", focused: true }],
-    [9, { kind: "relay", focused: true }],
-    [10, { kind: "reactor", focused: true }],
-    // 2026-07-15 (constellation integration): agent-skills, journey + case.
-    // Unfocused = the FIELD, focused = REGISTER (tightened clusters, category
-    // labels) — the fig.01 case instrument.
-    [11, { kind: "constellation", focused: false }],
-    [12, { kind: "constellation", focused: true }],
-  ]);
-
 const DEFAULT_AUX = packMachineAux(0, 1, 1);
 
 const STATE_PHRASES = VISUAL_MANIFEST.phrases;
@@ -52,13 +37,6 @@ const STATE_PHRASES = VISUAL_MANIFEST.phrases;
 const GLYPH_INDEX = new Map(GLYPHS.map((glyph, index) => [glyph, index]));
 
 type Position = readonly [number, number, number];
-
-function hashUnit(value: number, salt: number): number {
-  let hashed = (Math.imul(value + 1, 0x45d9_f3b) + Math.imul(salt + 7, 0x9e37_79b1)) >>> 0;
-  hashed = Math.imul(hashed ^ (hashed >>> 16), 0x7feb_352d);
-  hashed = Math.imul(hashed ^ (hashed >>> 15), 0x846c_a68b);
-  return ((hashed ^ (hashed >>> 16)) >>> 0) / 4_294_967_296;
-}
 
 function sampleDebris(
   t: number,
@@ -150,13 +128,13 @@ function sampleTarget(
   }
 }
 
-function machineForState(state: number): { kind: MachineKind; focused: boolean } | undefined {
-  const referenceState = VISUAL_MANIFEST.referenceStateIndices[state];
-  if (referenceState === undefined) throw new RangeError(`Unsupported visual state: ${state}`);
-  return MACHINE_REFERENCE_STATES.get(referenceState);
-}
+// The float geometry-target texture, branded so the byte glyph texture — also a
+// DataArrayTexture — cannot reach the CPU geometry readers that expect floats.
+export type FloatTargetTexture = DataArrayTexture & {
+  readonly image: { readonly data: Float32Array };
+};
 
-function buildTargetTexture(strands: number, samples: number): DataArrayTexture {
+function buildTargetTexture(strands: number, samples: number): FloatTargetTexture {
   const rows = strands * 2;
   const data = new Float32Array(samples * rows * STATE_COUNT * 4);
 
@@ -214,7 +192,7 @@ function buildTargetTexture(strands: number, samples: number): DataArrayTexture 
   texture.magFilter = NearestFilter;
   texture.generateMipmaps = false;
   texture.needsUpdate = true;
-  return texture;
+  return texture as FloatTargetTexture;
 }
 
 function buildGlyphTargetTexture(strands: number, samples: number): DataArrayTexture {
@@ -280,16 +258,22 @@ function buildGlyphAtlas(): CanvasTexture {
 }
 
 
-export type ThreadTargetResources = {
-  readonly targetTexture: DataArrayTexture;
+type ThreadTargetResources = {
+  readonly targetTexture: FloatTargetTexture;
   readonly glyphTargetTexture: DataArrayTexture;
   readonly atlas: CanvasTexture;
 };
 
 export function createThreadTargets(strands: number, samples: number): ThreadTargetResources {
-  return {
-    targetTexture: buildTargetTexture(strands, samples),
-    glyphTargetTexture: buildGlyphTargetTexture(strands, samples),
-    atlas: buildGlyphAtlas(),
-  };
+  const resources = new ConstructionResources();
+  try {
+    const targetTexture = resources.own(buildTargetTexture(strands, samples));
+    const glyphTargetTexture = resources.own(buildGlyphTargetTexture(strands, samples));
+    const atlas = resources.own(buildGlyphAtlas());
+    resources.release();
+    return { targetTexture, glyphTargetTexture, atlas };
+  } catch (error) {
+    resources.rollback();
+    throw error;
+  }
 }

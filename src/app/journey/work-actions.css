@@ -1,0 +1,49 @@
+.project__preview-facts dt,
+.project__preview-facts dd {
+  margin: 0;
+}
+
+.project__preview-facts dt {
+  font: 0.56rem / 1.4 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.project__preview-facts dd {
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.project__open-label {
+  display: inline-flex;
+  gap: 0.65rem;
+  align-items: center;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--page-fg);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.project__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.75rem;
+  align-items: center;
+  max-width: 28rem;
+  margin-top: clamp(2.25rem, 3.2vw, 3rem);
+}
+
+/* Hierarchy on the actions row by ink, not size: the case link carries full
+   ink, the source link rests lighter and rises on intent. */
+.project__actions .project__link {
+  opacity: 0.66;
+  transition: opacity var(--motion-ink);
+}
+
+.project__actions .project__link:hover,
+.project__actions .project__link:focus-visible {
+  opacity: 1;
+}
+

@@ -8,7 +8,7 @@ playwright-report/
 # which this pattern does not match)
 playwright.*.config.ts
 artifacts/
-# transient tsc scratch projects cloned by tests/tooling/typescript-programs.test.ts;
+# transient tsc scratch projects cloned by testing/tooling/typescript-programs.test.ts;
 # removed in the test's finally, but a killed run can leave one behind
 .typescript-programs-*/
 .nuke/

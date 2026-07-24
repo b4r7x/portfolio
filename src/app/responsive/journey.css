@@ -1,0 +1,138 @@
+@media (max-width: 52rem) {
+  /* Sequenced entrance: each block fades and rises in reading order once the
+     run reaches "printing" (never when WebGL has fallen back to the static
+     hero). Delays are pulled in so the last block's 0.65s rise ends by the
+     reveal fade's close (printAt 4.75 + 0.80s = revealAt 4.95 + 0.6s) — the
+     copy never slides after it is fully inked. Both pre-print states stay
+     staged so the copy holds behind the deer assembly. */
+  html:not([data-experience-ready="fallback"])[data-intro-state="armed"] .hero-copy > *,
+  html:not([data-experience-ready="fallback"])[data-intro-state="storm"] .hero-copy > * {
+    opacity: 0;
+    transform: translateY(1.4rem);
+  }
+
+  .hero-copy > * {
+    transition: opacity 0.55s ease, transform 0.65s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .hero-copy > :nth-child(2) {
+    transition-delay: 0.05s;
+  }
+
+  .hero-copy > :nth-child(3) {
+    transition-delay: 0.09s;
+  }
+
+  .hero-copy > :nth-child(4) {
+    transition-delay: 0.12s;
+  }
+
+  .hero-copy > :nth-child(5) {
+    transition-delay: 0.15s;
+  }
+
+  /* The column-glide (global .chapter-copy--hero > *) re-anchors to mobile's
+     shorter print→reveal gap: revealAt 4.95 − printAt 4.75 = 0.20s, so the
+     0.55s glide ends at 0.75s, inside the 0.6s fade's close (0.80s). The global
+     0.59s delay would land it 0.34s after full ink here. */
+  html[data-intro-state="printing"] .chapter-copy--hero > *,
+  html[data-intro-state="settled"] .chapter-copy--hero > * {
+    transition-delay: 0.2s;
+  }
+
+  /* Pinned about beat (user-directed 2026-07-17): the deer→organism morph is
+     the payoff and may not scroll out mid-play, so the section is a 330svh
+     unit whose copy composition pins for the whole travel. The first stretch
+     of the pin is a copy-free morph stage (window measured in main.ts
+     measureJourney); the copy then resolves IN PLACE like the work index and
+     holds for well over a viewport of scroll before releasing. The record page
+     is the denser read and takes the longer tail (user: it vanished too fast). */
+  .chapter--afterimage {
+    min-height: 330svh;
+  }
+
+  .chapter-copy--profile {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-width: 100%;
+    /* Pinned for the whole hold, so the meta line must clear the opaque
+       4.75rem header permanently, not just in passing. */
+    padding-top: 6rem;
+  }
+
+  /* Tightened 2026-07-17 (mobile machine band): the record's air is traded
+     for a real organism band below the copy — the clearance push needs
+     ~130px of viewport left under the record's bottom rule at 390x844. */
+  .profile-record {
+    margin-top: 2.25rem;
+  }
+
+  .profile-facts {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-top: 1.5rem;
+  }
+
+  .profile-facts > div {
+    padding: 0.5rem 0;
+  }
+
+  /* One stage, two pages (2026-07-17 fourth pass): the statement and the
+     record print as ALTERNATING pages of the pinned hold, overlaid in the
+     one sticky box, so the organism keeps a full-size band under whichever
+     page is active instead of being pushed under the stacked 715px block.
+     Gated on the live experience: no-JS, WebGL fallback and reduced motion
+     read the plain stacked flow (both pages present, nothing overlaid). */
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-experience-ready="true"] .chapter-copy--profile {
+      display: grid;
+      grid-template-columns: 100%;
+      align-items: start;
+    }
+
+    html[data-experience-ready="true"] .profile-statement,
+    html[data-experience-ready="true"] .profile-record {
+      grid-area: 1 / 1;
+    }
+
+    html[data-experience-ready="true"] .profile-record {
+      margin-top: 0;
+    }
+  }
+
+  /* Short-viewport rung: under ~760px of height the record and the machine
+     band cannot both fit at the standard scale, and the clearance floor
+     would let the ribbon cross the last record rows — the composition
+     tightens one more step instead. */
+  @media (max-height: 47.5rem) {
+    .chapter-copy--profile {
+      padding-top: 5rem;
+    }
+
+    .chapter-copy--profile h2 {
+      font-size: clamp(2.1rem, 8.5vw, 2.6rem);
+    }
+
+    .profile-record {
+      margin-top: 1.5rem;
+    }
+
+    .profile-facts {
+      margin-top: 1rem;
+    }
+
+    .profile-facts > div {
+      padding: 0.35rem 0;
+    }
+  }
+
+  .chapter--xray {
+    min-height: 205svh;
+  }
+
+  .chapter-copy--instrument {
+    top: 16svh;
+    max-width: 20rem;
+  }
+}

@@ -27,7 +27,7 @@ export type JourneyFrame = Readonly<{
   copySettling: boolean;
   beatHolds: Readonly<{ about: number; instrument: number; work: number }>;
 }>;
-export type JourneyControllerOptions = { readonly nodes: readonly HTMLElement[] };
+type JourneyControllerOptions = { readonly nodes: readonly HTMLElement[] };
 export type JourneyControllerHandle = {
   measure(viewport: JourneyViewport): void;
   update(input: JourneyUpdate): JourneyFrame;
@@ -39,7 +39,7 @@ const PIN_EDGE = 72;
 const HYSTERESIS = 24;
 const LOW_INSET = 176;
 const HOLD_RUNWAY = 200;
-const PIN_SELECTOR = ":scope > .work-intro__copy, :scope > .chapter-copy--profile, :scope > .chapter-copy--instrument, :scope > .chapter-copy--hero";
+const PIN_SELECTOR = ":scope > .work-intro__copy, :scope > .chapter-copy--profile, :scope > .chapter-copy--instrument, :scope > .chapter-copy--hero, :scope > .contact-runway > .chapter-copy--contact";
 
 function documentOffsetTop(element: HTMLElement): number {
   let top = 0;
@@ -144,7 +144,11 @@ export function createJourneyController(options: JourneyControllerOptions): Jour
         if (body === null) return;
         const style = getComputedStyle(body);
         if (style.position !== "sticky") return;
-        const travel = node.offsetHeight - body.offsetHeight;
+        // The sticky copy travels within its containing block, not the section:
+        // the contact copy pins inside .contact-runway (row 1), while every other
+        // beat's copy is a direct child, so the parent IS the section.
+        const container = body.parentElement ?? node;
+        const travel = container.offsetHeight - body.offsetHeight;
         if (travel <= (PIN_EDGE + HYSTERESIS) * 2) return;
         const pinStart = documentOffsetTop(body) - (Number.parseFloat(style.top) || 0);
         const inset = PIN_EDGE + HYSTERESIS;

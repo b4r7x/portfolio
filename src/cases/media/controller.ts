@@ -1,0 +1,181 @@
+import type { PortfolioProject } from "../../shared/projects";
+import { renderTrace } from "./svg-trace";
+import { assetTitle, buildVideoStage } from "./video";
+
+export type CaseMediaHandle = {
+  render(project: PortfolioProject): void;
+  start(): void;
+  release(): void;
+  pause(): void;
+  setActiveStep(index: number): void;
+  setReduced(value: boolean): void;
+  dispose(): void;
+};
+
+type CaseMediaOptions = {
+  readonly stage: HTMLElement;
+  readonly title: HTMLElement;
+  readonly caption: HTMLElement;
+  readonly reducedMotion: MediaQueryList;
+};
+
+export function createCaseMedia(options: CaseMediaOptions): CaseMediaHandle {
+  let video: HTMLVideoElement | null = null;
+  let warmup: (() => void) | null = null;
+  let mapFrame = 0;
+  let mapFlow: SVGPathElement | null = null;
+  let mapToken: SVGGElement | null = null;
+  let startFrame = 0;
+  let userPaused = false;
+  let videoListeners: Array<readonly [string, EventListener]> = [];
+  let toggleButton: HTMLButtonElement | null = null;
+  let toggleListener: EventListener | null = null;
+  let reduced = options.reducedMotion.matches;
+  let disposed = false;
+  let mediaGeneration = 0;
+  const autoplayPending = new WeakSet<HTMLVideoElement>();
+  let manualPlayPending = false;
+
+  const stopMap = (): void => {
+    cancelAnimationFrame(mapFrame);
+    mapFrame = 0;
+  };
+  const startMap = (): void => {
+    stopMap();
+    const flow = mapFlow;
+    const token = mapToken;
+    if (flow === null || token === null) return;
+    const length = flow.getTotalLength();
+    const place = (fraction: number): void => {
+      const point = flow.getPointAtLength(fraction * length);
+      token.setAttribute("transform", `translate(${point.x} ${point.y})`);
+    };
+    if (reduced) {
+      place(0);
+      return;
+    }
+    let start: number | null = null;
+    const tick = (now: number): void => {
+      start ??= now;
+      place(((now - start) % 7_600) / 7_600);
+      mapFrame = requestAnimationFrame(tick);
+    };
+    mapFrame = requestAnimationFrame(tick);
+  };
+
+  const release = (): void => {
+    mediaGeneration += 1;
+    stopMap();
+    cancelAnimationFrame(startFrame);
+    mapFrame = 0;
+    startFrame = 0;
+    userPaused = false;
+    manualPlayPending = false;
+    mapFlow = null;
+    mapToken = null;
+    warmup = null;
+    if (video !== null) {
+      for (const [type, listener] of videoListeners) video.removeEventListener(type, listener);
+      video.pause();
+      video.querySelectorAll("source").forEach((source) => source.removeAttribute("src"));
+      video.load();
+    }
+    if (toggleButton !== null && toggleListener !== null) {
+      toggleButton.removeEventListener("click", toggleListener);
+    }
+    videoListeners = [];
+    toggleButton = null;
+    toggleListener = null;
+    video = null;
+    options.stage.replaceChildren();
+  };
+
+  return {
+    render(project): void {
+      release();
+      const media = project.media;
+      options.title.textContent = media.kind === "video" ? assetTitle(media.sources[0].src)
+        : media.kind === "mark" || media.kind === "chart" ? assetTitle(media.src)
+        : `~/${project.slug}/system.map / live`;
+      options.caption.replaceChildren(document.createTextNode(media.caption));
+      options.caption.dataset.mediaKind = media.kind;
+      if (media.kind === "video") {
+        const stage = buildVideoStage({ ...project, media }, {
+          mediaGeneration,
+          disposed: () => disposed,
+          getVideo: () => video,
+          setUserPaused: (value) => { userPaused = value; },
+          isManualPlayPending: () => manualPlayPending,
+          setManualPlayPending: (value) => { manualPlayPending = value; },
+        });
+        options.stage.replaceChildren(stage.frame);
+        options.caption.append(stage.timecode);
+        video = stage.video;
+        warmup = stage.warmup;
+        videoListeners = stage.videoListeners;
+        toggleButton = stage.toggle;
+        toggleListener = stage.toggleListener;
+        return;
+      }
+      if (media.kind === "mark" || media.kind === "chart") {
+        const frame = document.createElement("div");
+        frame.className = media.kind === "chart" ? "case-view__chart-frame" : "case-view__mark-frame";
+        const wrap = document.createElement("div");
+        wrap.className = "case-view__mark-wrap";
+        const image = document.createElement("img");
+        image.className = media.kind === "chart" ? "case-view__chart" : "case-view__mark";
+        image.alt = media.alt;
+        wrap.append(image);
+        frame.append(wrap);
+        options.stage.replaceChildren(frame);
+        warmup = () => { image.src = media.src; };
+        return;
+      }
+      const trace = renderTrace(project, media.map);
+      mapFlow = trace.flow;
+      mapToken = trace.token;
+      options.stage.replaceChildren(trace.svg);
+      warmup = startMap;
+    },
+    start(): void {
+      cancelAnimationFrame(startFrame);
+      startFrame = requestAnimationFrame(() => {
+        startFrame = 0;
+        warmup?.();
+        warmup = null;
+        const element = video;
+        const generation = mediaGeneration;
+        if (
+          !reduced
+          && !userPaused
+          && element !== null
+          && !autoplayPending.has(element)
+        ) {
+          autoplayPending.add(element);
+          void element.play()
+            .catch(() => {
+              if (disposed || generation !== mediaGeneration || video !== element) return;
+              element.pause();
+            })
+            .finally(() => { autoplayPending.delete(element); });
+        }
+      });
+    },
+    release,
+    pause(): void { video?.pause(); },
+    setActiveStep(index): void {
+      options.stage.querySelectorAll<HTMLElement>("[data-trace-step]").forEach((node) => node.classList.toggle("is-active", Number(node.dataset.traceStep) === index));
+      options.stage.style.setProperty("--active-step", String(index));
+    },
+    setReduced(value): void {
+      reduced = value;
+      if (value) video?.pause();
+      if (mapFlow !== null) startMap();
+    },
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      release();
+    },
+  };
+}

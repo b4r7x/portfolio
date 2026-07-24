@@ -252,12 +252,12 @@ between composite, bypass, mask, and contour output, request a frame, inspect
 resource counters, and probe renderer-state restoration. No debug mode adds a
 final Troika screen draw.
 
-`tests/e2e/glyph-contour.spec.ts` covers selector mirroring, semantic difference
+`testing/e2e/glyph-contour.spec.ts` covers selector mirroring, semantic difference
 copy, divider removal, exact locality, glyph-core integrity, alpha and
 premultiplication, the `0.88` paper factor, resource stability, resize, and
-direct modes. `tests/e2e/glyph-contour-visual.spec.ts` checks native-scale CMY
+direct modes. `testing/e2e/glyph-contour-visual.spec.ts` checks native-scale CMY
 visibility on dark and paper scenes plus impulse decay. Pointer isolation and
-DOM fallback remain covered by `tests/e2e/trail-isolation.spec.ts` and
-`tests/e2e/regressions.spec.ts`.
+DOM fallback remain covered by `testing/e2e/trail-isolation.spec.ts` and
+`testing/e2e/regressions.spec.ts`.
 
 Visual captures and metrics live under ignored `artifacts/phase-b/`.

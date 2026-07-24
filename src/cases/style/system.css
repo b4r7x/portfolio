@@ -1,0 +1,174 @@
+/* Section heading: hunk divider on top (rail stop, col 1), then a compact
+   eyebrow + small prose heading anchored to the field (col 2). */
+.case-view__section-heading {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
+  margin-bottom: clamp(2.5rem, 6vh, 4.5rem);
+}
+
+/* Eyebrow above the heading, not beside it — the heading needs its own line to
+   act as a beat instead of sharing a baseline with its label. */
+.case-view__section-titles {
+  grid-column: 2 / 9;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.case-view__section-titles > p {
+  margin: 0;
+  font: 0.62rem / 1.4 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 58%);
+}
+
+.case-view__section-heading h3 {
+  max-width: none;
+  margin: 0;
+  font-size: clamp(2.1rem, 3.4vw, 3.2rem);
+  font-weight: 480;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+
+/* Selectors left, readouts right — the system flips from the old mirrored
+   5fr/7fr to sit on the same seam as the registry above it. */
+.case-view__system-body {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
+  column-gap: var(--case-gap);
+}
+
+.case-view__steps {
+  grid-column: 2 / 9;
+  align-self: start;
+  border-top: 1px solid var(--case-rule);
+}
+
+.case-view__step {
+  display: grid;
+  grid-template-columns: 6rem 1fr max-content;
+  gap: 1rem;
+  width: 100%;
+  padding: 1.2rem 0;
+  color: rgb(255 255 255 / 66%);
+  border: 0;
+  border-bottom: 1px solid var(--case-hair);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color var(--motion-ink),
+    padding-left var(--motion-structural);
+}
+
+.case-view__step-num {
+  grid-area: 1 / 1;
+  font: 0.6rem / 1.3 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.case-view__step-title {
+  grid-area: 1 / 2;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+/* Right-edge closer — identical voice to .case-view__registry-loc, so the
+   step ledger closes its rows the same way the registry above it does. */
+.case-view__step-key {
+  grid-area: 1 / 3;
+  font: 0.6rem / 1.3 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: right;
+  opacity: 0.62;
+}
+
+.case-view__step:hover,
+.case-view__step:focus-visible,
+.case-view__step[aria-selected="true"] {
+  color: #fff;
+  padding-left: 0.85rem;
+}
+
+.case-view__step[aria-selected="true"] {
+  box-shadow: inset 2px 0 #fff;
+}
+
+.case-view__step:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: 0.25rem;
+}
+
+/* Opens identically to the registry detail: one bright top rule. */
+.case-view__step-panel {
+  grid-column: 9 / -1;
+  position: relative;
+  align-self: start;
+  min-height: 16rem;
+  padding: 1.2rem 0 1.6rem;
+  border-top: 1px solid rgb(255 255 255 / 58%);
+}
+
+.case-view__step-position {
+  margin: 0 0 clamp(2rem, 4vw, 3.5rem);
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.06em;
+  opacity: 0.6;
+}
+
+/* The bay-nav stepper: readout + prev/next arrows, one instrument shared by
+   the system panel and the mobile registry detail. Desktop keeps the bare
+   readout — arrows are mobile chrome (the ≤52rem block reveals them). */
+.case-view__bay-nav {
+  display: flex;
+  align-items: center;
+  margin: 0 0 clamp(2rem, 4vw, 3.5rem);
+}
+
+.case-view__bay-nav .case-view__step-position {
+  margin: 0;
+}
+
+.case-view__bay-nav--registry {
+  display: none;
+}
+
+.case-view__bay-arrow {
+  display: none;
+}
+
+.case-view__registry-position {
+  margin: 0;
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.06em;
+  opacity: 0.6;
+}
+
+/* Demoted from display scale: panel titles must not compete with the section
+   headings (h3) one seam to the left. */
+.case-view__step-panel h4 {
+  max-width: 18ch;
+  margin: 0;
+  font-size: clamp(1.6rem, 2.2vw, 2.4rem);
+  font-weight: 460;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.case-view__step-body > p {
+  max-width: none;
+  margin: 2rem 0 0;
+  font-size: 1rem;
+  line-height: 1.55;
+  letter-spacing: -0.015em;
+}
+

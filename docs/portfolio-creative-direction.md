@@ -810,7 +810,7 @@ organism.
 > symmetric. The transition is regression-gated:
 > `?diagnostics=case-transition` exposes `window.__caseTransition` (progress,
 > flipLandingError, drainCoverageAt, drainAlphaAt) and
-> `tests/e2e/case-studies.spec.ts` asserts the ≤1px FLIP landing, the
+> `testing/e2e/case-studies.spec.ts` asserts the ≤1px FLIP landing, the
 > cell-grammar exit, and the dark-origin glyph front. Evidence:
 > `.nuke/shots-w4c/`.
 >
@@ -853,7 +853,7 @@ organism.
   > a scroll container that eats the pin (the mobile lesson). The ≤52rem block
   > keeps its own taller runway and lower hang (`top: calc(100svh − 16rem)`), so
   > mobile is untouched. Gated by the retuned ending contact beat (opacity 1
-  > across fraction 0.915–0.95 at 1440x900; `tests/e2e/ending.spec.ts`).
+  > across fraction 0.915–0.95 at 1440x900; `testing/e2e/ending.spec.ts`).
 - The footer signature is **THE DIFF** (it replaces the old Patch Current
   canvas field, which is gone along with the contact DOM glyph field and its
   ASCII basin). It runs on the fixed WebGL canvas: as the final section scrolls
@@ -889,7 +889,7 @@ organism.
   > status caption (top ≥48svh with the compact spacer row and the 20rem
   > footer floor) never intersect the animal through arrive → morph → wolf.
   > The diff header, status line, trailer, note, and links are the protected
-  > copy zones; `tests/e2e/ending.spec.ts` pins them against the band at
+  > copy zones; `testing/e2e/ending.spec.ts` pins them against the band at
   > 390x844 and 390x664.
   > Evidence: `.nuke/shots/w3c-m-*.png`.
   > Addendum 2026-07-17 (user: "na mobile na contact za mało miejsca i w złym
@@ -900,7 +900,7 @@ organism.
   > real bottom to the colophon trailer's real top, minus 1.5rem seams, with
   > the scale capped at 0.92 viewport width (the deer frame is near-square).
   > main.ts publishes the frame the animal spans as `data-ending-band`;
-  > `tests/e2e/ending.spec.ts` asserts the copy zones clear it with a 12px
+  > `testing/e2e/ending.spec.ts` asserts the copy zones clear it with a 12px
   > guard plus a ≥32svh presence floor, at 390x844 / 390x664 / 430x932.
   > Evidence: `.nuke/shots-mobile-stage/`.
 - Reaching the actual document bottom starts an explicit ending state machine:

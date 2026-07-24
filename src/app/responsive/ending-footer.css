@@ -1,0 +1,98 @@
+@media (max-width: 52rem) {
+
+  /* Block flow, not grid: every engine agrees a plain block parent is the
+     sticky constraint box; grid areas are not portable across engines. */
+  .contact-runway {
+    display: block;
+  }
+
+  .chapter-copy--contact {
+    position: sticky;
+    top: calc(100svh - 16rem);
+  }
+
+  .site-footer {
+    grid-template-columns: 1fr;
+    /* One bottom-anchored colophon: trailer / note / links on a 3rem lattice.
+       The leftover footer height collects into the 1fr row behind the animal's
+       ending stage, which is measured down to 1.5rem above the trailer
+       (main.ts layoutGlyphDeer) — no dead spacer between stage and colophon. */
+    grid-template-rows: 1fr auto auto auto;
+    gap: 3rem;
+    min-height: var(--footer-floor);
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+  }
+
+  /* One status voice on this viewport: the pinned diff header's third line
+     already speaks the unstaged/applied swap, and stacked at 390px the
+     caption row repeated it verbatim on the same screen. The caption stays
+     desktop frame grammar only. */
+  .site-footer__current-status {
+    display: none;
+  }
+
+  .site-footer__identity {
+    grid-row: 2;
+  }
+
+  .site-footer__note {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    grid-row: 3;
+    grid-column: 1;
+    max-width: 22rem;
+    text-align: left;
+    transform: none;
+  }
+
+  html[data-experience-ready="true"]:not([data-ending-visible="true"])
+    .site-footer__note {
+    transform: translateY(1.1rem);
+  }
+
+  html[data-experience-ready="true"][data-ending-visible="true"]
+    .site-footer__note {
+    transform: none;
+  }
+
+  .site-footer__actions {
+    grid-row: 4;
+    grid-column: 1;
+    justify-content: flex-start;
+  }
+
+  /* The diff header stays viewport-pinned on mobile too (top-left, above the
+     animal's stage) so it reads while the morph plays, rather than scrolling
+     out of the contact section before the footer reveal drives the change.
+     The ending stage measures down from this block's real bottom (main.ts
+     layoutGlyphDeer), so however tall it runs the animal starts 1.5rem below.
+     No meter row: mobile keeps the bare pinned diff, one status voice. */
+  .ending-header {
+    /* Flush under the opaque 4.75rem header: the old 9svh clamp parked the
+       first diff line behind it on short phones (390x664). */
+    top: 4.75rem;
+  }
+
+  .ending-diff {
+    gap: 0.2rem;
+    line-height: 1.4;
+  }
+
+  .ending-header__meter {
+    display: none;
+  }
+}
+
+@media (max-width: 27rem) {
+  .site-footer__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .site-footer__actions a:last-child {
+    grid-column: 1 / -1;
+  }
+}

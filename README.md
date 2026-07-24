@@ -6,7 +6,7 @@ The current work index contains [Diffgazer](https://github.com/b4r7x/diffgazer),
 
 ## Run locally
 
-Requirements: Node.js `^20.19.0` or `>=22.12.0`, pnpm `10.12.4`, and Chromium for Playwright.
+Requirements: Node.js `^22.17.0 || ^24.0.0 || >=26.0.0`, pnpm `10.12.4`, and the pinned Playwright Chromium (installed under Verify and build).
 
 ```bash
 pnpm install
@@ -17,7 +17,10 @@ Open the URL printed by Vite. The finished experience is served at `/`.
 
 ## Verify and build
 
+`pnpm test` runs the Playwright end-to-end suite, which launches a version-pinned Chromium. `pnpm install` does not provision that browser, so install it once before the first run:
+
 ```bash
+pnpm exec playwright install chromium
 pnpm check
 pnpm test
 pnpm build
@@ -47,4 +50,4 @@ and the evidence required before any future structural change.
 
 ## Evidence
 
-Fresh desktop, mobile, transition, and case-study captures are in [artifacts/phase5-validation](artifacts/phase5-validation). Performance output is in [artifacts/thread/performance.json](artifacts/thread/performance.json).
+Fresh desktop, mobile, transition, and case-study captures, plus thread performance output, are written under `artifacts/` by the browser and performance runs. That directory is git-ignored and absent from a fresh clone, so regenerate it locally rather than expecting the captures in version control.

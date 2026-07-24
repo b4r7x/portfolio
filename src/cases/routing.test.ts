@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { buildProjectUrl, isUnmodifiedPrimaryClick } from "../shared/case-route";
+import { PROJECTS } from "../shared/projects";
 import {
-  buildProjectUrl,
   createCaseEntry,
   createIndexEntry,
-  isUnmodifiedPrimaryClick,
   parseHistoryState,
   parseRoute,
 } from "./routing";
@@ -23,6 +23,15 @@ describe("case-study routing", () => {
     "https://example.com/concepts.html?project=diffgazer&project=tiny-spec",
   ])("treats an absent or ambiguous project as the index route", (href) => {
     expect(parseRoute(new URL(href))).toEqual({ kind: "index" });
+  });
+
+  it("maps every catalog slug through parseRoute", () => {
+    for (const project of PROJECTS) {
+      const route = parseRoute(
+        new URL(`https://portfolio.test/?project=${project.slug}`),
+      );
+      expect(route).toEqual({ kind: "case", project: project.slug });
+    }
   });
 
   it("builds a project URL without discarding unrelated query parameters", () => {
@@ -64,6 +73,22 @@ describe("case-study history entries", () => {
       returnY: 312,
       source: "pushed",
     });
+  });
+
+  it("round-trips a click-opened case entry so close can return through history", () => {
+    const pushed = createCaseEntry({
+      project: "tiny-spec",
+      returnY: 312,
+      source: "pushed",
+    });
+    expect(parseHistoryState(pushed)).toEqual(pushed);
+
+    const direct = createCaseEntry({
+      project: "tiny-spec",
+      returnY: 312,
+      source: "direct",
+    });
+    expect(parseHistoryState(direct)).toEqual(direct);
   });
 
   it("parses and sanitizes valid history state", () => {
@@ -149,6 +174,16 @@ describe("case-study navigation clicks", () => {
     );
     expect(
       isUnmodifiedPrimaryClick({ ...primaryClick, defaultPrevented: true }),
+    ).toBe(false);
+  });
+
+  it.each([
+    ["altKey", true],
+    ["ctrlKey", true],
+    ["shiftKey", true],
+  ] as const)("rejects modified primary clicks with %s", (modifier, value) => {
+    expect(
+      isUnmodifiedPrimaryClick({ ...primaryClick, [modifier]: value }),
     ).toBe(false);
   });
 });

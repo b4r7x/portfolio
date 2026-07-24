@@ -7,6 +7,8 @@
 // window on .case-view); the controller runs the loop for the whole case
 // open and stops it on close.
 
+import { createSeededRandom } from "../../shared/deterministic-random";
+
 const GLYPHS = "+-/:.·=<>*~|";
 const ATLAS_CELL = 24;
 // 1rem: dust must never read as "in front of" the fig.01 instrument.
@@ -25,16 +27,9 @@ type Sort = {
   readonly period: number; // glyph swap seconds
 };
 
-function mulberry32(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+// stopped: cleared, no loop. animating: RAF loop. static: one settled frame,
+// no loop (reduced motion). The three are the field's explicit outcomes.
+type AmbientMode = "stopped" | "animating" | "static";
 
 export class CaseAmbient {
   private readonly ctx: CanvasRenderingContext2D;
@@ -47,7 +42,7 @@ export class CaseAmbient {
   private exclusion: { x: number; y: number; w: number; h: number } | null = null;
   private scrollTop = 0;
   private raf = 0;
-  private active = false;
+  private mode: AmbientMode = "stopped";
 
   constructor(canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d", { alpha: true });
@@ -67,9 +62,9 @@ export class CaseAmbient {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.buildAtlas(dpr);
     this.buildSorts();
-    // A static (reduced-motion) frame has no loop to repaint what the canvas
-    // reset just cleared.
-    if (this.active && this.raf === 0) this.render(0);
+    // A settled static frame has no loop to repaint what the canvas reset just
+    // cleared; the animating loop repaints itself.
+    if (this.mode === "static") this.render(0);
   }
 
   private buildAtlas(dpr: number): void {
@@ -88,7 +83,7 @@ export class CaseAmbient {
   }
 
   private buildSorts(): void {
-    const rand = mulberry32(0x9e3779b9);
+    const rand = createSeededRandom(0x9e3779b9);
     const count = Math.min(110, Math.max(36, Math.round((this.cssW * this.cssH) / 18_000)));
     this.sorts = Array.from({ length: count }, () => {
       const seed = rand();
@@ -119,26 +114,37 @@ export class CaseAmbient {
     this.scrollTop = y;
   }
 
-  // staticFrame (reduced motion): paint once at t=0, no loop.
-  start(staticFrame: boolean): void {
-    if (this.active) return;
-    this.active = true;
-    if (staticFrame) {
-      this.render(0);
-      return;
-    }
+  // Run the animated loop, promoting a settled static frame if one is showing.
+  start(): void {
+    if (this.mode === "animating") return;
+    this.mode = "animating";
     const tick = (now: number): void => {
+      if (this.mode !== "animating") return;
       this.render(now / 1000);
       this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
   }
 
+  // Reduced motion: cancel any loop and paint a single deterministic frame.
+  settle(): void {
+    if (this.mode === "static") return;
+    this.cancelLoop();
+    this.mode = "static";
+    this.render(0);
+  }
+
   stop(): void {
-    this.active = false;
-    cancelAnimationFrame(this.raf);
-    this.raf = 0;
+    this.cancelLoop();
+    this.mode = "stopped";
     this.ctx.clearRect(0, 0, this.cssW, this.cssH);
+  }
+
+  private cancelLoop(): void {
+    if (this.raf !== 0) {
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    }
   }
 
   dispose(): void {

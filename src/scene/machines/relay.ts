@@ -4,76 +4,21 @@
 // and the character itself. The same function feeds the position texture and
 // the glyph-index texture, so silhouette and typography can never drift apart.
 
-import type { MachineFlow, MachineSample, MachineSampler } from "./contract";
-
-function hashUnit(value: number, salt: number): number {
-  let hashed = (Math.imul(value + 1, 0x45d9_f3b) + Math.imul(salt + 7, 0x9e37_79b1)) >>> 0;
-  hashed = Math.imul(hashed ^ (hashed >>> 16), 0x7feb_352d);
-  hashed = Math.imul(hashed ^ (hashed >>> 15), 0x846c_a68b);
-  return ((hashed ^ (hashed >>> 16)) >>> 0) / 4_294_967_296;
-}
-
-function pick(chars: string, value: number, salt: number): string {
-  return chars[Math.floor(hashUnit(value, salt) * chars.length)];
-}
-
-function parked(x: number, y: number, z: number): MachineSample {
-  return { x, y, z, size: 0.4, shade: 0, flow: 0, glyph: "." };
-}
-
-/* ------------------------------------------------------------------ */
-const TOKEN_CHARS = "+=<>/#:~";
-const LANE_MIN = -3.6;
-const LANE_SPAN = 5.8;
-const RETURN_MAX = 1.55;
-const RETURN_SPAN = 5.15;
-const LANE_Y = [1.58, 0.04, -1.5] as const;
-const LANE_LABELS = ["01/PLAN", "02/BUILD", "03/VALIDATE"] as const;
-const LANE_MAX = LANE_MIN + LANE_SPAN;
-const GATE_X = RETURN_MAX;
-const RETURN_Y = -2.42;
-
-function tokenX(lane: number, token: number): number {
-  return LANE_MIN + 0.25 + hashUnit(lane * 31 + token, 41) * (LANE_SPAN - 0.5);
-}
-
-// One streamed token = a framed block with its character inside, a dark
-// offset "side face", and a trailing dot; the rest of the cluster parks.
-function tokenSample(
-  lane: number,
-  token: number,
-  inCluster: number,
-  x: number,
-  glyph: string,
-  bold: number,
-  flow: MachineFlow,
-): MachineSample {
-  const y = LANE_Y[lane] + (hashUnit(lane * 89 + token, 43) - 0.5) * 0.05;
-  if (inCluster === 0) {
-    return { x, y, z: 0, size: bold, shade: 1, flow, glyph: "☐" };
-  }
-  if (inCluster === 1) {
-    return { x, y, z: 0.02, size: bold * 0.6, shade: 1, flow, glyph };
-  }
-  if (inCluster === 2) {
-    return { x: x + 0.06, y: y - 0.06, z: -0.1, size: bold, shade: 0.3, flow, glyph: "☐" };
-  }
-  if (inCluster === 3) {
-    return { x: x - 0.26, y, z: 0, size: 0.55, shade: 0.3, flow, glyph: "·" };
-  }
-  return { ...parked(x, y, 0), flow };
-}
-
-function returnRailPoint(t: number): { x: number; y: number } {
-  const drop = 0.6;
-  const run = GATE_X - LANE_MIN;
-  const rise = LANE_Y[0] - 0.3 - RETURN_Y;
-  const total = drop + run + rise;
-  const d = t * total;
-  if (d < drop) return { x: GATE_X, y: LANE_Y[2] - 0.32 - d };
-  if (d < drop + run) return { x: GATE_X - (d - drop), y: RETURN_Y };
-  return { x: LANE_MIN, y: RETURN_Y + (d - drop - run) };
-}
+import type { MachineSample, MachineSampler } from "./contract";
+import { hashUnit } from "../deterministic-hash";
+import { parked, pick } from "./sample-primitives";
+import { LANE_MIN, LANE_SPAN, RETURN_SPAN } from "./wire-scales";
+import {
+  GATE_X,
+  LANE_LABELS,
+  LANE_MAX,
+  LANE_Y,
+  RETURN_Y,
+  TOKEN_CHARS,
+  returnRailPoint,
+  tokenSample,
+  tokenX,
+} from "./relay-layout";
 
 function relaySample(
   strand: number,

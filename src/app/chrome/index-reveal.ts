@@ -75,6 +75,13 @@ export function createIndexReveal(
     };
     frame = requestAnimationFrame(draw);
   };
+  // A live preference flip must settle the reveal to its final text; a CSS
+  // media rule cannot cancel this scripted RAF.
+  const onReducedMotionChange = (event: MediaQueryListEvent): void => {
+    if (event.matches) stop();
+  };
+
+  reducedMotion.addEventListener("change", onReducedMotionChange);
 
   return {
     play,
@@ -82,6 +89,7 @@ export function createIndexReveal(
     dispose(): void {
       if (disposed) return;
       disposed = true;
+      reducedMotion.removeEventListener("change", onReducedMotionChange);
       stop();
       for (const row of rowStyles) {
         if (row.decodeStart === "") row.element.style.removeProperty("--decode-start");

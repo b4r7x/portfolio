@@ -1,31 +1,17 @@
-import { describe, expect, it } from "vitest";
-import { Vector3 } from "three";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  anatomyOrder,
+  BoxGeometry,
+  BufferGeometry,
+  Group,
+  Material,
+  Mesh,
+  Texture,
+} from "three";
+import {
+  createGlyphBlockDeer,
   endingPoseSettle,
   endingReassemble,
 } from "./glyph-deer";
-
-describe("anatomyOrder", () => {
-  it("assembles the crown before the hooves", () => {
-    const antlerTip = anatomyOrder(new Vector3(0.2, 0.5, 0), 0.5);
-    const chest = anatomyOrder(new Vector3(0, 0, 0), 0.5);
-    const hoof = anatomyOrder(new Vector3(-0.1, -0.5, 0), 0.5);
-    expect(antlerTip).toBeLessThan(chest);
-    expect(chest).toBeLessThan(hoof);
-  });
-
-  it("softens the wave with the seed without reordering distant parts", () => {
-    const lateCrown = anatomyOrder(new Vector3(0, 0.5, 0), 1);
-    const earlyHoof = anatomyOrder(new Vector3(0, -0.5, 0), 0);
-    expect(lateCrown).toBeLessThan(earlyHoof);
-  });
-
-  it("stays clamped for samples outside the normalized frame", () => {
-    expect(anatomyOrder(new Vector3(0, 4, 0), 0)).toBeGreaterThanOrEqual(0);
-    expect(anatomyOrder(new Vector3(0, -4, 0), 1)).toBeLessThanOrEqual(1);
-  });
-});
 
 describe("ending reassembly timeline", () => {
   it("settles the end pose before the mobile build starts", () => {
@@ -33,6 +19,12 @@ describe("ending reassembly timeline", () => {
     expect(endingPoseSettle(0.38)).toBe(1);
     // The mobile rain rewind holds until the pose has finished settling, so a
     // half-built deer never slides across the contact copy.
+    expect(endingReassemble(0.32, true)).toBe(0);
+    expect(endingReassemble(0.38, true)).toBeGreaterThan(0);
+  });
+
+  it("keeps mobile reassembly at zero until pose settles", () => {
+    expect(endingReassemble(0.2, true)).toBe(0);
     expect(endingReassemble(0.32, true)).toBe(0);
     expect(endingReassemble(0.38, true)).toBeGreaterThan(0);
   });
@@ -57,5 +49,60 @@ describe("ending reassembly timeline", () => {
         previous = value;
       }
     }
+  });
+});
+
+describe("glyph block deer rollback", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function installCanvas(): void {
+    vi.stubGlobal("document", {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => ({
+          fillRect() {},
+          fillText() {},
+          fillStyle: "",
+          font: "",
+          textAlign: "center",
+          textBaseline: "middle",
+        }),
+      }),
+      fonts: { load: () => Promise.resolve([]) },
+    });
+  }
+
+  it("releases glyph resources when final root assembly fails", () => {
+    installCanvas();
+    const disposed = { geometry: 0, material: 0, texture: 0 };
+    vi.spyOn(BufferGeometry.prototype, "dispose").mockImplementation(() => {
+      disposed.geometry += 1;
+    });
+    vi.spyOn(Material.prototype, "dispose").mockImplementation(() => {
+      disposed.material += 1;
+    });
+    vi.spyOn(Texture.prototype, "dispose").mockImplementation(() => {
+      disposed.texture += 1;
+    });
+    const add = Group.prototype.add;
+    vi.spyOn(Group.prototype, "add").mockImplementation(function failGlyphAssembly(
+      this: Group,
+      ...objects
+    ) {
+      if (this.name === "glyph-block-deer") throw new Error("glyph assembly failed");
+      return Reflect.apply(add, this, objects);
+    });
+    const source = new Group();
+    source.add(new Mesh(new BoxGeometry(1, 1, 1)));
+    const targets = { data: new Float32Array(8), strands: 1, samples: 2 };
+
+    expect(() => createGlyphBlockDeer(source, targets, targets, {
+      onWolfAssetStateChange() {},
+    })).toThrow("glyph assembly failed");
+    expect(disposed).toEqual({ geometry: 2, material: 1, texture: 3 });
   });
 });

@@ -1,0 +1,130 @@
+/* PATCHBAY breakpoints (A12). ≤75rem: the rail narrows. ≤64rem: the seam
+   dissolves — bay devices drop in-flow under their selectors. ≤52rem: the
+   spec-bar/plate accessories that only read against the desktop chassis are
+   reverted before the existing mobile block takes over. ≤48rem: the chassis
+   reverts to block flow entirely so the existing mobile rules apply verbatim. */
+@media (max-width: 75rem) {
+  .case-view__content {
+    --case-rail: 3.5rem;
+  }
+}
+
+@media (max-width: 64rem) {
+  .case-view__heading,
+  .case-view__aside,
+  #case-facts,
+  .case-view__registry-list,
+  .case-view__registry-detail,
+  .case-view__steps,
+  .case-view__step-panel,
+  #case-limits-title,
+  #case-limits {
+    grid-column: 2 / -1;
+  }
+
+  #case-facts {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 0;
+  }
+
+  /* Cells top-ruled, no left borders. */
+  .case-view__fact {
+    border-top: 1px solid var(--case-hair);
+  }
+
+  .case-view__registry-detail {
+    position: static;
+    max-height: none;
+  }
+
+  /* Bay drop: below this width the footer has no seam grid to compose on —
+     the links fall back to the flexed spread and the trailer spans the row. */
+  .case-view__footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: 1.5rem 3rem;
+  }
+
+  .case-view__next-link {
+    grid-column: auto;
+  }
+
+  .case-view__handoff {
+    grid-column: 2 / -1;
+  }
+
+  /* No seam grid below this width: the meter is the footer's one full-width
+     closing rule while the link underlines hug their content. */
+  .case-view__handoff-meter {
+    width: 100%;
+  }
+}
+
+@media (max-width: 52rem) {
+  /* The existing mobile block stacks decisions in one column — no column
+     air to reserve there. */
+  .case-view__decision {
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 48rem) {
+  .case-view__content,
+  .case-view__hero,
+  .case-view__media,
+  .case-view__registry,
+  .case-view__system,
+  .case-view__decisions,
+  .case-view__limits,
+  .case-view__footer,
+  .case-view__section-heading {
+    display: block;
+  }
+
+  .case-view__content::before {
+    content: none;
+  }
+
+  /* The registry body keeps its existing single-column mobile grid — its
+     children just stop addressing chassis columns. */
+  .case-view__registry-list,
+  .case-view__registry-detail {
+    grid-column: auto;
+  }
+
+  /* Facts return to the existing mobile instrument: label/value rows. */
+  #case-facts {
+    display: block;
+    margin: clamp(2.6rem, 6vh, 4rem) 0 0;
+    border-top: 0;
+  }
+
+  .case-view__fact {
+    display: grid;
+    grid-template-columns: 6rem 1fr;
+    gap: 1rem;
+    padding: 1.05rem 0;
+    border-top: 1px solid var(--case-hair);
+  }
+
+  .case-view__fact:last-child {
+    border-bottom: 1px solid var(--case-hair);
+  }
+
+  .case-view__fact dd {
+    min-height: 0;
+    margin-top: 0;
+  }
+}
+
+.case-view[hidden] {
+  display: none;
+}
+
+html[data-case-open="true"],
+html[data-case-open="true"] body {
+  overflow: hidden;
+}

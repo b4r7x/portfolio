@@ -1,0 +1,124 @@
+@media (max-width: 52rem) {
+  .material-switcher {
+    margin-top: 3rem;
+  }
+
+  .material-switcher button {
+    min-width: calc(50% - 0.25rem);
+  }
+
+  h1 {
+    font-size: clamp(3.3rem, 17vw, 5rem);
+  }
+
+  h2 {
+    font-size: clamp(2.45rem, 10.5vw, 3.25rem);
+  }
+
+  .work {
+    min-height: 470svh;
+    padding: 0 var(--edge);
+  }
+
+  .work-intro,
+  .project {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  /* Pinned mobile index beat (N6): same 150svh unit as the project beats —
+     the copy pins under the fixed header while the journey fade resolves
+     it in place. */
+  .work-intro {
+    position: relative;
+    min-height: 150svh;
+  }
+
+  .work-intro__copy,
+  .project__body,
+  .project:nth-of-type(even) .project__body {
+    grid-column: 1 / -1;
+  }
+
+  /* The z-index that lifts the copy above the fixed canvas must live on the
+     difference-blended group itself (2026-07-13, mobile pass). Putting it on
+     the .work-intro parent made that parent a stacking context, isolating the
+     child's mix-blend-mode so it composited against black and rendered every
+     name white-on-paper. On .work-intro__copy the blend reaches the page
+     backdrop again — dark on paper, inverted white over the organism — the
+     same way .chapter-copy carries its own z-index. */
+  .work-intro__copy {
+    position: sticky;
+    top: 5.5rem;
+    z-index: 3;
+    display: block;
+  }
+
+  .work-directory {
+    /* The desktop 42vw cap would crush the single-column list here. */
+    max-width: none;
+    margin-top: 3rem;
+  }
+
+  .work-directory a {
+    grid-template-columns: 1.75rem 1fr;
+    padding: 1.1rem 0.3rem;
+  }
+
+  .work-directory__name {
+    font-size: clamp(1.85rem, 9vw, 2.6rem);
+  }
+
+  .work-readout {
+    display: none;
+  }
+
+  /* Mobile restack (static fallback base): body flows under the fixed
+     header, machine band under the copy in reading order. The live pinned
+     stage overrides below. */
+  .project__body {
+    max-width: none;
+    padding-top: 5.5rem;
+    padding-bottom: max(2.5svh, 1.25rem);
+  }
+
+  /* The desktop even rule outranks the mobile reset above — undo its
+     right-anchoring here. */
+  .project:nth-of-type(even) .project__body {
+    justify-self: auto;
+    max-width: none;
+  }
+
+  .project__open,
+  .project__actions {
+    flex: 0 0 auto;
+    max-width: 22rem;
+  }
+
+  /* The mobile beat gives its spare height to the machine band, not to
+     editorial air — restore the fixed facts break. */
+  .project__preview-facts {
+    max-width: 20rem;
+    margin-top: clamp(2.25rem, 3.2vw, 3rem);
+    padding-top: 0;
+  }
+
+  /* The machine band (W2 lineage), fallback form: a flow band below the
+     copy that the WebGL pose contain-fits. */
+  .project__stage {
+    display: block;
+    height: 44svh;
+    margin-top: 1.5rem;
+  }
+
+  /* WebGL fallback hides the canvas, so this band would reserve 44svh of dead
+     scroll under every card. Collapse it there; the live and reduced-motion
+     data-experience-ready="true" scene still docks its static pose here. */
+  html[data-experience-ready="fallback"] .project__stage {
+    display: none;
+  }
+
+  .project {
+    min-height: 100svh;
+  }
+
+}

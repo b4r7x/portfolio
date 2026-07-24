@@ -1,3 +1,5 @@
+import { completeCleanup, type PrimaryFailure } from "./cleanup";
+
 export type ScrollRailHooks = {
   readonly getScroll: () => number;
   readonly getLimit: () => number;
@@ -5,8 +7,9 @@ export type ScrollRailHooks = {
   readonly setScroll: (position: number) => void;
 };
 
+export type ScrollRailVariant = "root" | "case";
+
 export type ScrollRailHandle = {
-  readonly element: HTMLElement;
   update(): void;
   setTicks(ratios: readonly number[]): void;
   dispose(): void;
@@ -18,7 +21,7 @@ function clamp(value: number): number {
 
 export function createScrollRail(
   host: HTMLElement,
-  variant: string,
+  variant: ScrollRailVariant,
   hooks: ScrollRailHooks,
   axis: "x" | "y" = "y",
 ): ScrollRailHandle {
@@ -32,8 +35,6 @@ export function createScrollRail(
   const label = document.createElement("span");
   label.className = "scroll-rail__label";
   rail.append(eof, thumb, label);
-  host.append(rail);
-
   let ticks: HTMLElement[] = [];
   let thumbHeight = 0;
   let lastScroll = 0;
@@ -98,40 +99,52 @@ export function createScrollRail(
   const onPointerLeave = (): void => {
     hovered = false;
   };
-
-  rail.addEventListener("pointerdown", onPointerDown);
-  rail.addEventListener("pointermove", onPointerMove);
-  rail.addEventListener("pointerup", release);
-  rail.addEventListener("pointercancel", release);
-  rail.addEventListener("pointerenter", onPointerEnter);
-  rail.addEventListener("pointerleave", onPointerLeave);
-  update();
-
-  return {
-    element: rail,
-    update,
-    setTicks(ratios: readonly number[]): void {
-      for (const tick of ticks) tick.remove();
-      ticks = [];
-      for (const ratio of ratios) {
-        if (ratio >= 0.999) continue;
-        const tick = document.createElement("span");
-        tick.className = "scroll-rail__tick";
-        tick.style[axis === "y" ? "top" : "left"] = `${(ratio * 100).toFixed(3)}%`;
-        rail.insertBefore(tick, eof);
-        ticks.push(tick);
-      }
-    },
-    dispose(): void {
-      if (disposed) return;
-      disposed = true;
-      rail.removeEventListener("pointerdown", onPointerDown);
-      rail.removeEventListener("pointermove", onPointerMove);
-      rail.removeEventListener("pointerup", release);
-      rail.removeEventListener("pointercancel", release);
-      rail.removeEventListener("pointerenter", onPointerEnter);
-      rail.removeEventListener("pointerleave", onPointerLeave);
-      rail.remove();
-    },
+  const setTicks = (ratios: readonly number[]): void => {
+    for (const tick of ticks) tick.remove();
+    ticks = [];
+    for (const ratio of ratios) {
+      if (ratio >= 0.999) continue;
+      const tick = document.createElement("span");
+      tick.className = "scroll-rail__tick";
+      tick.style[axis === "y" ? "top" : "left"] = `${(ratio * 100).toFixed(3)}%`;
+      rail.insertBefore(tick, eof);
+      ticks.push(tick);
+    }
   };
+  const dispose = (primaryFailure?: PrimaryFailure): void => {
+    if (disposed) {
+      if (primaryFailure !== undefined) throw primaryFailure.error;
+      return;
+    }
+    disposed = true;
+    completeCleanup([
+      () => rail.removeEventListener("pointerleave", onPointerLeave),
+      () => rail.removeEventListener("pointerenter", onPointerEnter),
+      () => rail.removeEventListener("pointercancel", release),
+      () => rail.removeEventListener("pointerup", release),
+      () => rail.removeEventListener("pointermove", onPointerMove),
+      () => rail.removeEventListener("pointerdown", onPointerDown),
+      () => rail.remove(),
+    ], primaryFailure);
+  };
+
+  try {
+    host.append(rail);
+    rail.addEventListener("pointerdown", onPointerDown);
+    rail.addEventListener("pointermove", onPointerMove);
+    rail.addEventListener("pointerup", release);
+    rail.addEventListener("pointercancel", release);
+    rail.addEventListener("pointerenter", onPointerEnter);
+    rail.addEventListener("pointerleave", onPointerLeave);
+    update();
+
+    return {
+      update,
+      setTicks,
+      dispose: () => dispose(),
+    };
+  } catch (error: unknown) {
+    dispose({ error });
+    throw error;
+  }
 }

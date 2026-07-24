@@ -12,14 +12,14 @@ export type EndingControllerSnapshot = Readonly<{
   progress: number;
   needsFrame: boolean;
 }>;
-export type EndingControllerOptions = {
+type EndingControllerOptions = {
   readonly documentRoot: HTMLElement;
   readonly footer: HTMLElement | null;
-  readonly eventTarget: Window;
+  readonly eventTarget: EventTarget;
 };
 export type EndingControllerHandle = {
   update(input: EndingControllerInput): EndingControllerSnapshot;
-  onVisibilityChange(hidden: boolean, now: number): void;
+  onVisibilityChange(): void;
   dispose(): void;
 };
 
@@ -34,11 +34,38 @@ export function createEndingController(options: EndingControllerOptions): Ending
   let publishedMorph = -1;
   let disposed = false;
   const onBandMeasure = (event: Event): void => {
-    const value = (event as CustomEvent<string | null>).detail;
-    if (value === null) delete options.documentRoot.dataset.endingBand;
-    else options.documentRoot.dataset.endingBand = value;
+    if (!(event instanceof CustomEvent)) return;
+    const detail: unknown = event.detail;
+    if (detail === null) delete options.documentRoot.dataset.endingBand;
+    else if (typeof detail === "string") options.documentRoot.dataset.endingBand = detail;
   };
+  const dispose = (): void => {
+    if (disposed) return;
+    disposed = true;
+    machine.reset();
+    options.eventTarget.removeEventListener("b4r7x:ending-band-measure", onBandMeasure);
+    options.eventTarget.removeEventListener("b4r7x:webgl-fallback", onFallback);
+    options.documentRoot.style.removeProperty("--ending-morph");
+    delete options.documentRoot.dataset.endingState;
+    delete options.documentRoot.dataset.endingProgress;
+    delete options.documentRoot.dataset.endingBand;
+    if (options.footer !== null) {
+      if (previousFooterKind === undefined) delete options.footer.dataset.endingState;
+      else options.footer.dataset.endingState = previousFooterKind;
+      if (previousFooterProgress === undefined) delete options.footer.dataset.endingProgress;
+      else options.footer.dataset.endingProgress = previousFooterProgress;
+    }
+    if (status !== null && previousStatus !== null) status.textContent = previousStatus;
+    publishedKind = null;
+    publishedBucket = -1;
+    publishedMorph = -1;
+  };
+  // A lost WebGL context retires the scene and hides the deer canvas; the
+  // fallback event is that terminal signal, so drop the published ending state
+  // (including a combined wolf-asset failure) to match the now-hidden canvas.
+  const onFallback = (): void => dispose();
   options.eventTarget.addEventListener("b4r7x:ending-band-measure", onBandMeasure);
+  options.eventTarget.addEventListener("b4r7x:webgl-fallback", onFallback);
 
   const publish = (snapshot: EndingControllerSnapshot): void => {
     if (snapshot.progress !== publishedMorph) {
@@ -69,34 +96,23 @@ export function createEndingController(options: EndingControllerOptions): Ending
 
   return {
     update(input): EndingControllerSnapshot {
-      const snapshot: EndingControllerSnapshot = input.wolfAsset === "ready"
-        ? machine.update(input.now, input.atDocumentEnd, input.enabled)
-        : input.wolfAsset === "failed" && input.atDocumentEnd && input.enabled
+      let snapshot: EndingControllerSnapshot;
+      if (input.wolfAsset === "ready") {
+        snapshot = machine.update(input.now, input.atDocumentEnd, input.enabled);
+      } else if (input.wolfAsset === "failed") {
+        snapshot = input.atDocumentEnd && input.enabled
           ? { kind: "asset-failed", progress: 0, needsFrame: false }
           : machine.update(input.now, false, false);
+      } else if (input.wolfAsset === "pending") {
+        snapshot = machine.update(input.now, false, false);
+      } else {
+        const exhaustive: never = input.wolfAsset;
+        snapshot = exhaustive;
+      }
       publish(snapshot);
       return snapshot;
     },
-    onVisibilityChange(hidden, now): void { machine.onVisibilityChange(hidden, now); },
-    dispose(): void {
-      if (disposed) return;
-      disposed = true;
-      machine.reset();
-      options.eventTarget.removeEventListener("b4r7x:ending-band-measure", onBandMeasure);
-      options.documentRoot.style.removeProperty("--ending-morph");
-      delete options.documentRoot.dataset.endingState;
-      delete options.documentRoot.dataset.endingProgress;
-      delete options.documentRoot.dataset.endingBand;
-      if (options.footer !== null) {
-        if (previousFooterKind === undefined) delete options.footer.dataset.endingState;
-        else options.footer.dataset.endingState = previousFooterKind;
-        if (previousFooterProgress === undefined) delete options.footer.dataset.endingProgress;
-        else options.footer.dataset.endingProgress = previousFooterProgress;
-      }
-      if (status !== null && previousStatus !== null) status.textContent = previousStatus;
-      publishedKind = null;
-      publishedBucket = -1;
-      publishedMorph = -1;
-    },
+    onVisibilityChange(): void { machine.onVisibilityChange(); },
+    dispose,
   };
 }

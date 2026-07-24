@@ -3,6 +3,9 @@ import {
   workBeatStart,
 } from "../../shared/work-stage";
 
+// remeasure() is the WebGL-fallback refresh path (app/work/controller.ts):
+// the pinned grid drops without a resize, so re-reading the now-null geometry
+// releases the inline pointer-events pinned on the non-active project bodies.
 export type BeatScrubHandle = { remeasure(): void; dispose(): void };
 
 type Beat = {
@@ -21,21 +24,31 @@ export function createBeatScrub(
   let running = false;
   let disposed = false;
   let workGeometry: ReturnType<typeof measureWorkStage> = null;
+  let bodies: (HTMLElement | null)[] = [];
+  let pointerOwner = -1;
 
   const syncPointerOwnership = (): void => {
+    // Pinned-stage CSS defaults every body to pointer-events: none. Only the
+    // active beat may accept hits — otherwise the sticky work-intro directory
+    // (same grid cell, same z-index) intercepts project case-trigger clicks.
+    // Bodies are resolved once per measurement; ownership is rewritten on
+    // initial setup, a geometry invalidation, a beat boundary, or when the
+    // active body's inline grant was stripped externally (a case close
+    // restores captured inline styles, wiping the grant on the same node).
     if (workGeometry === null) {
-      for (const root of roots) {
-        root.querySelector<HTMLElement>(".work-intro__copy, .project__body")
-          ?.style.removeProperty("pointer-events");
-      }
+      if (pointerOwner === -1) return;
+      for (const body of bodies) body?.style.removeProperty("pointer-events");
+      pointerOwner = -1;
       return;
     }
     const activeBeat = Math.min(
       roots.length - 1,
       Math.max(0, Math.floor((window.scrollY - workGeometry.pinStart) / workGeometry.slice)),
     );
-    roots.forEach((root, index) => {
-      const body = root.querySelector<HTMLElement>(".work-intro__copy, .project__body");
+    if (activeBeat === pointerOwner
+      && bodies[activeBeat]?.style.pointerEvents === "auto") return;
+    pointerOwner = activeBeat;
+    bodies.forEach((body, index) => {
       if (body !== null) body.style.pointerEvents = index === activeBeat ? "auto" : "none";
     });
   };
@@ -43,6 +56,9 @@ export function createBeatScrub(
   const measure = (): void => {
     const geometry = measureWorkStage();
     workGeometry = geometry;
+    bodies = roots.map((root) =>
+      root.querySelector<HTMLElement>(".work-intro__copy, .project__body"),
+    );
     beats = roots.flatMap((root) => {
       const beat = geometry === null ? -1 : geometry.articles.indexOf(root);
       if (beat !== -1 && geometry !== null) {
@@ -74,8 +90,16 @@ export function createBeatScrub(
   const schedule = (): void => {
     if (frame === 0) frame = requestAnimationFrame(apply);
   };
+  // Pointer ownership must flip on the same turn as scroll — waiting a raf
+  // left a one-frame window where the sticky work-intro directory still
+  // owned hits and intercepted project case-trigger clicks.
+  const onScroll = (): void => {
+    syncPointerOwnership();
+    schedule();
+  };
   const remeasure = (): void => {
     measure();
+    syncPointerOwnership();
     schedule();
   };
   const start = (): void => {
@@ -83,17 +107,18 @@ export function createBeatScrub(
     running = true;
     measure();
     apply();
-    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", remeasure);
   };
   const stop = (): void => {
     if (!running) return;
     running = false;
-    window.removeEventListener("scroll", schedule);
+    window.removeEventListener("scroll", onScroll);
     window.removeEventListener("resize", remeasure);
     cancelAnimationFrame(frame);
     frame = 0;
     workGeometry = null;
+    pointerOwner = -1;
     for (const root of roots) {
       root.style.removeProperty("--beat");
       root.querySelector<HTMLElement>(".work-intro__copy, .project__body")

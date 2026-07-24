@@ -81,7 +81,7 @@ export function createIntroController(options: IntroControllerOptions): IntroCon
     options.inputTarget.addEventListener("touchstart", skip, { passive: true });
   };
   function skip(): void {
-    if (fastForwarded || timeline?.isActive() !== true) return;
+    if (disposed || fastForwarded || timeline === null) return;
     fastForwarded = true;
     timeline.timeScale(4);
   }

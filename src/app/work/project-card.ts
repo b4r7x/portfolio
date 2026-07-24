@@ -1,13 +1,15 @@
-import { buildProjectUrl } from "../../cases/routing";
-import { PROJECTS, type PortfolioProject } from "../../shared/projects";
+import { buildProjectUrl } from "../../shared/case-route";
+import { PROJECTS } from "../../shared/projects";
 
-export type ProjectCardView = {
+type Project = (typeof PROJECTS)[number];
+
+type ProjectCardView = {
   readonly directoryLink: HTMLAnchorElement;
   readonly article: HTMLElement;
 };
 
 export function renderProjectCard(
-  project: PortfolioProject,
+  project: Project,
   projectIndex: number,
 ): ProjectCardView {
   const directoryLink = document.createElement("a");

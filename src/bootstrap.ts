@@ -4,209 +4,30 @@ import "@fontsource/fragment-mono/400.css";
 import { startSiteChrome } from "./app/chrome/controller";
 import { startWorkIndex } from "./app/work/controller";
 import { CaseController } from "./cases/controller";
-import type {
-  CaseEnhancement,
-  CaseEnhancementTargets,
-} from "./cases/enhancement/controller";
 import {
-  acquireScrollLock,
   disposeScrollEngine,
   startScrollEngine,
-  type PageScrollLock,
 } from "./shared/page-scroll";
 import type { CaseMotion } from "./shared/case-motion";
 import type { SceneHandle } from "./scene/start";
-import { resolveProjectReturnPosition } from "./shared/work-stage";
+import {
+  captureOwnedDom,
+  captureRoot,
+  disableMaterialControls,
+  restoreOwnedDom,
+  restoreRoot,
+} from "./bootstrap/baseline";
+import { showFallback } from "./bootstrap/fallback";
+import { startCaseController } from "./bootstrap/case-loader";
 
-export type DisposableHandle = { dispose(): void };
+type DisposableHandle = { dispose(): void };
 
 const APPLICATION_OWNER = Symbol.for("b4r7x.application-owner");
 type ApplicationOwnership = {
   readonly dispose: () => void;
 };
 
-type OwnedDomBaseline = {
-  readonly element: HTMLElement;
-  readonly attributes: readonly [string, string][];
-  readonly text?: string | null;
-  readonly markup?: string;
-};
-
-const ROOT_ATTRIBUTES = [
-  "data-experience-ready",
-  "data-hero-blend",
-  "data-intro-state",
-  "data-trail-mode",
-  "data-webgl-copy-ready",
-] as const;
-const ROOT_PROPERTIES = [
-  "--hero-exit",
-  "--hero-print",
-  "--hero-pulse",
-  "--hero-register",
-  "--hero-reveal",
-  "--hero-veil",
-  "--page-bg",
-  "--page-fg",
-  "overflow",
-] as const;
-
-type RootBaseline = {
-  readonly attributes: ReadonlyMap<string, string | null>;
-  readonly properties: ReadonlyMap<string, readonly [string, string]>;
-  readonly hasRail: boolean;
-};
-
-function captureRoot(root: HTMLElement): RootBaseline {
-  return {
-    attributes: new Map(ROOT_ATTRIBUTES.map((name) => [name, root.getAttribute(name)])),
-    properties: new Map(ROOT_PROPERTIES.map((name) => [
-      name,
-      [root.style.getPropertyValue(name), root.style.getPropertyPriority(name)] as const,
-    ])),
-    hasRail: root.classList.contains("has-rail"),
-  };
-}
-
-function restoreRoot(root: HTMLElement, baseline: RootBaseline): void {
-  for (const [name, value] of baseline.attributes) {
-    if (value === null) root.removeAttribute(name);
-    else root.setAttribute(name, value);
-  }
-  for (const [name, [value, priority]] of baseline.properties) {
-    if (value === "") root.style.removeProperty(name);
-    else root.style.setProperty(name, value, priority);
-  }
-  root.classList.toggle("has-rail", baseline.hasRail);
-}
-
-function captureOwnedDom(
-  element: HTMLElement,
-  content: "none" | "text" | "markup" = "none",
-): OwnedDomBaseline {
-  return {
-    element,
-    attributes: Array.from(element.attributes, ({ name, value }) => [name, value]),
-    ...(content === "text" ? { text: element.textContent } : {}),
-    ...(content === "markup" ? { markup: element.innerHTML } : {}),
-  };
-}
-
-function restoreOwnedDom(baseline: OwnedDomBaseline): void {
-  for (const { name } of Array.from(baseline.element.attributes)) {
-    baseline.element.removeAttribute(name);
-  }
-  for (const [name, value] of baseline.attributes) baseline.element.setAttribute(name, value);
-  if ("text" in baseline) baseline.element.textContent = baseline.text ?? "";
-  if ("markup" in baseline) baseline.element.innerHTML = baseline.markup ?? "";
-}
-
-type CaseEnhancementModule = {
-  createCaseEnhancement(targets: CaseEnhancementTargets): CaseEnhancement;
-};
-
-type CaseEnhancementFactory = CaseEnhancementModule["createCaseEnhancement"];
-
-function disableMaterialControls(): void {
-  document.querySelectorAll<HTMLButtonElement>("[data-material-mode]").forEach((button) => {
-    button.disabled = true;
-    button.setAttribute("aria-pressed", "false");
-  });
-  const status = document.querySelector<HTMLElement>("[data-material-status]");
-  if (status !== null) status.textContent = "WebGL unavailable / projects remain available";
-}
-
-function showFallback(error: unknown): void {
-  console.error("The WebGL thread could not start.", error);
-  document.documentElement.dataset.experienceReady = "fallback";
-  document.documentElement.dataset.introState = "settled";
-  disableMaterialControls();
-  const loader = document.getElementById("loader");
-  if (loader instanceof HTMLElement) loader.hidden = true;
-}
-
-function isCaseEnhancementModule(value: unknown): value is CaseEnhancementModule {
-  return typeof value === "object"
-    && value !== null
-    && "createCaseEnhancement" in value
-    && typeof value.createCaseEnhancement === "function";
-}
-
-function importRetry(specifier: string): Promise<unknown> {
-  return import(/* @vite-ignore */ specifier);
-}
-
-function createScrollLeaseControls(): Readonly<{
-  pause: () => void;
-  resume: () => void;
-}> {
-  let lock: PageScrollLock | null = null;
-  return {
-    pause: () => { lock ??= acquireScrollLock(); },
-    resume: () => {
-      lock?.release();
-      lock = null;
-    },
-  };
-}
-
-function createEnhancementLoader(
-  isRetired: () => boolean,
-): (targets: CaseEnhancementTargets) => Promise<CaseEnhancement> {
-  let attempt = 0;
-  let chunkUrl: string | null = null;
-  let factory: CaseEnhancementFactory | null = null;
-
-  const invoke = (
-    resolvedFactory: CaseEnhancementFactory,
-    targets: CaseEnhancementTargets,
-  ): Promise<CaseEnhancement> => Promise.resolve().then(() => {
-    if (isRetired()) throw new DOMException("Application retired", "AbortError");
-    return resolvedFactory(targets);
-  });
-
-  return (targets) => {
-    if (factory !== null) return invoke(factory, targets);
-    const currentAttempt = attempt;
-    attempt += 1;
-    if (currentAttempt === 0) {
-      return import("./cases/enhancement/controller")
-        .then((module: unknown) => {
-          if (!isCaseEnhancementModule(module)) {
-            throw new TypeError("The case enhancement module has an invalid shape.");
-          }
-          factory = module.createCaseEnhancement;
-          return invoke(factory, targets);
-        })
-        .catch((error: unknown) => {
-          if (factory === null && error instanceof Error) {
-            chunkUrl = error.message.match(
-              /https?:\/\/\S+\/assets\/controller-[^\s?]+\.js/,
-            )?.[0] ?? null;
-          }
-          throw error;
-        });
-    }
-    const preload = document.querySelector<HTMLLinkElement>(
-      'link[rel="modulepreload"][href*="controller-"]',
-    );
-    const resolvedChunkUrl = preload?.href ?? chunkUrl;
-    if (resolvedChunkUrl === null) {
-      return Promise.reject(new Error("The case enhancement chunk URL is unavailable."));
-    }
-    const retryUrl = new URL(resolvedChunkUrl);
-    retryUrl.searchParams.set("retry", String(currentAttempt));
-    return importRetry(retryUrl.href).then((module) => {
-      if (!isCaseEnhancementModule(module)) {
-        throw new TypeError("The case enhancement module has an invalid shape.");
-      }
-      factory = module.createCaseEnhancement;
-      return invoke(factory, targets);
-    });
-  };
-}
-
-export function startApplication(): DisposableHandle {
+function startApplication(): DisposableHandle {
   const previousOwnership = Reflect.get(window, APPLICATION_OWNER);
   if (
     typeof previousOwnership === "object"
@@ -267,31 +88,29 @@ export function startApplication(): DisposableHandle {
     startScrollEngine();
     work = startWorkIndex();
     chrome = startSiteChrome();
-    const caseScroll = createScrollLeaseControls();
-    cases = new CaseController({
-      reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)"),
-      loadEnhancement: createEnhancementLoader(
-        () => !ownsApplication() || sceneAbort.signal.aborted,
-      ),
-      pausePageScroll: caseScroll.pause,
-      resumePageScroll: caseScroll.resume,
-      resolveProjectReturnPosition,
+    cases = startCaseController({
+      isRetired: () => !ownsApplication() || sceneAbort.signal.aborted,
       onMotion: (motion) => {
         latestCaseMotion = motion;
         scene?.setCaseMotion(motion);
       },
     });
-    cases.start();
-    cases.setSceneAvailable(false);
   } catch (error: unknown) {
     sceneAbort.abort();
-    cases?.dispose();
-    chrome?.dispose();
-    work?.dispose();
-    disposeScrollEngine();
-    if (ownsApplication()) {
-      Reflect.deleteProperty(window, APPLICATION_OWNER);
-      restoreApplicationBaseline();
+    const ownsApp = ownsApplication();
+    if (ownsApp) Reflect.deleteProperty(window, APPLICATION_OWNER);
+    for (const cleanup of [
+      () => cases?.dispose(),
+      () => chrome?.dispose(),
+      () => work?.dispose(),
+      disposeScrollEngine,
+      ...(ownsApp ? [restoreApplicationBaseline] : []),
+    ]) {
+      try {
+        cleanup();
+      } catch {
+        // The startup failure stays authoritative.
+      }
     }
     throw error;
   }
@@ -323,13 +142,22 @@ export function startApplication(): DisposableHandle {
     window.removeEventListener("pagehide", onPageHide);
     window.removeEventListener("pageshow", onPageShow);
     window.removeEventListener("b4r7x:webgl-fallback", onFallback);
-    scene?.dispose();
+    let failure: { readonly error: unknown } | undefined;
+    const release = (cleanup: () => void): void => {
+      try {
+        cleanup();
+      } catch (error: unknown) {
+        failure ??= { error };
+      }
+    };
+    release(() => scene?.dispose());
     scene = null;
-    caseController.dispose();
-    chromeController.dispose();
-    workController.dispose();
-    disposeScrollEngine();
-    if (restoreBaseline) restoreApplicationBaseline();
+    release(() => caseController.dispose());
+    release(() => chromeController.dispose());
+    release(() => workController.dispose());
+    release(disposeScrollEngine);
+    if (restoreBaseline) release(restoreApplicationBaseline);
+    if (failure !== undefined) throw failure.error;
   };
   disposeOwnedApplication = dispose;
   const onPageHide = (event: PageTransitionEvent): void => {

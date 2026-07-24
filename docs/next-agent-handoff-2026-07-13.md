@@ -225,12 +225,12 @@ pnpm check
 pnpm test:unit
 pnpm build
 pnpm exec playwright test \
-  tests/e2e/glyph-contour.spec.ts \
-  tests/e2e/glyph-contour-visual.spec.ts \
-  tests/e2e/trail-isolation.spec.ts \
-  tests/e2e/regressions.spec.ts \
-  tests/e2e/case-studies.spec.ts \
-  tests/e2e/patch-current.spec.ts
+  testing/e2e/glyph-contour.spec.ts \
+  testing/e2e/glyph-contour-visual.spec.ts \
+  testing/e2e/trail-isolation.spec.ts \
+  testing/e2e/regressions.spec.ts \
+  testing/e2e/case-studies.spec.ts \
+  testing/e2e/patch-current.spec.ts
 ```
 
 Review dark and paper at 1440 x 900, then mobile at 390 x 844, then reduced

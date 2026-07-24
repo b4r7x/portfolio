@@ -52,13 +52,10 @@ module.exports = {
       to: { path: "^src/scene/" },
     },
     {
-      name: "app-into-cases-only-routing",
+      name: "app-does-not-reach-cases",
       severity: "error",
       from: { path: "^src/app/" },
-      to: {
-        path: "^src/cases/",
-        pathNot: "^src/cases/routing\\.ts$",
-      },
+      to: { path: "^src/cases/" },
     },
   ],
   options: {

@@ -51,6 +51,30 @@ describe("EndingStateMachine", () => {
     });
   });
 
+  it("restarts the morph when the footer is re-entered during the return", () => {
+    const ending = new EndingStateMachine();
+
+    ending.update(0, true, true);
+    const midMorph = ENDING_WAIT_MS + ENDING_MORPH_MS / 2;
+    ending.update(midMorph, true, true);
+    ending.update(midMorph + 1, false, true);
+
+    // Re-enter the footer while the return is still animating.
+    expect(ending.update(midMorph + 10, true, true).kind).toBe("returning");
+
+    // Once the return completes with the user still at the bottom, the machine
+    // resumes its dwell (with a pending frame) instead of stranding at idle.
+    expect(ending.update(midMorph + ENDING_RETURN_MS + 20, true, true)).toMatchObject({
+      kind: "waiting",
+      progress: 0,
+      needsFrame: true,
+    });
+
+    // The dwell leads back into the morph with no further input event.
+    expect(ending.update(midMorph + ENDING_RETURN_MS + 20 + ENDING_WAIT_MS, true, true))
+      .toMatchObject({ kind: "morphing" });
+  });
+
   it("resets to the deer when motion is disabled", () => {
     const ending = new EndingStateMachine();
 
@@ -60,6 +84,17 @@ describe("EndingStateMachine", () => {
       kind: "away",
       progress: 0,
       needsFrame: false,
+    });
+  });
+
+  it("resets an active morph when visibility changes", () => {
+    const ending = new EndingStateMachine();
+    ending.update(0, true, true);
+    ending.update(ENDING_WAIT_MS + ENDING_MORPH_MS / 2, true, true);
+    ending.onVisibilityChange();
+    expect(ending.update(ENDING_WAIT_MS + 1, true, true)).toMatchObject({
+      kind: "waiting",
+      progress: 0,
     });
   });
 

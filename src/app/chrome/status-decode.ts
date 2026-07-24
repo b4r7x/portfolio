@@ -1,6 +1,6 @@
 import { createDecode } from "../../shared/text-motion";
 
-export type StatusDecodeHandle = { update(progress: number): boolean; dispose(): void };
+type StatusDecodeHandle = { update(progress: number): boolean; dispose(): void };
 
 const STATUS_RESOLVED = "patch applied cleanly";
 
