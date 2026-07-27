@@ -120,7 +120,15 @@ export function measureMobileDocking(
   if (!frame.mobile) return;
   state.hasSettledWorkStage ??= measureWorkStage() !== null;
   result.hasSettledWorkStage = state.hasSettledWorkStage;
-  if (frame.caseView.kind === "case") return;
+  // The journey keeps being measured while a case is open (2026-07-27,
+  // reversing an early return here): the case-open flight departs from the
+  // band pose the beat was resting in, and it spends its first CASE_SETTLE
+  // holding that pose. Dropping these rects at the first case frame left
+  // ThreadPoseResolver.journeyMobilePose with no band to fit, so the machine
+  // fell back to its raw catalog pose and teleported on the opening frame.
+  // Case-open only hides the journey with visibility, so every rect below is
+  // still real geometry; the copy clearances stay live for the same reason
+  // and go inert on their own once the travel weights reach the case state.
   state.journeyStages ??= Array.from(document.querySelectorAll<HTMLElement>(".project__stage"));
   const fromProjectIndex = VISUAL_LAYOUT.projectIndex(resolvedFrame.journeyFrom);
   if (fromProjectIndex !== null) {

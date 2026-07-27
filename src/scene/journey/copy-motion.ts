@@ -89,6 +89,34 @@ export function setJourneyPinWindows(
   pinWindows = windows;
 }
 
+// The latch fade is wall-clock (SETTLE_MS), so at speed its tail can outlive
+// the sticky park and ride up with the released body (2026-07-27: copy must
+// stand and only vanish upward, never scroll). The guard is a scroll-pure
+// envelope zeroing ink across the last stretch of pin travel — applied HERE
+// so both latch consumers (DOM styles and the Troika mask) read the same
+// zero; guarding only one of them lets the other paint riding text.
+export type JourneyRideGuard = { readonly from: number; readonly to: number };
+
+let rideGuards: ReadonlyMap<number, JourneyRideGuard> = new Map();
+
+export function setJourneyRideGuards(
+  guards: ReadonlyMap<number, JourneyRideGuard>,
+): void {
+  rideGuards = guards;
+}
+
+// Predicted ride boundaries drift (sticky unpark lands ~100px off the
+// offsetHeight arithmetic on the profile grid), so the position envelope
+// alone let ink ride on wheel flicks. The controller measures the LIVE
+// sticky displacement every frame and publishes a hard 0..1 factor per
+// index — the backstop that makes "ink never leaves the park" true even
+// when the predicted geometry is wrong.
+let liveGuards: ReadonlyMap<number, number> = new Map();
+
+export function setJourneyLiveGuards(guards: ReadonlyMap<number, number>): void {
+  liveGuards = guards;
+}
+
 // Pages: the mobile about hold prints two alternating compositions
 // (statement, then record) inside one pinned body. Each page gets its own
 // sub-window of the pin travel, keyed "index:page", and resolves through
@@ -164,7 +192,13 @@ export function resolveJourneyCopyMotion(
   }
   const key = `${journeyIndex}${isFinal ? "F" : ""}`;
   const exitDistance = pin !== undefined ? PIN_EXIT_DISTANCE_PX : EXIT_DISTANCE_PX;
-  return resolveLatchedMotion(key, withinEngage, withinRelease, signedDistance, now, exitDistance);
+  const motion = resolveLatchedMotion(key, withinEngage, withinRelease, signedDistance, now, exitDistance);
+  const guard = rideGuards.get(journeyIndex);
+  const envelope = guard === undefined
+    ? 1
+    : 1 - smooth(clamp((position - guard.from) / Math.max(1e-4, guard.to - guard.from)));
+  const factor = envelope * (liveGuards.get(journeyIndex) ?? 1);
+  return factor >= 1 ? motion : { ...motion, opacity: motion.opacity * factor };
 }
 
 export function resolveJourneyPageMotion(

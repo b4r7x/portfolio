@@ -30,18 +30,23 @@ html[data-case-open="true"] .site-header {
    (deep-linked case, already-scrolled) render straight into the visible header
    with no slide. Transform/opacity only, to stay compatible with the header's
    difference compositing. */
-/* Desktop only: the mobile entrance is the lightweight staged copy reveal, and
-   holding the header there breaks layout guarantees mid-glide (a programmatic
-   scroll settles the intro and the header would still be sliding while the
-   project sections measure themselves against its bottom edge — caught by
-   regressions.spec.ts:261 on 2026-07-14). */
+/* All profiles hide the run states (2026-07-27: mobile now plays the full
+   deer run since journey landings normalize to the top, so the chrome may
+   not float over it). The hide is opacity-only below the breakpoint — the
+   2026-07-14 hazard was the translateY slide moving the header's measured
+   bottom edge mid-glide (regressions.spec.ts:261); opacity never moves
+   geometry, so the mobile fade is measurement-safe. */
+html[data-intro-state="storm"]:not([data-experience-ready="fallback"]) .site-header,
+html[data-intro-state="printing"]:not([data-experience-ready="fallback"]) .site-header {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+
 @media (min-width: 52.01rem) {
   html[data-intro-state="storm"]:not([data-experience-ready="fallback"]) .site-header,
   html[data-intro-state="printing"]:not([data-experience-ready="fallback"]) .site-header {
-    opacity: 0;
     transform: translateY(0.8rem);
-    pointer-events: none;
-    transition: none;
   }
 
   html[data-intro-state="settled"] .site-header {

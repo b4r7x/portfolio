@@ -173,7 +173,14 @@ export class GlyphDrain {
     ctx.clearRect(0, 0, this.cssW, this.cssH);
     if (p <= 0 || exit >= 1) return;
     const wp = easeInOutSine(clamp01(p)) * WP_MAX;
-    const hasExit = exit > 0;
+    // The exit pass un-resolves the solid ground the wipe laid down. A dark
+    // origin never lays one down — the page is already the case's ground, so
+    // the fill branches below are skipped and the wipe is a bare glyph front
+    // that leaves nothing behind. Running the exit anyway swept a SECOND
+    // bright front back across the already-black page, after the case copy
+    // had printed: the tiny-spec open read as two animations where every
+    // paper open reads as one (2026-07-27). A dark origin sweeps once.
+    const hasExit = !this.darkOrigin && exit > 0;
     const wpExit = hasExit ? easeInOutSine(clamp01(exit)) * WP_MAX : 0;
     const invWindow = 1 / WINDOW;
 

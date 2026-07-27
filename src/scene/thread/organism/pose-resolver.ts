@@ -154,6 +154,11 @@ export class ThreadPoseResolver {
       * Math.min(bandHalfWidth / extent.halfX, bandHalfHeight / extent.halfY);
     carrier.x = bandCenterX - extent.centerX * scale;
     carrier.y = bandCenterY - extent.centerY * scale;
+    // The overfilled pose may never rise over the band edge into the copy:
+    // pin its top at the band top so the excess crops below the fold.
+    const bandTopY = bandCenterY + bandHalfHeight;
+    const machineTopY = carrier.y + (extent.centerY + extent.halfY) * scale;
+    if (machineTopY > bandTopY) carrier.y -= machineTopY - bandTopY;
     carrier.scale = scale;
     return carrier;
   }

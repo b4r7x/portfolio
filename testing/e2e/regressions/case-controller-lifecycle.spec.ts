@@ -89,6 +89,11 @@ test("disposing mid-case open restores the case and scroll lock before restart",
     await import(/* @vite-ignore */ `${entry.src}?application-cycle=case-lock`);
   });
   await waitForExperience(page);
+  // A hash-less restart normalizes the landing back to the hero and re-arms
+  // the intro run; settle it before probing the restored scroll lock, or the
+  // wheel below is consumed as the intro skip gesture.
+  await page.evaluate(() => window.dispatchEvent(new WheelEvent("wheel", { deltaY: 120 })));
+  await waitForIntroSettled(page);
   await page.mouse.move(0, 0);
   await expect(page.locator("#case-view")).toBeHidden();
   await expect(page.locator("#case-view")).toHaveAttribute("aria-hidden", "true");

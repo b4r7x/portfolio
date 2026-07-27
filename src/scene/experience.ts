@@ -242,6 +242,9 @@ export class Experience {
     this.syncTrailMode();
     this.requestRender();
   }
+  ownsIntroScrollLock(): boolean {
+    return this.intro.controller.ownsScrollLock();
+  }
   setMaterialPreview(mode: MaterialPreviewMode | null): void {
     this.context.organism.setMaterialPreview(mode);
     this.requestRender();
@@ -310,6 +313,8 @@ export class Experience {
     pointer.y = damp(pointer.y, pointerTarget.y, 7, delta);
     const journeyFrame = this.context.journeyController.update({
       scrollPosition: this.scroll.position,
+      copyScrollPosition: this.scroll.target,
+      nowMs: timestamp,
       introReveal: this.intro.channels.reveal,
       mobile: this.viewport.mobile,
       reducedMotion: this.reducedMotion.matches,
@@ -359,6 +364,7 @@ export class Experience {
     applyFramePublication(
       document.documentElement,
       statePosition,
+      journeyFrame.copyPosition,
       inversion,
       this.viewport.mobile,
       this.intro.channels,

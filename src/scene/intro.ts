@@ -28,6 +28,7 @@ export type IntroControllerOptions = {
 export type IntroControllerHandle = {
   start(): void;
   skip(): void;
+  ownsScrollLock(): boolean;
   dispose(): void;
 };
 
@@ -45,14 +46,19 @@ export function createIntroController(options: IntroControllerOptions): IntroCon
     writeDom(options.channels.print, options.channels.reveal);
     options.requestFrame();
   };
+  const preventTouchScroll = (event: Event): void => {
+    event.preventDefault();
+  };
   const removeInputs = (): void => {
     options.inputTarget.removeEventListener("wheel", skip);
     options.inputTarget.removeEventListener("touchstart", skip);
+    options.inputTarget.removeEventListener("touchmove", preventTouchScroll);
   };
   const releaseLock = (): void => {
     if (!locked) return;
     locked = false;
     options.root.style.removeProperty("overflow");
+    options.root.style.removeProperty("touch-action");
     removeInputs();
     options.resumePageScroll();
   };
@@ -75,10 +81,16 @@ export function createIntroController(options: IntroControllerOptions): IntroCon
   const acquireLock = (): void => {
     if (locked) return;
     locked = true;
+    // overflow:hidden plus a stopped Lenis engine (syncTouch: false) still
+    // leaves iOS free to pan the document natively; only a non-passive
+    // touchmove preventDefault and inline touch-action: none actually pin
+    // the viewport for the run.
     options.root.style.overflow = "hidden";
+    options.root.style.touchAction = "none";
     options.pausePageScroll();
     options.inputTarget.addEventListener("wheel", skip, { passive: true });
     options.inputTarget.addEventListener("touchstart", skip, { passive: true });
+    options.inputTarget.addEventListener("touchmove", preventTouchScroll, { passive: false });
   };
   function skip(): void {
     if (disposed || fastForwarded || timeline === null) return;
@@ -140,6 +152,7 @@ export function createIntroController(options: IntroControllerOptions): IntroCon
       timeline.to(options.channels, { reveal: 1, duration: 0.6, ease: "power2.out" }, revealAt);
     },
     skip,
+    ownsScrollLock: (): boolean => locked,
     dispose(): void {
       if (disposed) return;
       disposed = true;

@@ -14,7 +14,7 @@ const MIXED_FIXTURE_ROOT = join(
 const LOCAL_IMPORT_RE = /^@import\s+["'](\.\/[^"']+)["']\s*;?/;
 
 const PRODUCTION_STYLESHEET_SHA256 =
-  "3ce601ad3da40d472ea81923bf17c69598bd060fbe267dfd0d670f4e80aeaafb";
+  "37946980ba69a4295a8e2009d4f6dbdd1b512e83d5ac0be8cc3351c343f85f1c";
 
 const EXPECTED_MANIFEST_IMPORTS = [
   "./app/document.css",

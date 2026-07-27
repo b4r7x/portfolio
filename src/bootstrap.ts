@@ -5,6 +5,7 @@ import { startSiteChrome } from "./app/chrome/controller";
 import { startWorkIndex } from "./app/work/controller";
 import { CaseController } from "./cases/controller";
 import {
+  acquireScrollLock,
   disposeScrollEngine,
   startScrollEngine,
 } from "./shared/page-scroll";
@@ -65,6 +66,7 @@ function startApplication(): DisposableHandle {
     ".profile-record",
   ].join(",")));
   const rootBaseline = captureRoot(root);
+  const scrollRestorationBaseline = history.scrollRestoration;
   const applicationBaseline = [
     ...(loader instanceof HTMLElement ? [captureOwnedDom(loader)] : []),
     ...(canvas instanceof HTMLElement ? [captureOwnedDom(canvas)] : []),
@@ -76,6 +78,54 @@ function startApplication(): DisposableHandle {
   const restoreApplicationBaseline = (): void => {
     for (const baseline of applicationBaseline) restoreOwnedDom(baseline);
     restoreRoot(root, rootBaseline);
+    // history.scrollRestoration is page-global, not a root attribute: hand the
+    // browser default back at teardown (it runs after the case controller's
+    // own restore, so this write is the final word).
+    history.scrollRestoration = scrollRestorationBaseline;
+  };
+
+  // Journey landings always start at the hero: browser scroll restoration
+  // re-enters mid-document, where the armed intro settles silently and the
+  // first scroll event disposes it — the hero copy never prints and the page
+  // rests mid-journey. Hash landings keep the fragment re-dial owned by
+  // app/chrome/controller/hash-navigation.ts; ?project= deep links keep
+  // cases/controller/location-restoration.ts ownership (the case controller
+  // snapshots history.scrollRestoration after this write, so "manual" is the
+  // baseline it restores while the application lives; restoreApplicationBaseline
+  // returns the pre-boot value at teardown).
+  if (
+    window.location.hash === ""
+    && new URLSearchParams(window.location.search).get("project") === null
+  ) {
+    history.scrollRestoration = "manual";
+    window.scrollTo(0, 0);
+  }
+  // The loader overlay is pointer-events: none and the intro's own lock only
+  // arrives with the scene (double rAF + dynamic import + GLB fetch), so the
+  // black boot screen would scroll natively until then — especially iOS
+  // touch, which the Lenis engine (syncTouch: false) never intercepts. Pin
+  // the page from boot until the scene hands over, the watchdog settles, or
+  // startup fails; a missed release would freeze the whole page.
+  const blockTouchScroll = (event: TouchEvent): void => {
+    event.preventDefault();
+  };
+  const startupScrollHold = acquireScrollLock();
+  root.style.overflow = "hidden";
+  root.style.touchAction = "none";
+  window.addEventListener("touchmove", blockTouchScroll, { passive: false });
+  let startupHoldReleased = false;
+  const releaseStartupScrollHold = (introOwnsLock: boolean): void => {
+    if (startupHoldReleased) return;
+    startupHoldReleased = true;
+    window.removeEventListener("touchmove", blockTouchScroll);
+    // At scene handover a live intro run already holds the same inline
+    // styles and releases them when it settles; stripping them here would
+    // unlock the page mid-run.
+    if (!introOwnsLock) {
+      root.style.removeProperty("overflow");
+      root.style.removeProperty("touch-action");
+    }
+    startupScrollHold.release();
   };
 
   root.dataset.introState =
@@ -103,6 +153,7 @@ function startApplication(): DisposableHandle {
       () => cases?.dispose(),
       () => chrome?.dispose(),
       () => work?.dispose(),
+      () => releaseStartupScrollHold(false),
       disposeScrollEngine,
       ...(ownsApp ? [restoreApplicationBaseline] : []),
     ]) {
@@ -155,6 +206,7 @@ function startApplication(): DisposableHandle {
     release(() => caseController.dispose());
     release(() => chromeController.dispose());
     release(() => workController.dispose());
+    release(() => releaseStartupScrollHold(false));
     release(disposeScrollEngine);
     if (restoreBaseline) release(restoreApplicationBaseline);
     if (failure !== undefined) throw failure.error;
@@ -170,6 +222,9 @@ function startApplication(): DisposableHandle {
   watchdog = window.setTimeout(() => {
     watchdog = null;
     if (document.documentElement.dataset.experienceReady !== "false") return;
+    // Release before marking settled so the static page is scrollable the
+    // moment the hero shows.
+    releaseStartupScrollHold(false);
     document.documentElement.dataset.introState = "settled";
     const loader = document.getElementById("loader");
     if (loader instanceof HTMLElement) loader.hidden = true;
@@ -191,11 +246,13 @@ function startApplication(): DisposableHandle {
             return;
           }
           scene = started;
+          releaseStartupScrollHold(scene.ownsIntroScrollLock());
           scene.setCaseMotion(latestCaseMotion);
           caseController.setSceneAvailable(true);
         })
         .catch((error: unknown) => {
           if (!ownsApplication() || sceneAbort.signal.aborted) return;
+          releaseStartupScrollHold(false);
           caseController.setSceneAvailable(false);
           showFallback(error);
         });

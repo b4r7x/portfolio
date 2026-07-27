@@ -51,4 +51,92 @@ describe("createIntroController", () => {
       controller.dispose();
     }
   });
+
+  test("pins native touch scrolling while locked and releases it on dispose", () => {
+    const root = {
+      dataset: {},
+      style: {
+        overflow: "",
+        touchAction: "",
+        setProperty(): void {},
+        removeProperty(property: string): string {
+          if (property === "overflow") this.overflow = "";
+          if (property === "touch-action") this.touchAction = "";
+          return "";
+        },
+      },
+    } as unknown as HTMLElement;
+    const inputTarget = new EventTarget();
+    const controller = createIntroController({
+      root,
+      inputTarget: inputTarget as unknown as Window,
+      reducedMotion: { matches: false } as MediaQueryList,
+      channels: { storm: 0, assemble: 0, pulse: 0, print: 0, reveal: 0, impact: 0 },
+      readStartContext: () => ({
+        mobile: true,
+        scrollY: 0,
+        viewportHeight: 800,
+        caseOpen: false,
+        domAlreadySettled: false,
+      }),
+      pausePageScroll: () => {},
+      resumePageScroll: () => {},
+      requestFrame: () => {},
+    });
+
+    controller.start();
+    const duringLock = new Event("touchmove", { cancelable: true });
+    inputTarget.dispatchEvent(duringLock);
+    expect(duringLock.defaultPrevented).toBe(true);
+    expect(root.style.touchAction).toBe("none");
+
+    controller.dispose();
+    expect(root.style.touchAction).toBe("");
+    const afterRelease = new Event("touchmove", { cancelable: true });
+    inputTarget.dispatchEvent(afterRelease);
+    expect(afterRelease.defaultPrevented).toBe(false);
+  });
+
+  test("retains the assemble-only scroll lock while the settled DOM completes", () => {
+    const root = {
+      dataset: { introState: "settled" },
+      style: {
+        overflow: "",
+        touchAction: "",
+        setProperty(): void {},
+        removeProperty(property: string): string {
+          if (property === "overflow") this.overflow = "";
+          if (property === "touch-action") this.touchAction = "";
+          return "";
+        },
+      },
+    } as unknown as HTMLElement;
+    const controller = createIntroController({
+      root,
+      inputTarget: new EventTarget() as unknown as Window,
+      reducedMotion: { matches: false } as MediaQueryList,
+      channels: { storm: 1, assemble: 0, pulse: 0, print: 1, reveal: 1, impact: 0 },
+      readStartContext: () => ({
+        mobile: false,
+        scrollY: 0,
+        viewportHeight: 900,
+        caseOpen: false,
+        domAlreadySettled: true,
+      }),
+      pausePageScroll: () => {},
+      resumePageScroll: () => {},
+      requestFrame: () => {},
+    });
+
+    controller.start();
+
+    expect(root.dataset.introState).toBe("settled");
+    expect(controller.ownsScrollLock()).toBe(true);
+    expect(root.style.overflow).toBe("hidden");
+
+    controller.dispose();
+
+    expect(controller.ownsScrollLock()).toBe(false);
+    expect(root.style.overflow).toBe("");
+  });
 });

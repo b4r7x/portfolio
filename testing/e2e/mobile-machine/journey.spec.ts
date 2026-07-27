@@ -3,6 +3,7 @@ import { readCanvasInkStats } from "./canvas-ink";
 import {
   centerProjectBeat,
   waitForExperience,
+  waitForSettledCase,
 } from "../helpers/experience";
 
 // Each project section reserves a stage band below its copy in reading order;
@@ -140,5 +141,89 @@ test.describe("mobile journey machine bands", () => {
     await page.waitForTimeout(400);
     const second = await readCanvasSignature(page);
     expect(second).toBe(first);
+  });
+});
+
+// Short-viewport clamp: the stage must stay below the actions row, and the
+// empty aria-hidden .project__stage must not swallow their taps. 390x660
+// engages the clamp that the 844-tall harness above never reaches.
+test.describe("short-viewport band yields to the actions row", () => {
+  test.use({ viewport: { width: 390, height: 660 }, hasTouch: true, isMobile: true });
+
+  test("the band resolves below the actions row", async ({ page }) => {
+    await page.goto("/");
+    await waitForExperience(page);
+    await centerProjectBeat(page, "diffgazer");
+    const geometry = await page.evaluate(() => {
+      const article = document.getElementById("project-diffgazer");
+      const actions = article?.querySelector(".project__actions");
+      const stage = article?.querySelector(".project__stage");
+      if (!(actions instanceof HTMLElement) || !(stage instanceof HTMLElement)) {
+        throw new Error("Missing band markup: project-diffgazer");
+      }
+      return {
+        actionsBottom: actions.getBoundingClientRect().bottom,
+        stageTop: stage.getBoundingClientRect().top,
+      };
+    });
+    expect(geometry.stageTop).toBeGreaterThan(geometry.actionsBottom - 4);
+  });
+
+  test("tapping Open project opens the case", async ({ page }) => {
+    await page.goto("/");
+    await waitForExperience(page);
+    await centerProjectBeat(page, "diffgazer");
+    await page
+      .locator("#project-diffgazer")
+      .getByRole("link", { name: /open project/i })
+      .tap();
+    await expect.poll(
+      () => page.locator("html").getAttribute("data-case-open"),
+      { timeout: 10_000 },
+    ).toBe("true");
+  });
+
+  test("the same trigger tap reopens a closed case without another scroll", async ({ page }) => {
+    await page.goto("/");
+    await waitForExperience(page);
+    await centerProjectBeat(page, "diffgazer");
+    const triggerPoint = await page
+      .locator("#project-diffgazer")
+      .getByRole("link", { name: /open project/i })
+      .evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        if (bounds.width < 1 || bounds.height < 1) {
+          throw new Error("Open project has no tappable bounds.");
+        }
+        return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+      });
+    const scrollBeforeOpen = await page.evaluate(() => scrollY);
+
+    await page.touchscreen.tap(triggerPoint.x, triggerPoint.y);
+    await waitForSettledCase(page);
+    await page.locator("[data-case-close]").click();
+    await expect(page.locator("#case-view")).toBeHidden();
+    await expect(page).toHaveURL(/\/$/);
+    expect(await page.evaluate(() => scrollY)).toBe(scrollBeforeOpen);
+
+    // Keep the exact hit point from the first touch. Re-centering here would
+    // repair the pointer ownership this regression is meant to exercise.
+    await page.touchscreen.tap(triggerPoint.x, triggerPoint.y);
+    await waitForSettledCase(page);
+  });
+
+  test("the Source link owns its hit target", async ({ page }) => {
+    await page.goto("/");
+    await waitForExperience(page);
+    await centerProjectBeat(page, "diffgazer");
+    const link = page.locator("#project-diffgazer").getByRole("link", { name: /source/i });
+    await expect.poll(() => link.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        bounds.left + bounds.width / 2,
+        bounds.top + bounds.height / 2,
+      );
+      return hit === element || element.contains(hit);
+    }), { timeout: 5_000 }).toBe(true);
   });
 });

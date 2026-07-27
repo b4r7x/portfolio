@@ -34,6 +34,24 @@ type ThreadTransition = {
   toPosed: boolean;
 };
 
+// The docking layout carries the two stages bracketing the scroll position,
+// but a flight's from-state is not always the lower one: when the case travel
+// takes over it departs from whichever beat the seed was dominant in. Resolve
+// the band by state rather than by slot, or that beat reads as unmeasured and
+// the pose falls back to the raw catalog state.
+function journeyStage(
+  docking: MobileDockingLayout,
+  stateIndex: number,
+): { frame: DOMRect | null; offset: number } | null {
+  if (stateIndex === docking.journeyFromState) {
+    return { frame: docking.journeyFromFrame, offset: docking.journeyFromOffset };
+  }
+  if (stateIndex === docking.journeyToState) {
+    return { frame: docking.journeyToFrame, offset: docking.journeyToOffset };
+  }
+  return null;
+}
+
 export class ThreadTransitionResolver {
   private caseSeed: { from: number; to: number; rawMix: number } | null = null;
   private readonly poseResolver: ThreadPoseResolver;
@@ -162,11 +180,13 @@ export class ThreadTransitionResolver {
             this.handoffPoseCarrier,
           )
       : null;
+    const fromJourneyStage = frame.mobile ? journeyStage(docking, fromIndex) : null;
+    const toJourneyStage = frame.mobile ? journeyStage(docking, toIndex) : null;
     const fromJourneyPose = frame.mobile && !(casePose !== null && fromIndex === caseStateIndex)
       ? this.poseResolver.journeyMobilePose(
           fromIndex,
-          fromIndex === docking.journeyFromState ? docking.journeyFromFrame : null,
-          fromIndex === docking.journeyFromState ? docking.journeyFromOffset : 0,
+          fromJourneyStage?.frame ?? null,
+          fromJourneyStage?.offset ?? 0,
           docking.hasSettledWorkStage,
           this.journeyFromCarrier,
         )
@@ -176,8 +196,8 @@ export class ThreadTransitionResolver {
       && !(casePose !== null && toIndex === caseStateIndex)
       ? this.poseResolver.journeyMobilePose(
           toIndex,
-          toIndex === docking.journeyToState ? docking.journeyToFrame : null,
-          toIndex === docking.journeyToState ? docking.journeyToOffset : 0,
+          toJourneyStage?.frame ?? null,
+          toJourneyStage?.offset ?? 0,
           docking.hasSettledWorkStage,
           this.journeyToCarrier,
         )

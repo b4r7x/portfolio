@@ -215,8 +215,9 @@ export const REACTOR_JOURNEY_STATES = PROJECTS.flatMap((project, projectIndex) =
 export const CASE_MACHINE_BRIGHT = 0.95;
 export const CASE_DOCK_FIT = 0.76;
 export const CASE_MOBILE_FILL = 1.1;
-export const JOURNEY_MOBILE_FILL = 1;
-export const MIN_RECORD_BAND_PX = 80;
+// Overfills the band (2026-07-27, user-directed "bigger, lightly cropped"):
+// the pose keeps its top at the band edge and the excess crops below.
+export const JOURNEY_MOBILE_FILL = 1.25;
 export const WORK_INDEX_BAND_GAP_PX = 23;
 export const LOOM_X_CONTAIN = 0.58;
 export const LOOM_X_CONTAIN_MIN = 375;

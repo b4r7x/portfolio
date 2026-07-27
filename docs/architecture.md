@@ -238,6 +238,7 @@ src/scene/thread/organism/pose-resolver.ts
 src/scene/thread/organism/presentation.ts
 src/scene/thread/organism/resource-construction.ts
 src/scene/thread/organism/state-catalog.ts
+src/scene/thread/organism/transition-resolution.test.ts
 src/scene/thread/organism/transition-resolution.ts
 src/scene/thread/shaders.ts
 src/scene/thread/targets.test.ts
@@ -477,7 +478,7 @@ This is a closed application-local allowlist, not a reusable library promise. A 
 | stop CSS | Hash mismatch stops before browser testing; unexplained non-zero pixel diff stops the phase. | Continue only after exact parity or an explicitly approved correction is recorded. |
 | stop class rewrite | Do not replace a class with a factory in this migration. | Reconsider with new evidence that lifecycle/resource identity disappeared and a separate baseline. |
 | stop components | Touching DOM does not justify components and a second consumer must not be manufactured. | Apply the three-file single-meaning and real-second-consumer thresholds when they arise naturally. |
-| post-spec ports | Four recorded implementation deviations extend the spec's verbatim contracts: CaseEnhancementTargets.mediaCaption, CaseMediaHandle.pause() for the close-time media pause, content moveFocus ports that keep focus writes controller-owned, and the scene cancellation ports cancelPendingWebGLExperience and setExperienceStartSignal. | Remove or extend a recorded port only with an updated contract test and a dated entry here; an unrecorded public-surface change is a gate failure. |
+| post-spec ports | Five recorded implementation deviations extend the spec's verbatim contracts: CaseEnhancementTargets.mediaCaption, CaseMediaHandle.pause() for the close-time media pause, content moveFocus ports that keep focus writes controller-owned, the scene cancellation ports cancelPendingWebGLExperience and setExperienceStartSignal, and SceneHandle.ownsIntroScrollLock() for bootstrap's live startup-lock handover. | Remove or extend a recorded port only with an updated contract test and a dated entry here; an unrecorded public-surface change is a gate failure. |
 
 ## Dependency upgrades
 

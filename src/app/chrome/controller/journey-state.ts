@@ -28,10 +28,12 @@ const JOURNEY_STATES = [
   { section: "contact", mode: "glyphs", indexTarget: "contact" },
 ] satisfies readonly ChromeState[];
 
-// A section's DOCUMENT-flow top, summed up the offsetParent chain. offsetTop is
-// transform-immune — sticky pinning and journey transforms never shift it — so
-// this reads the real page position getBoundingClientRect would misreport while
-// a body is pinned. Same idiom as work-stage.ts offset geometry.
+// A section's DOCUMENT-flow top, summed up the offsetParent chain. offsetTop
+// is transform-immune (journey transforms never shift it) but NOT sticky-
+// immune: Chrome reports a stuck box at its displaced position, so the walk is
+// only safe when nothing on the chain is sticky. The contact section's chain
+// is plain flow; sticky bodies themselves are measured from their non-sticky
+// container instead (scene/journey/controller.ts pinStart).
 function documentOffsetTop(element: HTMLElement): number {
   let top = 0;
   let node: HTMLElement | null = element;

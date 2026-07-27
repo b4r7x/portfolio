@@ -148,7 +148,8 @@ test.describe("pinned about and instrument beats", () => {
     expect(early.copyOpacity).toBeGreaterThan(0.9);
     expect(late.copyOpacity).toBeGreaterThan(0.9);
     expect(Math.abs(late.bodyTop - early.bodyTop)).toBeLessThanOrEqual(1);
-    expect(Math.abs(early.bodyTop - 844 * 0.16)).toBeLessThan(2);
+    // The 9svh anchor leaves the fold to the machine band.
+    expect(Math.abs(early.bodyTop - 844 * 0.09)).toBeLessThan(2);
     // Past the pin: released while it was still stationary, riding out dark.
     const released = await probeStickyBeat(
       page, ".chapter--xray", ".chapter-copy--instrument", 1.04, "hidden",

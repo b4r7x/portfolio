@@ -4,10 +4,11 @@
      band takes IDENTICAL absolute geometry inside it — copy strata above
      --work-band-top (measured past the tallest copy stack by
      work-stage.ts), ONE machine slot below, so the machine never moves
-     vertically between beats. The 11rem floor keeps a real stage on short
-     viewports at the cost of the seam. 750svh = one viewport + 5x130svh of
-     travel with the intro as beat 0, holding the old 150svh + 600svh
-     total. */
+     vertically between beats. The 5rem floor is the record-band 80px
+     minimum: on short viewports the measured copy
+     bottom — actions links included — wins over machine size, so the band
+     shrinks instead of painting over the links. 750svh = one viewport +
+     5x130svh of travel with the intro as beat 0. */
   @media (prefers-reduced-motion: no-preference) {
     html[data-experience-ready="true"] .project-index {
       grid-template-rows: 750svh;
@@ -22,7 +23,7 @@
       position: absolute;
       top: min(
         var(--work-band-top, 56svh),
-        calc(100svh - 11rem - max(2.5svh, 1.25rem))
+        calc(100svh - 5rem - max(2.5svh, 1.25rem))
       );
       right: 0;
       bottom: max(2.5svh, 1.25rem);
@@ -32,8 +33,18 @@
     }
   }
 
+  /* Project copy shrinks a step so the machine retains usable band space. */
   .project h3 {
-    font-size: clamp(2.65rem, 12vw, 3.5rem);
+    font-size: clamp(2rem, 9vw, 2.6rem);
+  }
+
+  .project__description {
+    font-size: 0.95rem;
+    margin-top: 0.85rem;
+  }
+
+  .project__meta {
+    margin-bottom: 0.9rem;
   }
 
   .case-view__content {

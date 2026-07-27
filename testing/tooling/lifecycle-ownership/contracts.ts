@@ -83,6 +83,7 @@ export const CLASS_SIGNATURES = {
       "static async start(): Promise<Experience>",
       "dispose(): void",
       "setCaseMotion(motion: CaseMotion): void",
+      "ownsIntroScrollLock(): boolean",
       "setMaterialPreview(mode: MaterialPreviewMode | null): void",
     ],
     publicMembers: [],

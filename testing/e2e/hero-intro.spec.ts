@@ -161,6 +161,69 @@ test("reduced motion arrives settled with no lock and a readable, scrollable pag
   expect(scrolled).toBeGreaterThan(0);
 });
 
+test("a delayed scene keeps its assemble-only lock after motion preference changes", async ({ page }) => {
+  await page.addInitScript(() => {
+    const query = "(prefers-reduced-motion: reduce)";
+    const nativeMatchMedia = window.matchMedia.bind(window);
+    let reduced = true;
+    const listeners = new Set<EventListenerOrEventListenerObject>();
+    const reducedMotion = {
+      get matches(): boolean { return reduced; },
+      media: query,
+      onchange: null,
+      addListener(listener: EventListenerOrEventListenerObject | null): void {
+        if (listener !== null) listeners.add(listener);
+      },
+      removeListener(listener: EventListenerOrEventListenerObject | null): void {
+        if (listener !== null) listeners.delete(listener);
+      },
+      addEventListener(type: string, listener: EventListenerOrEventListenerObject | null): void {
+        if (type === "change" && listener !== null) listeners.add(listener);
+      },
+      removeEventListener(type: string, listener: EventListenerOrEventListenerObject | null): void {
+        if (type === "change" && listener !== null) listeners.delete(listener);
+      },
+      dispatchEvent(): boolean { return true; },
+    } as MediaQueryList;
+    window.matchMedia = ((value: string) =>
+      value === query ? reducedMotion : nativeMatchMedia(value)) as typeof window.matchMedia;
+    Reflect.set(window, "__releaseReducedMotionForDelayedIntro", () => {
+      reduced = false;
+      const event = new Event("change");
+      for (const listener of listeners) {
+        if (typeof listener === "function") listener(event);
+        else listener.handleEvent(event);
+      }
+    });
+  });
+
+  let releaseScene!: () => void;
+  const sceneGate = new Promise<void>((resolve) => { releaseScene = resolve; });
+  let sceneRequests = 0;
+  await page.route("**/3d/deer-particles.glb", async (route) => {
+    sceneRequests += 1;
+    await sceneGate;
+    await route.continue();
+  });
+
+  await page.goto("/");
+  await expect.poll(() => sceneRequests).toBe(1);
+  await page.evaluate(() => {
+    const release = Reflect.get(window, "__releaseReducedMotionForDelayedIntro");
+    if (typeof release !== "function") throw new Error("Reduced-motion flip is unavailable.");
+    release();
+  });
+  releaseScene();
+
+  await waitForExperience(page);
+  // Bootstrap began settled, while the delayed scene now runs the one-second
+  // assembly. Its dataset therefore remains settled and cannot proxy whether
+  // the scene owns the lock at handover.
+  expect(await introState(page)).toBe("settled");
+  expect(await rootOverflow(page)).toBe("hidden");
+  await expect.poll(() => rootOverflow(page)).toBe("");
+});
+
 test("a deep-linked case skips the run and opens as before", async ({ page }) => {
   await page.setViewportSize({ width: 1_440, height: 900 });
   await page.goto("/?project=diffgazer");
@@ -251,9 +314,8 @@ test("the stacked mobile hero is one black ground that flips to paper on scroll"
   await waitForExperience(page);
   await expect.poll(() => introState(page), { timeout: SETTLE_TIMEOUT }).toBe("settled");
 
-  // One ground (user-directed 2026-07-17): the copy block carries no paper
-  // sheet of its own — white source ink under difference on the shared black
-  // stage, the same grammar as every other journey copy group.
+  // One ground: the copy block carries no paper sheet of its own — white
+  // source ink under difference on the shared black stage.
   const copy = page.locator(".chapter-copy--hero");
   await expect(copy).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(copy).toHaveCSS("mix-blend-mode", "difference");

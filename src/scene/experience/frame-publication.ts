@@ -21,7 +21,7 @@ type CopyMaskInputs = {
   hasCopy: boolean;
   copyRevision: number;
   scrollY: number;
-  statePosition: number;
+  copyPosition: number;
   onDark: boolean;
   globalOpacity: number;
   cameraX: number;
@@ -43,6 +43,10 @@ export type FramePublication = {
 export function applyFramePublication(
   root: HTMLElement,
   statePosition: number,
+  // Native-derived journey position: the Troika mask shares the DOM copy's
+  // latches, so it must resolve with the same value the DOM inked with —
+  // never with the damped statePosition (see JourneyFrame.copyPosition).
+  copyPosition: number,
   inversion: number,
   mobile: boolean,
   intro: IntroChannels,
@@ -101,7 +105,7 @@ export function applyFramePublication(
       || cached.hasCopy !== hasCopy
       || cached.copyRevision !== copyRevision
       || cached.scrollY !== scrollY
-      || cached.statePosition !== statePosition
+      || cached.copyPosition !== copyPosition
       || cached.onDark !== onDark
       || cached.globalOpacity !== intro.assemble
       || cached.cameraX !== position.x
@@ -113,7 +117,7 @@ export function applyFramePublication(
       || cached.viewportHeight !== viewportHeight;
     if (changed) {
       webglCopy?.setPalette(onDark ? 1 : 0);
-      webglCopy?.setJourneyOpacity(statePosition);
+      webglCopy?.setJourneyOpacity(copyPosition);
       webglCopy?.setGlobalOpacity(intro.assemble);
       webglCopy?.update();
       glyphContour.renderMask(copyScene, camera);
@@ -121,7 +125,7 @@ export function applyFramePublication(
         hasCopy,
         copyRevision,
         scrollY,
-        statePosition,
+        copyPosition,
         onDark,
         globalOpacity: intro.assemble,
         cameraX: position.x,

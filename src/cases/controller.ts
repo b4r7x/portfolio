@@ -377,12 +377,17 @@ export class CaseController {
       motion: this.motion, sourceTitleRect: sourceBounds, isCurrent: () => token === this.transactionToken && !this.disposed,
     });
   }
+  // Background suppression is `inert` (controller/view.ts applyBackgroundInert)
+  // plus CSS visibility; the case never writes pointer-events on journey copy.
+  // The inline grant it used to clear here belongs to the work beat scrub,
+  // which pins pointer-events on the ACTIVE beat body over a pinned-stage CSS
+  // default of none and only re-grants on scroll or resize. Clearing it on the
+  // way out left the beat unhittable until the next scroll, so a closed case
+  // could not be reopened from its own trigger (2026-07-27). Un-inert and
+  // focus; leave the grant to its owner.
   private readonly restoreProjectFocus = (target: HTMLAnchorElement): void => {
     const copy = target.closest<HTMLElement>("[data-journey-copy]");
-    if (copy !== null) {
-      copy.inert = false;
-      copy.style.removeProperty("pointer-events");
-    }
+    if (copy !== null) copy.inert = false;
     target.focus({ preventScroll: true });
   };
   private releasePageScrollLock(): void {

@@ -98,8 +98,10 @@ export function resolveProjectReturnPosition(projectIndex: number): number | nul
 // never jumps vertically at a beat boundary. Content height is measured (the
 // hero-band precedent) instead of guessed, in transform-immune offset
 // geometry (offsetParent is the positioned body) so a mid-fade 24px copy
-// shift never skews it. CSS floors the band height at 11rem, so an extreme
-// viewport degrades the seam, not the machine.
+// shift never skews it. CSS floors the band height at 5rem — the record-band
+// 80px minimum (2026-07-27, user-directed, reversing 2026-07-17's "degrade
+// the seam, not the machine" 11rem): on short viewports the actions links
+// win over machine size, so the band shrinks rather than rise over the copy.
 export function syncWorkBandTop(geometry: WorkStageGeometry | null): void {
   if (geometry === null) {
     document.querySelector<HTMLElement>(".project-index")

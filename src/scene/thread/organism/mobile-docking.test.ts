@@ -109,14 +109,19 @@ describe("mobile docking measurement", () => {
     expect(layout.journeyToState).toBe(6);
   });
 
-  it("measures only the case frame while the case view owns the mobile pose", () => {
-    let frameReads = 0;
+  it("keeps the journey band measured while the case view owns the mobile pose", () => {
     let caseFrameReads = 0;
     let workStageReads = 0;
-    let journeyStageQueries = 0;
+    const stageReads = [0, 0, 0, 0];
+    const stages = stageReads.map((_, index) => ({
+      offsetTop: 240,
+      getBoundingClientRect: () => {
+        stageReads[index] += 1;
+        return { left: 20, top: 240, width: 350, height: 180 };
+      },
+    }));
     const caseFrame = {
       getBoundingClientRect: () => {
-        frameReads += 1;
         caseFrameReads += 1;
         return { width: 350, height: 180 };
       },
@@ -125,20 +130,20 @@ describe("mobile docking measurement", () => {
       offsetHeight: 4_000,
       querySelectorAll: () => [{ offsetHeight: 4_000 }],
       getBoundingClientRect: () => {
-        frameReads += 1;
         workStageReads += 1;
         return { top: 0 };
       },
     };
+    const copy = (bottom: number) => ({ getBoundingClientRect: () => ({ height: 120, bottom }) });
     vi.stubGlobal("window", { innerHeight: 844, scrollY: 0 });
     vi.stubGlobal("document", {
-      querySelectorAll: () => {
-        journeyStageQueries += 1;
-        return [];
-      },
+      querySelectorAll: (selector: string) => selector === ".project__stage" ? stages : [],
       querySelector: (selector: string) => {
         if (selector === ".case-view__fig-frame") return caseFrame;
         if (selector === ".project-index") return workStage;
+        if (selector === ".chapter-copy--profile") return copy(500);
+        if (selector === ".chapter-copy--instrument") return copy(520);
+        if (selector === "#work-directory") return copy(540);
         return null;
       },
     });
@@ -191,28 +196,34 @@ describe("mobile docking measurement", () => {
     resolveThreadFrame(frame, resolved);
     measureMobileDocking(frame, resolved, state, layout);
 
-    expect(frameReads).toBe(2);
     expect(layout.caseFrame).not.toBeNull();
     expect(layout.hasSettledWorkStage).toBe(true);
+    // The case-open flight departs from the band the beat rested in, so the
+    // band and its copy clearances stay measured for as long as the holds do.
+    expect(layout.journeyFromState).toBe(4);
+    expect(layout.journeyFromFrame?.top).toBe(240);
+    expect(layout.journeyToState).toBe(5);
+    expect(layout.journeyToFrame?.top).toBe(240);
+    expect(layout.profileBottom).toBe(500);
+    expect(layout.instrumentBottom).toBe(520);
+    expect(layout.workDirectoryBottom).toBe(540);
+    expect(stageReads).toEqual([1, 1, 0, 0]);
 
     // An identical case frame reuses the measured layout entirely.
-    frameReads = 0;
     measureMobileDocking(frame, resolved, state, layout);
-    expect(frameReads).toBe(0);
+    expect(caseFrameReads).toBe(1);
+    expect(stageReads).toEqual([1, 1, 0, 0]);
 
-    // Scrolling the case body re-measures only the case frame.
+    // Scrolling the case body re-measures the docked geometry, not the
+    // memoized work stage.
     const scrolled: ThreadFrame = {
       ...frame,
       caseView: { kind: "case", projectIndex: 0, progress: 1, bodyScroll: 120, handoff: null },
     };
     measureMobileDocking(scrolled, resolved, state, layout);
-    expect(frameReads).toBe(1);
     expect(caseFrameReads).toBe(2);
+    expect(stageReads).toEqual([2, 2, 0, 0]);
     expect(workStageReads).toBe(1);
-    expect(journeyStageQueries).toBe(0);
-    expect(state.journeyStages).toBeNull();
-    expect(layout.journeyFromFrame).toBeNull();
-    expect(layout.journeyToFrame).toBeNull();
   });
 
   it("requeries docked nodes after invalidation so a relaid-out mobile layout docks against fresh geometry", () => {

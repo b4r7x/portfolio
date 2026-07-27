@@ -231,8 +231,7 @@
   position: relative;
 }
 
-/* ONE pinned work stage (2026-07-17, user-directed; supersedes the N5
-   per-project sticky beats): the intro header and the four articles are
+/* One pinned work stage: the intro header and the four articles are
    grid-stacked over the FULL height of one tall container, and every
    layer's sticky body pins at its hang line for the whole container travel
    — scroll across the container is purely a time axis. Copy resolves in
@@ -242,8 +241,7 @@
    viewport between beats. The pin stays ON the blended body itself — a
    sticky wrapper above it would open a stacking context and isolate the
    difference blend (the .work-intro__copy lesson). Height = one viewport
-   + 5x110svh of travel, holding the old 150svh intro + ~4x124svh budget.
-   Gated on the live experience: no-JS, WebGL fallback and reduced motion
+   + 5x110svh of travel. Gated on the live experience: no-JS, WebGL fallback and reduced motion
    read the plain stacked sections (all copy present, no empty stage). */
 @media (prefers-reduced-motion: no-preference) {
   html[data-experience-ready="true"] .project-index {
@@ -319,9 +317,13 @@
 
 /* Reserved machine stage: on ≤52rem this band (inside the pinned body, after
    the copy strata) is what the WebGL machine contain-fits; desktop machines
-   keep their canvas-anchored side placement. */
+   keep their canvas-anchored side placement. The band is an empty
+   aria-hidden overlay stacked after the actions row — the scene only
+   rect-reads it, so it must stay hit-inert or it swallows taps aimed at
+   the links beneath it. */
 .project__stage {
   display: none;
+  pointer-events: none;
 }
 
 /* nth-of-type, not nth-child: the intro header is the container's first
@@ -332,9 +334,8 @@
   max-width: 28rem;
 }
 
-/* Folio (B2; its top rule was removed 2026-07-17 line-subtraction — the
-   case-hero meta is the model: bare mono eyebrow, the facts ledger below is
-   the beat's one ruled instrument): serial left, year+status pushed right. */
+/* Folio: bare mono eyebrow; the facts ledger below is the beat's ruled
+   instrument. Serial stays left while year and status stay right. */
 .project__meta {
   display: flex;
   gap: 1.2rem;
@@ -342,9 +343,8 @@
   margin: 0 0 1.2rem;
   font-family: var(--mono);
   font-size: 0.62rem;
-  /* Readability floor over live machine glyphs (Phase A addendum): wider
-     tracking + more ink than the old 0.58, still quieter than the 0.85
-     facts floor. */
+  /* Readability floor over live machine glyphs: wider tracking and quieter
+     ink than the facts floor. */
   letter-spacing: 0.08em;
   text-transform: uppercase;
   opacity: 0.72;
@@ -392,4 +392,3 @@
      on black. Hierarchy vs the lede is carried by size, not alpha. */
   opacity: 0.85;
 }
-

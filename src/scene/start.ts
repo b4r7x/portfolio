@@ -5,6 +5,7 @@ import { MaterialInstrument } from "./journey/material-instrument";
 
 export type SceneHandle = {
   setCaseMotion(motion: CaseMotion): void;
+  ownsIntroScrollLock(): boolean;
   dispose(): void;
 };
 
@@ -35,6 +36,7 @@ async function start(signal: AbortSignal): Promise<SceneHandle> {
     instrument.start();
     return {
       setCaseMotion(motion): void { experience?.setCaseMotion(motion); },
+      ownsIntroScrollLock(): boolean { return experience?.ownsIntroScrollLock() ?? false; },
       dispose(): void {
         disposeOwned();
         instrument = null;

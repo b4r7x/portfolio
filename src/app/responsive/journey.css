@@ -40,13 +40,13 @@
     transition-delay: 0.2s;
   }
 
-  /* Pinned about beat (user-directed 2026-07-17): the deer→organism morph is
+  /* Pinned about beat: the deer→organism morph is
      the payoff and may not scroll out mid-play, so the section is a 330svh
      unit whose copy composition pins for the whole travel. The first stretch
      of the pin is a copy-free morph stage (window measured in main.ts
      measureJourney); the copy then resolves IN PLACE like the work index and
-     holds for well over a viewport of scroll before releasing. The record page
-     is the denser read and takes the longer tail (user: it vanished too fast). */
+     holds for well over a viewport of scroll before releasing. The denser
+     record page takes the longer tail. */
   .chapter--afterimage {
     min-height: 330svh;
   }
@@ -131,8 +131,28 @@
     min-height: 205svh;
   }
 
+  /* The instrument copy shrinks so its machine band retains the bottom of
+     the viewport. */
   .chapter-copy--instrument {
-    top: 16svh;
+    top: 9svh;
     max-width: 20rem;
+  }
+
+  .chapter-copy--instrument h2 {
+    font-size: clamp(1.9rem, 8vw, 2.3rem);
+  }
+
+  .chapter-copy--instrument > p:not(.meta, .material-switcher__status) {
+    font-size: 0.95rem;
+    margin-top: 1.1rem;
+  }
+
+  .material-switcher {
+    margin-top: 1.6rem;
+  }
+
+  .material-switcher button {
+    min-height: 2.2rem;
+    padding: 0.45rem 0.7rem;
   }
 }

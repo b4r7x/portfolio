@@ -57,6 +57,7 @@ const laterSuiteAllowlist = [
   "src/scene/machines/sample.test.ts",
   "src/scene/thread/geometry.test.ts",
   "src/scene/thread/organism/frame-resolution.test.ts",
+  "src/scene/thread/organism/transition-resolution.test.ts",
   "src/scene/thread/targets.test.ts",
   "src/scene/trail/contour-pass.test.ts",
   "src/scene/trail/pixel-pass.test.ts",

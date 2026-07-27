@@ -55,29 +55,29 @@ describe("frame publication", () => {
     const intro = createIntro();
     const result: FramePublication = { heroExit: 0, heroDifference: false };
 
-    applyFramePublication(element, 0, 0, false, intro, false, false, null, pass, scene, camera, result);
+    applyFramePublication(element, 0, 0, 0, false, intro, false, false, null, pass, scene, camera, result);
     expect(setProperty).toHaveBeenCalledTimes(6);
 
     // A repeated frame with identical inputs makes no root style writes.
     setProperty.mockClear();
-    applyFramePublication(element, 0, 0, false, intro, false, false, null, pass, scene, camera, result);
+    applyFramePublication(element, 0, 0, 0, false, intro, false, false, null, pass, scene, camera, result);
     expect(setProperty).not.toHaveBeenCalled();
 
     // Changed inversion republishes the page colors.
-    applyFramePublication(element, 0, 1, false, intro, false, false, null, pass, scene, camera, result);
+    applyFramePublication(element, 0, 0, 1, false, intro, false, false, null, pass, scene, camera, result);
     expect(setProperty).toHaveBeenCalledWith("--page-bg", "rgb(241 240 235)");
     expect(setProperty).toHaveBeenCalledWith("--page-fg", "rgb(35 35 35)");
 
     // Changed journey position republishes the hero channels.
     setProperty.mockClear();
-    applyFramePublication(element, 0.7, 1, false, intro, false, false, null, pass, scene, camera, result);
+    applyFramePublication(element, 0.7, 0.7, 1, false, intro, false, false, null, pass, scene, camera, result);
     expect(setProperty).toHaveBeenCalledWith("--hero-exit", "1.0000");
     expect(setProperty).toHaveBeenCalledWith("--hero-veil", "0.4444");
 
     // Changed intro pulse republishes only its own channel.
     setProperty.mockClear();
     intro.pulse = 0.5;
-    applyFramePublication(element, 0.7, 1, false, intro, false, false, null, pass, scene, camera, result);
+    applyFramePublication(element, 0.7, 0.7, 1, false, intro, false, false, null, pass, scene, camera, result);
     expect(setProperty).toHaveBeenCalledTimes(1);
     expect(setProperty).toHaveBeenCalledWith("--hero-pulse", "0.5000");
   });
@@ -93,40 +93,40 @@ describe("frame publication", () => {
     const intro = createIntro();
     const result: FramePublication = { heroExit: 0, heroDifference: false };
 
-    applyFramePublication(element, 1, 1, false, intro, true, false, copy, pass, scene, camera, result);
+    applyFramePublication(element, 1, 1, 1, false, intro, true, false, copy, pass, scene, camera, result);
     expect(update).toHaveBeenCalledTimes(1);
     expect(renderMask).toHaveBeenCalledTimes(1);
 
     // An ambient frame with settled copy inputs reuses the previous mask.
-    applyFramePublication(element, 1, 1, false, intro, true, false, copy, pass, scene, camera, result);
+    applyFramePublication(element, 1, 1, 1, false, intro, true, false, copy, pass, scene, camera, result);
     expect(update).toHaveBeenCalledTimes(1);
     expect(renderMask).toHaveBeenCalledTimes(1);
 
     // Scroll refreshes the copy scan and mask render.
     windowStub.scrollY = 120;
-    applyFramePublication(element, 1, 1, false, intro, true, false, copy, pass, scene, camera, result);
+    applyFramePublication(element, 1, 1, 1, false, intro, true, false, copy, pass, scene, camera, result);
     expect(update).toHaveBeenCalledTimes(2);
     expect(renderMask).toHaveBeenCalledTimes(2);
 
     // A camera move refreshes them as well.
     camera.position.x = 0.4;
-    applyFramePublication(element, 1, 1, false, intro, true, false, copy, pass, scene, camera, result);
+    applyFramePublication(element, 1, 1, 1, false, intro, true, false, copy, pass, scene, camera, result);
     expect(update).toHaveBeenCalledTimes(3);
     expect(renderMask).toHaveBeenCalledTimes(3);
 
     // Async glyph sync completion refreshes the mask so it never freezes on
     // text that had not landed yet.
     completeTextSync();
-    applyFramePublication(element, 1, 1, false, intro, true, false, copy, pass, scene, camera, result);
+    applyFramePublication(element, 1, 1, 1, false, intro, true, false, copy, pass, scene, camera, result);
     expect(update).toHaveBeenCalledTimes(4);
     expect(renderMask).toHaveBeenCalledTimes(4);
 
     // Copy-settling frames ease opacity without moving any cached input, so
     // they always re-render; the first settled frame reuses the final mask.
-    applyFramePublication(element, 1, 1, false, intro, true, true, copy, pass, scene, camera, result);
-    applyFramePublication(element, 1, 1, false, intro, true, true, copy, pass, scene, camera, result);
+    applyFramePublication(element, 1, 1, 1, false, intro, true, true, copy, pass, scene, camera, result);
+    applyFramePublication(element, 1, 1, 1, false, intro, true, true, copy, pass, scene, camera, result);
     expect(renderMask).toHaveBeenCalledTimes(6);
-    applyFramePublication(element, 1, 1, false, intro, true, false, copy, pass, scene, camera, result);
+    applyFramePublication(element, 1, 1, 1, false, intro, true, false, copy, pass, scene, camera, result);
     expect(renderMask).toHaveBeenCalledTimes(6);
   });
 });

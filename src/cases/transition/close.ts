@@ -19,12 +19,29 @@ export function createCloseHandler(runtime: CloseTransitionRuntime) {
     runtime.remember([
       request.sourceTitle,
       request.nodes.title,
+      ...request.nodes.heroPrintNodes,
       ...request.nodes.foldRevealNodes,
       ...request.nodes.journeyCopyNodes,
       ...request.nodes.chromeNodes,
     ]);
     const reduced = runtime.reduced();
     return runtime.run(0, (current, duration) => {
+      // The hero print nodes are the only case copy the close never took back
+      // out: on a paper origin the drain's returning ground hid them, but a
+      // dark origin lays down no ground, so they sat at full ink until the
+      // view was hidden (2026-07-27: the tiny-spec close had no copy exit).
+      // They leave on the fold's curve. Staged exactly as the open stages
+      // them — a zero-duration open never hides them, so a zero-duration
+      // close must not either, or reduced motion would reopen onto a blank
+      // hero.
+      const heroStaged = duration > 0 ? request.nodes.heroPrintNodes : [];
+      if (heroStaged.length > 0) {
+        current.to(heroStaged, {
+          autoAlpha: 0,
+          duration: duration * 0.3,
+          ease: "power2.in",
+        }, 0);
+      }
       current
         .to({ value: runtime.progress() }, {
           value: 0,

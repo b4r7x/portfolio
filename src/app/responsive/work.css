@@ -56,16 +56,17 @@
   .work-directory {
     /* The desktop 42vw cap would crush the single-column list here. */
     max-width: none;
-    margin-top: 3rem;
+    margin-top: 2.25rem;
   }
 
+  /* Compact rows preserve usable space for the cropped dome's machine band. */
   .work-directory a {
-    grid-template-columns: 1.75rem 1fr;
-    padding: 1.1rem 0.3rem;
+    grid-template-columns: 1.6rem 1fr;
+    padding: 0.85rem 0.3rem;
   }
 
   .work-directory__name {
-    font-size: clamp(1.85rem, 9vw, 2.6rem);
+    font-size: clamp(1.5rem, 7vw, 2.1rem);
   }
 
   .work-readout {
@@ -95,11 +96,16 @@
   }
 
   /* The mobile beat gives its spare height to the machine band, not to
-     editorial air — restore the fixed facts break. */
+     editorial air; compact facts let the band grow with the smaller card. */
   .project__preview-facts {
     max-width: 20rem;
-    margin-top: clamp(2.25rem, 3.2vw, 3rem);
+    margin-top: 1.5rem;
     padding-top: 0;
+  }
+
+  .project__preview-facts > div {
+    grid-template-columns: 5.5rem 1fr;
+    padding: 0.55rem 0;
   }
 
   /* The machine band (W2 lineage), fallback form: a flow band below the
