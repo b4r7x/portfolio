@@ -36,8 +36,9 @@ export function installCaseDiagnostics(options: CaseDiagnosticsOptions): CaseDia
           bounds.top + bounds.height / 2 - target.y,
         );
       },
-      drainCoverageAt: (x, y) => options.readEnhancement()?.inspect().coverageAt(x, y) ?? 0,
-      drainAlphaAt: (x, y) => options.readEnhancement()?.inspect().alphaAt(x, y) ?? 0,
+      // -1 marks "no enhancement installed" — a loaded one only ever reports
+      // the 0..1 transition progress it was last fed.
+      enhancementProgress: () => options.readEnhancement()?.inspect().progress ?? -1,
       timeline: () => options.transition.inspect().timeline,
     };
     window.__caseTransition = transition;

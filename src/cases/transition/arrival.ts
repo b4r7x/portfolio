@@ -1,12 +1,11 @@
 /// <reference types="gsap" />
 
+import { titleBounds } from "./flight";
 import type { CaseArrivalTransitionRequest, CaseTransitionResult } from "./request";
-import { titleBounds } from "./open";
 
 const ARRIVAL_DURATION = 0.9;
 
 export type ArrivalTransitionRuntime = {
-  readonly reduced: () => boolean;
   readonly remember: (nodes: readonly (HTMLElement | null)[]) => void;
   readonly run: (
     terminal: number,

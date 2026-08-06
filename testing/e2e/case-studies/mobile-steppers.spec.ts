@@ -153,7 +153,7 @@ test.describe("mobile bay steppers", () => {
     await expect.poll(readRegistry, { timeout: 500 }).toEqual(registryEarly);
     expect(registryEarly.locus).toContain("Guardian");
 
-    await page.goto("/?project=tiny-spec");
+    await page.goto("/?project=splitbrief");
     await waitForExperience(page);
     const readStep = () => page.evaluate(() => ({
       title: document.getElementById("case-step-title")?.textContent ?? "",

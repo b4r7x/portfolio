@@ -20,7 +20,7 @@ describe("case-study routing", () => {
   it.each([
     "https://example.com/concepts.html",
     "https://example.com/concepts.html?project=unknown",
-    "https://example.com/concepts.html?project=diffgazer&project=tiny-spec",
+    "https://example.com/concepts.html?project=diffgazer&project=splitbrief",
   ])("treats an absent or ambiguous project as the index route", (href) => {
     expect(parseRoute(new URL(href))).toEqual({ kind: "index" });
   });
@@ -36,7 +36,7 @@ describe("case-study routing", () => {
 
   it("builds a project URL without discarding unrelated query parameters", () => {
     const source = new URL(
-      "https://example.com/concepts.html?ref=home&project=tiny-spec&lang=pl#work",
+      "https://example.com/concepts.html?ref=home&project=splitbrief&lang=pl#work",
     );
 
     const destination = buildProjectUrl("nuke-skills", source);
@@ -45,7 +45,7 @@ describe("case-study routing", () => {
       "https://example.com/concepts.html?ref=home&project=nuke-skills&lang=pl",
     );
     expect(source.toString()).toBe(
-      "https://example.com/concepts.html?ref=home&project=tiny-spec&lang=pl#work",
+      "https://example.com/concepts.html?ref=home&project=splitbrief&lang=pl#work",
     );
   });
 });
@@ -62,14 +62,14 @@ describe("case-study history entries", () => {
     });
     expect(
       createCaseEntry({
-        project: "tiny-spec",
+        project: "splitbrief",
         returnY: 312,
         source: "pushed",
       }),
     ).toEqual({
       version: 1,
       kind: "case",
-      project: "tiny-spec",
+      project: "splitbrief",
       returnY: 312,
       source: "pushed",
     });
@@ -77,14 +77,14 @@ describe("case-study history entries", () => {
 
   it("round-trips a click-opened case entry so close can return through history", () => {
     const pushed = createCaseEntry({
-      project: "tiny-spec",
+      project: "splitbrief",
       returnY: 312,
       source: "pushed",
     });
     expect(parseHistoryState(pushed)).toEqual(pushed);
 
     const direct = createCaseEntry({
-      project: "tiny-spec",
+      project: "splitbrief",
       returnY: 312,
       source: "direct",
     });

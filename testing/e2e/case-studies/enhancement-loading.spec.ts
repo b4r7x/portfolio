@@ -51,8 +51,8 @@ test("preloads the enhancement chunk before a case interaction needs it", async 
   await waitForExperience(page);
   await expect.poll(() => hits).toBe(1);
 
-  await centerProjectBeat(page, "tiny-spec");
-  await clickPreparedCaseTrigger(page, "tiny-spec");
+  await centerProjectBeat(page, "splitbrief");
+  await clickPreparedCaseTrigger(page, "splitbrief");
   await expect(page.locator("#case-view")).toBeVisible();
   expect(hits).toBe(1);
 
@@ -69,7 +69,7 @@ test("all four case routes work when enhancement import rejects", async ({ page 
   });
   for (const [slug, title] of [
     ["diffgazer", "Diffgazer"],
-    ["tiny-spec", "tiny-spec"],
+    ["splitbrief", "SPLITBRIEF"],
     ["agent-skills", "agent-skills"],
     ["nuke-skills", "nuke-skills"],
   ]) {
@@ -209,13 +209,7 @@ test("reopening retries a cached enhancement factory after initialization failur
             resize() {},
             setScrollTop() {},
             setTransitionProgress() {},
-            inspect() {
-              return {
-                progress: 1,
-                coverageAt() { return 0.61; },
-                alphaAt() { return 0.42; },
-              };
-            },
+            inspect() { return { progress: 0.61 }; },
             close() {},
             setReduced() {},
             dispose() {},
@@ -249,12 +243,11 @@ test("reopening retries a cached enhancement factory after initialization failur
     "factory-retry",
   );
   await expect(page.locator("[data-case-drain]")).toHaveAttribute("data-enhancement-open", "true");
+  // The diagnostics seam reads the RETRIED instance: a real enhancement would
+  // report the settled transition's 1, the retry stub reports its own 0.61.
   await expect.poll(() => page.evaluate(() =>
-    window.__caseTransition?.drainCoverageAt(10, 10) ?? 0,
+    window.__caseTransition?.enhancementProgress() ?? 0,
   )).toBe(0.61);
-  await expect.poll(() => page.evaluate(() =>
-    window.__caseTransition?.drainAlphaAt(10, 10) ?? 0,
-  )).toBe(0.42);
 });
 
 test("applies the latest viewport to a delayed enhancement", async ({ page }) => {

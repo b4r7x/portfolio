@@ -102,7 +102,7 @@ export function createCasePresentation(
     setTransitionProgress(progress): void {
       options.title.style.setProperty(
         "--case-cmy",
-        formatCmySnap(progress, options.reducedMotion.matches, options.finePointer),
+        formatCmySnap(progress, options.reducedMotion.matches),
       );
     },
     stopTransientMotion,

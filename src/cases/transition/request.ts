@@ -1,14 +1,26 @@
 /// <reference types="gsap" />
 
 export type CaseTransitionRequest = {
-  readonly anchorRect: DOMRectReadOnly | null;
   readonly immediate: boolean;
+  readonly entry: boolean;
   readonly sourceTitle: HTMLElement | null;
+  // Measured by the controller BEFORE data-case-open lands: the case-open
+  // overflow:hidden unsticks every pinned landing body, so any later
+  // viewport-relative read of landing content is displaced by whole beats —
+  // and the page-bg read flips once the scene runs the case dark, so the
+  // landing's paper/dark state is captured alongside.
+  readonly sourceTitleRect: DOMRectReadOnly | null;
+  readonly darkLanding: boolean;
   readonly sourceMeta: HTMLElement | null;
   readonly nodes: CaseTransitionNodes;
   readonly onPrint: (node: HTMLElement) => void;
   readonly onDecodeMeta: () => void;
   readonly onRollSourceMeta: (node: HTMLElement) => void;
+  // The orient readout stays the content controller's to write: the open
+  // borrows it for the flight's pre-arm and gives it back at the landing,
+  // rather than out-racing its observer frame by frame.
+  readonly onHoldOrient: (index: string, label: string) => void;
+  readonly onReleaseOrient: () => void;
 };
 
 export type CaseTransitionResult = "completed" | "cancelled";
@@ -18,8 +30,11 @@ export type CaseTransitionTargets = {
 };
 
 export type CaseTransitionNodes = {
+  readonly content: HTMLElement;
   readonly title: HTMLHeadingElement;
   readonly meta: HTMLElement;
+  readonly orient: HTMLElement;
+  readonly figFrame: HTMLElement;
   readonly heroPrintNodes: readonly HTMLElement[];
   readonly foldRevealNodes: readonly HTMLElement[];
   readonly journeyCopyNodes: readonly HTMLElement[];

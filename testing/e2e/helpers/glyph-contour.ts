@@ -51,6 +51,17 @@ export async function scrollJourneyTo(page: Page, selector: string): Promise<voi
     }
     return Math.round(Math.max(0, Math.min(maximum, center)));
   });
+  // Arrive one pixel short, publish, then land: `applyFramePublication` keys its
+  // copy/mask cache on scrollY and camera state, never on the measured copy
+  // bounds. An instant jump can therefore publish the mask against the pre-pin
+  // layout and then stay latched on it, because every later frame sees the same
+  // key. Landing from a different scrollY forces exactly one more mask render,
+  // by then against settled bounds — the same unlatch a real wheel gesture gives.
+  const approach = Math.max(0, target - 1);
+  if (approach !== target) {
+    await pinScrollY(page, approach);
+    await requestDiagnosticFrame(page);
+  }
   await pinScrollY(page, target);
   await requestDiagnosticFrame(page);
 }

@@ -55,7 +55,16 @@ export class CaseController {
   private readonly restoration: CaseLocationRestorationHandle;
   private readonly listeners: CaseControllerListenersHandle;
   private activeProject: ProjectSlug | null = null;
+  // Intent left by the gesture that asked for the next close, consumed by
+  // close(); the restoration itself carries the modality from there.
+  private quietRestoreFocus = false;
+  private releaseFocusRing: (() => void) | null = null;
   private sourceTitle: HTMLElement | null = null;
+  // The card title's rect from BEFORE data-case-open unstuck the pinned
+  // landing — the only truthful reverse-FLIP target: scroll is locked while
+  // the case is open, so this is where the card lands after restoration.
+  private sourceTitleRect: DOMRectReadOnly | null = null;
+  private darkLanding = false;
   private returnY = 0;
   private transactionToken = 0;
   private pageScrollPaused = false;
@@ -196,6 +205,7 @@ export class CaseController {
     this.sourceTitle = null;
     const ownsView = Reflect.get(this.view, CASE_CONTROLLER_OWNER) === this;
     completeCaseCleanup([
+      () => this.releaseFocusRing?.(),
       () => this.restoration.dispose(),
       () => this.transition.dispose(),
       () => this.listeners.dispose(),
@@ -237,12 +247,22 @@ export class CaseController {
     const savedY = this.activeProject === null ? window.scrollY : this.returnY;
     history.replaceState(createIndexEntry({ scrollY: savedY, focusProject: route.project }), "", indexUrl());
     history.pushState(createCaseEntry({ project: route.project, returnY: savedY, source: "pushed" }), "", buildProjectUrl(route.project));
-    this.open(route.project, savedY, trigger, false);
+    // detail 0 is a keyboard-activated link (Enter): keep the designed ring.
+    // Pointer opens are quiet — browsers usually resolve this via modality,
+    // but the programmatic title.focus() is not reliably exempt.
+    this.open(route.project, savedY, trigger, false, event.detail !== 0);
   };
-  private readonly handleCloseClick = (): void => {
+  private readonly handleCloseClick = (event?: MouseEvent): void => {
     const handoffState = this.handoff.inspect().state;
     if (handoffState === "committed") return;
     if (handoffState !== "idle") this.handoff.reset();
+    // Pointer closes restore focus quietly: the trigger's focus ring sits
+    // inside the difference-blended copy group, where it prints as an ink box
+    // the landing never had. Keyboard closes (Esc, popstate re-dial) keep the
+    // visible ring — event.detail is 0 for keyboard-activated clicks. Recorded
+    // only once this gesture is committed to closing; a pushed entry reaches
+    // close() a task later through popstate.
+    this.quietRestoreFocus = event !== undefined && event.detail !== 0;
     const state = parseHistoryState(history.state);
     if (state?.kind === "case" && state.source === "pushed") {
       history.back();
@@ -274,6 +294,7 @@ export class CaseController {
     returnY: number,
     trigger: HTMLAnchorElement | null,
     immediate: boolean,
+    quietFocus: boolean = immediate,
   ): void {
     const project = getProject(slug);
     const token = this.beginTransaction();
@@ -285,7 +306,13 @@ export class CaseController {
     } else {
       this.handoff.setEnabled(true);
     }
+    // Both rects must be read here: data-case-open (below) applies
+    // overflow:hidden to the root, which unsticks every pinned landing body
+    // and displaces the card by whole beats.
     const triggerBounds = trigger?.getBoundingClientRect() ?? null;
+    const sourceTitle = trigger?.querySelector<HTMLElement>("h3") ?? null;
+    const sourceTitleRect = sourceTitle === null ? null : textBounds(sourceTitle);
+    const darkLanding = readDarkOrigin();
     this.view.hidden = false;
     this.view.setAttribute("aria-hidden", "false");
     this.caseContent.render(project);
@@ -297,21 +324,26 @@ export class CaseController {
       this.options.pausePageScroll();
     }
     this.shell.setBackgroundInert(true);
-    this.projectPresentation.setDarkOrigin(readDarkOrigin());
-    this.title.classList.toggle("case-view__title-focus-quiet", immediate);
+    this.projectPresentation.setDarkOrigin(darkLanding);
+    // The clear must PRECEDE the focus (2026-08-06): a close parks the case
+    // title on autoAlpha 0, and an element left at visibility:hidden refuses
+    // focus silently. Focusing first stranded every reopen on <body>, which
+    // takes Esc and the Tab trap with it — both listen on the view.
+    gsap.set(this.title, { clearProps: "transform,opacity,visibility" });
+    this.title.classList.toggle("case-view__title-focus-quiet", quietFocus);
     this.title.focus({ preventScroll: true });
     document.title = `${project.name} — b4r7x`;
     this.projectPresentation.attachMedia(project);
     this.caseMedia.start();
-    gsap.set(this.title, { clearProps: "transform,opacity,visibility" });
-    const sourceTitle = trigger?.querySelector<HTMLElement>("h3") ?? null;
     this.sourceTitle?.style.removeProperty("visibility");
     this.sourceTitle = sourceTitle;
+    this.sourceTitleRect = sourceTitleRect;
+    this.darkLanding = darkLanding;
     const context = this.projectPresentation.createEnhancementContext(project, triggerBounds);
     this.enhancement.open(project, context, token);
     const request = createCaseTransitionRequest({
-      elements: this.shell.elements, presentation: this.presentation,
-      reducedMotion: this.options.reducedMotion.matches, anchorRect: triggerBounds, immediate, sourceTitle, trigger,
+      elements: this.shell.elements, presentation: this.presentation, content: this.caseContent,
+      reducedMotion: this.options.reducedMotion.matches, immediate, sourceTitle, sourceTitleRect, darkLanding, trigger,
     });
     void this.transition.open(request).then((result) => {
       if (result !== "completed" || token !== this.transactionToken || this.disposed) return;
@@ -321,8 +353,14 @@ export class CaseController {
   }
   private close(returnY: number, focusProject: ProjectSlug | null): void {
     const token = this.beginTransaction();
+    // Modality belongs to the gesture that asked for this close, not to the
+    // controller: consume it here so a cancelled close, or a close-click that
+    // handed off instead, can never leave the ring suppressed for a later
+    // Back-button close a keyboard user drove.
+    const quietFocus = this.quietRestoreFocus;
+    this.quietRestoreFocus = false;
     if (this.activeProject === null) {
-      this.restoration.restore(returnY, null, token);
+      this.restoration.restore(returnY, null, token, quietFocus);
       this.releasePageScrollLock();
       return;
     }
@@ -330,8 +368,8 @@ export class CaseController {
     const target = focusProject === null ? null : findCaseTrigger(focusProject);
     const journeyCopy = Array.from(document.querySelectorAll<HTMLElement>("main [data-journey-copy]"));
     const request = createCaseTransitionRequest({
-      elements: this.shell.elements, presentation: this.presentation,
-      reducedMotion: this.options.reducedMotion.matches, anchorRect: null, immediate: false, sourceTitle: this.sourceTitle, trigger: null,
+      elements: this.shell.elements, presentation: this.presentation, content: this.caseContent,
+      reducedMotion: this.options.reducedMotion.matches, immediate: false, sourceTitle: this.sourceTitle, sourceTitleRect: this.sourceTitleRect, darkLanding: this.darkLanding, trigger: null,
     });
     this.caseMedia.pause();
     void this.transition.close(request).then((result) => {
@@ -340,15 +378,24 @@ export class CaseController {
       this.view.setAttribute("aria-hidden", "true");
       delete document.documentElement.dataset.caseOpen;
       gsap.set(journeyCopy, { clearProps: "filter,visibility" });
+      // A settled close hands the title back clean rather than parked on the
+      // reverse-FLIP's autoAlpha 0; open() clears it again for the cancelled
+      // close, which never reaches this block.
+      gsap.set(this.title, { clearProps: "transform,opacity,visibility" });
       this.shell.setBackgroundInert(false);
       this.enhancement.close();
       this.projectPresentation.releaseMedia();
       this.activeProject = null;
       this.caseContent.reset();
+      // The reverse-FLIP clone parks on the card's restored rect through the
+      // un-stick snap above; it leaves in the same tick the real title
+      // reappears, so the swap never shows a gap.
+      for (const stale of document.querySelectorAll("[data-case-title-flight]")) stale.remove();
       this.sourceTitle?.style.removeProperty("visibility");
       this.sourceTitle = null;
+      this.sourceTitleRect = null;
       document.title = "b4r7x — Bartek Wojtczak";
-      this.restoration.restore(returnY, target, token);
+      this.restoration.restore(returnY, target, token, quietFocus);
       this.releasePageScrollLock();
     });
   }
@@ -385,9 +432,26 @@ export class CaseController {
   // way out left the beat unhittable until the next scroll, so a closed case
   // could not be reopened from its own trigger (2026-07-27). Un-inert and
   // focus; leave the grant to its owner.
-  private readonly restoreProjectFocus = (target: HTMLAnchorElement): void => {
+  private readonly restoreProjectFocus = (target: HTMLAnchorElement, quietFocus: boolean): void => {
     const copy = target.closest<HTMLElement>("[data-journey-copy]");
     if (copy !== null) copy.inert = false;
+    // The suppression is a one-shot: whichever comes first — the target losing
+    // focus or any key press — hands the ring back and detaches both listeners,
+    // and dispose() runs the same release so no window listener outlives the
+    // controller.
+    this.releaseFocusRing?.();
+    if (quietFocus) {
+      target.style.outline = "none";
+      const restoreRing = (): void => {
+        this.releaseFocusRing = null;
+        target.style.removeProperty("outline");
+        target.removeEventListener("blur", restoreRing);
+        window.removeEventListener("keydown", restoreRing);
+      };
+      this.releaseFocusRing = restoreRing;
+      target.addEventListener("blur", restoreRing);
+      window.addEventListener("keydown", restoreRing);
+    }
     target.focus({ preventScroll: true });
   };
   private releasePageScrollLock(): void {

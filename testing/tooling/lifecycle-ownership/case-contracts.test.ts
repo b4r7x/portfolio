@@ -19,6 +19,10 @@ describe("cross-domain contract ownership", () => {
     expect(typeLiteralMembers(typeAlias("src/cases/content/controller.ts", "CaseContentHandle").type)).toEqual([
       "render(project: PortfolioProject): void;",
       "setReduced(value: boolean): void;",
+      // The orient readout has one writer. The open's title flight borrows it
+      // through this pair instead of racing the section observer per frame.
+      "holdOrient(index: string, label: string): void;",
+      "releaseOrient(): void;",
       "reset(): void;",
       "dispose(): void;",
     ]);
@@ -121,13 +125,18 @@ describe("cross-domain contract ownership", () => {
   });
 
   test("case controller preserves open and close choreography order", () => {
+    // The FLIP source rects are measured BEFORE the view unhides (2026-08-06):
+    // data-case-open puts overflow:hidden on the root, which unsticks every
+    // pinned landing body and displaces the clicked card by whole beats, so a
+    // capture after the unhide flies from the wrong origin. That ordering is
+    // the invariant — the rest of the sequence follows it.
     const open = classMethodBody("src/cases/controller.ts", "CaseController", "open");
     expectOrdered(open, [
       "this.activeProject = slug",
+      "const sourceTitle",
       "this.view.hidden = false",
       "this.title.focus",
       "this.projectPresentation.attachMedia(project)",
-      "const sourceTitle",
       "this.transition.open(request)",
     ]);
 

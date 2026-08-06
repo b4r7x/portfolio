@@ -4,6 +4,7 @@ import {
   clickCaseTrigger,
   waitForExperience,
   waitForIntroSettled,
+  waitForSettledCase,
 } from "../helpers/experience";
 
 test("pagehide during an active case transition restores exact external inline styles", async ({ page }) => {
@@ -103,4 +104,27 @@ test("disposing mid-case open restores the case and scroll lock before restart",
   const before = await page.evaluate(() => window.scrollY);
   await page.mouse.wheel(0, 700);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
+});
+
+// A close whose reverse-FLIP has no on-screen card to fly to fades the case
+// title out instead, which parks it at visibility:hidden — the reopen has to
+// hand it back before it asks for focus, or the dialog opens unfocused.
+test("reopening a closed case lands focus in the dialog again", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/?project=diffgazer");
+  await waitForExperience(page);
+  await waitForSettledCase(page);
+  await expect(page.locator("#case-title")).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#case-view")).toBeHidden();
+
+  await clickCaseTrigger(page, "diffgazer");
+  await waitForSettledCase(page);
+  await expect(page.locator("#case-title")).toBeFocused();
+
+  // Escape reaches the case only through the view's own keydown listener, so
+  // it answers here only if the reopen really put focus inside the dialog.
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#case-view")).toBeHidden();
 });

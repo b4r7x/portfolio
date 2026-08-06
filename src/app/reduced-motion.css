@@ -102,6 +102,14 @@
     transition: none;
   }
 
+  /* The root rail's case-open fade becomes an instant yield — the rail leaves
+     with the same hard cut the rest of the reduced-motion case open uses
+     (2026-08-06). The selector mirrors document.css's owner exactly so the
+     override is an order win, not a specificity bump. */
+  html[data-case-open="true"] .scroll-rail--root {
+    transition: none;
+  }
+
   .case-view__step:hover,
   .case-view__step:focus-visible,
   .case-view__step[aria-selected="true"],

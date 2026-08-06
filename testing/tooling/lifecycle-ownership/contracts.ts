@@ -106,16 +106,11 @@ export const CLASS_SIGNATURES = {
   GlyphDrain: {
     constructor: "constructor(canvas: HTMLCanvasElement)",
     publicMethods: [
-      "setDarkOrigin(dark: boolean): void",
       "resize(cssW: number, cssH: number, dpr: number): void",
-      "setOrigin(x: number, y: number): void",
-      "coverageAt(x: number, y: number, p: number): number",
       "clear(): void",
-      "render(p: number, exit: number, timeMs: number): void",
-      "alphaAt(x: number, y: number): number",
       "dispose(): void",
     ],
-    publicMembers: ["get metrics(): { cols: number; rows: number; count: number }"],
+    publicMembers: [],
   },
   MaterialInstrument: {
     constructor: "constructor(private readonly options: MaterialInstrumentOptions)",

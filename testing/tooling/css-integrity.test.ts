@@ -14,7 +14,7 @@ const MIXED_FIXTURE_ROOT = join(
 const LOCAL_IMPORT_RE = /^@import\s+["'](\.\/[^"']+)["']\s*;?/;
 
 const PRODUCTION_STYLESHEET_SHA256 =
-  "37946980ba69a4295a8e2009d4f6dbdd1b512e83d5ac0be8cc3351c343f85f1c";
+  "4b79baa57a35c679edc1219c9b2a8264794e95a32750bf4056a000c0d25171d6";
 
 const EXPECTED_MANIFEST_IMPORTS = [
   "./app/document.css",
@@ -47,6 +47,8 @@ const EXPECTED_FLATTENED_SEGMENT_PATHS = [
   "src/cases/style/system.css",
   "src/cases/style/closing/paper.css",
   "src/cases/style/closing/footer.css",
+  "src/cases/style/press.css",
+  "src/cases/style/shutter.css",
   "src/cases/style/responsive.css",
   "src/scene/ending/style.css",
   "src/app/footer.css",

@@ -1,5 +1,9 @@
-const CMY_CENTRE = 0.76;
-const CMY_WIDTH = 0.06;
+// The register snap peaks at the FLIP landing — progress 0.87 on the open's
+// piecewise curve, where the clone flight in transition/open.ts hands off to
+// the real title (2026-08-06). Move it with FLIGHT_START/FLIGHT_DURATION,
+// OPEN_DURATION and the CUT/RELEASE progress mapping.
+const CMY_CENTRE = 0.87;
+const CMY_WIDTH = 0.05;
 
 export function clamp01(x: number): number {
   return x < 0 ? 0 : x > 1 ? 1 : x;
@@ -52,12 +56,12 @@ export function mountTitleGhosts(title: HTMLHeadingElement, name: string): void 
   }
 }
 
-export function formatCmySnap(
-  progress: number,
-  reducedMotion: boolean,
-  finePointer: MediaQueryList,
-): string {
+// The snap runs on every pointer class — the title-ghost plate throws are
+// fixed px compressed by their own ≤52rem block, so the register stays a
+// whisper on small type too.
+export function formatCmySnap(progress: number, reducedMotion: boolean): string {
+  if (reducedMotion) return "0";
   const t = (progress - CMY_CENTRE) / CMY_WIDTH;
-  const snap = reducedMotion || !finePointer.matches ? 0 : Math.exp(-t * t);
+  const snap = Math.exp(-t * t);
   return snap < 0.01 ? "0" : snap.toFixed(3);
 }

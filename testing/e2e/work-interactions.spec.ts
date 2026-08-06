@@ -105,8 +105,8 @@ test("focus rebases to its work beat", async ({ page }) => {
   await page.goto("/");
   await prepareRootScroll(page);
   await pinScrollY(page, 0);
-  const landing = await readBeatLanding(page, "tiny-spec");
-  await page.locator('[data-case-trigger="tiny-spec"]').focus();
+  const landing = await readBeatLanding(page, "splitbrief");
+  await page.locator('[data-case-trigger="splitbrief"]').focus();
   await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { timeout: 8_000 })
     .toBeGreaterThanOrEqual(landing - 6);
   await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { timeout: 8_000 })

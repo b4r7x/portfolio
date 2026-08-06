@@ -277,12 +277,16 @@ export class ThreadPresentation {
     const resolvedPoints = lerp(points, this.previewProfile.points, previewInfluence);
     const resolvedGlyphs = lerp(glyphs, this.previewProfile.glyphs, previewInfluence);
     const resolvedDissolve = lerp(dissolve, this.previewProfile.dissolve, previewInfluence);
-    const caseQuiet = caseActive
-      ? 1 - stage(0.06, CASE_SETTLE, caseProgress) * (1 - stage(0.78, 0.98, caseProgress))
-      : 1;
+    // The machine CARRIES the transition (2026-08-06): the old flight quiet
+    // (opacity to zero across the travel window) inverts into a mild surge —
+    // brightest mid-flight, easing back to the docked level — so the press is
+    // never a dark stage while the plate flies.
+    const caseFlight = caseActive
+      ? stage(0.06, CASE_SETTLE, caseProgress) * (1 - stage(0.78, 0.98, caseProgress))
+      : 0;
     const caseMaterialPresence = (caseActive
       ? lerp(1, CASE_MACHINE_BRIGHT, smooth(Math.min(1, caseProgress / CASE_SETTLE)))
-      : 1) * caseQuiet;
+      : 1) * (1 + caseFlight * 0.3);
     const machineWeight = Math.max(diffWeight, relayWeight, nukeWeight, constellationWeight);
     const materialPresence = caseMaterialPresence
       * (frame.mobile && !caseActive ? 1 - machineWeight * 0.12 : 1)
@@ -292,9 +296,14 @@ export class ThreadPresentation {
     this.uniforms.uToLayer.value = toIndex;
     this.uniforms.uMorph.value = geometryMorph;
     this.uniforms.uFlow.value = motionTime * 0.5 + clampedPosition * 2.4;
-    const surfaceValue = resolvedSurface * intro * threadPresence;
-    const wireValue = clamp(resolvedWire + arrival * 0.4) * intro * threadPresence;
-    const pointsValue = clamp(resolvedPoints + arrival * 0.8) * intro * threadPresence;
+    // A deep link assembles the machine over the dark case page: the raw
+    // intro ramp starts the strokes near-invisible there, so the case floors
+    // it — geometry still assembles, but in a legible gray from frame one.
+    // An assembled scene (intro 1) is unaffected.
+    const caseIntro = caseActive ? 0.6 + intro * 0.4 : intro;
+    const surfaceValue = resolvedSurface * caseIntro * threadPresence;
+    const wireValue = clamp(resolvedWire + arrival * 0.4) * caseIntro * threadPresence;
+    const pointsValue = clamp(resolvedPoints + arrival * 0.8) * caseIntro * threadPresence;
     this.uniforms.uPointScatter.value = pointScatter;
     this.uniforms.uSurface.value = surfaceValue;
     this.uniforms.uWire.value = wireValue;

@@ -94,10 +94,17 @@ html[data-hero-blend="difference"] .hero-panel {
 .registration span:nth-child(4) { bottom: 3.4vh; right: 3.4vw; border-bottom-width: 1px; border-right-width: 1px; }
 
 html:not([data-experience-ready="true"]) .print-edge,
-html:not([data-experience-ready="true"]) .registration,
+html:not([data-experience-ready="true"]) .registration {
+  display: none;
+}
+
+/* Layered case exit (2026-08-06): the hero's frame marks fade with the page
+   chrome — 0.3s ahead of the journey copy — instead of the display hard cut. */
 html[data-case-open="true"] .print-edge,
 html[data-case-open="true"] .registration {
-  display: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s cubic-bezier(0.45, 0, 0.55, 1), visibility 0s 0.3s;
 }
 
 .chapter--afterimage {

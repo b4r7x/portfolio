@@ -186,8 +186,8 @@ test("deferred media waits for completion", async ({ page }) => {
   )).toBe(true);
   const playsBeforeHandoff = await pollStablePendingPlayCount(page, 2);
   await page.locator(".case-view__next-link").click();
-  await expect(page).toHaveURL(/project=tiny-spec/);
-  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await expect(page).toHaveURL(/project=splitbrief/);
+  await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
   await expect.poll(() => page.evaluate(() => window.__caseHandoff?.state())).toBe("idle");
   await expect(page.locator("#case-view video")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.__mediaPlayTest.pending.length)).toBe(playsBeforeHandoff);

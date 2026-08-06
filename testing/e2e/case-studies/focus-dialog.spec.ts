@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { waitForExperience } from "../helpers/experience";
+import { waitForExperience, waitForSettledCase } from "../helpers/experience";
 
 const handoffTransitions = (page: import("@playwright/test").Page): Promise<readonly string[]> =>
   page.evaluate(() => window.__caseHandoff?.transitions() ?? []);
@@ -14,7 +14,7 @@ async function scrollCaseToTerminus(page: import("@playwright/test").Page): Prom
 
 test("dialog wraps both directions and escapes", async ({ page }) => {
   await page.goto("/?project=diffgazer");
-  await waitForExperience(page);
+  await waitForSettledCase(page);
 
   const traps = page.locator("#case-view").locator(
     'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -87,8 +87,8 @@ test.describe("coarse pointer next-case", () => {
     await touchSwipe(page, 780, 180);
 
     await expect.poll(() => handoffTransitions(page)).toContain("armed→committed");
-    await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("tiny-spec");
-    await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+    await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("splitbrief");
+    await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
   });
 
   test("tapping the trailer block commits the handoff to the next case", async ({ page }) => {
@@ -100,8 +100,8 @@ test.describe("coarse pointer next-case", () => {
     if (box === null) throw new Error("trailer has no bounding box");
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
 
-    await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("tiny-spec");
-    await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+    await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("splitbrief");
+    await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
     // The forwarded tap drives the same committed morph as a completed drag.
     expect((await handoffTransitions(page)).join(",")).toContain("committed");
   });

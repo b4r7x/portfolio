@@ -21,10 +21,10 @@ test("renders the wolf endpoint after the deer-to-wolf transition", async ({ pag
   ))).toBeGreaterThan(0.5);
 });
 
-test("shared work-stage resolver lands tiny-spec before visual entry", async ({ page }) => {
+test("shared work-stage resolver lands splitbrief before visual entry", async ({ page }) => {
   await page.setViewportSize({ width: 1_440, height: 900 });
   await page.goto("/");
   await waitForExperience(page);
-  await centerProjectBeat(page, "tiny-spec");
-  await expect(page.locator('[data-case-trigger="tiny-spec"]')).toBeVisible();
+  await centerProjectBeat(page, "splitbrief");
+  await expect(page.locator('[data-case-trigger="splitbrief"]')).toBeVisible();
 });

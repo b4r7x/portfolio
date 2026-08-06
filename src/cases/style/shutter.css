@@ -1,0 +1,117 @@
+/* The cut cover (2026-08-06, from the V4 variant): the shutter field is the
+   only cover the landing⇄case cut uses — five ink columns on desktop, four
+   rows ≤52rem, driven entirely by GSAP transforms. It sits above the case
+   view (z14), below the flying title plate (z22) and the skip link (z30) so
+   the flight is never occluded and a focused skip link never buried mid-cut.
+   The z21 also clears the boot loader (z20, document.css): a cut that starts
+   while the loader is still up covers it rather than tying with it and being
+   resolved by DOM order alone.
+   No inversion flash plate: the fusion keeps the cut, not the flash. */
+.cut-shutter {
+  --blade: #050505;
+  --edge-glyph: rgb(5 5 5 / 78%);
+  --edge-band: rgb(240 239 233 / 92%);
+  --edge-line: rgb(5 5 5 / 60%);
+
+  position: fixed;
+  inset: 0;
+  z-index: 21;
+  pointer-events: none;
+}
+
+/* Over a dark ground (the SPLITBRIEF beat) the whole cut INVERTS — paper
+   blades over the black page, the edge band flipped to ink carrying paper
+   glyphs (2026-08-06, user direction: the transition itself turns white on
+   dark beats, not just its edges). */
+.cut-shutter--dark {
+  --blade: rgb(240 239 233);
+  --edge-glyph: rgb(240 239 233 / 90%);
+  --edge-band: rgb(5 5 5 / 92%);
+  --edge-line: rgb(5 5 5 / 60%);
+}
+
+.cut-shutter__panel {
+  position: absolute;
+  background: var(--blade);
+  will-change: transform;
+}
+
+/* The ASCII DNA survives the drain's retirement on each shutter edge — the
+   leading edge sweeps the viewport during the slam. The edge is a PAPER band
+   carrying ink glyphs (the drain's paper-edge grammar, 2026-08-06): the blade
+   body is #050505, so over the landing's dark zones (the SPLITBRIEF card,
+   ending theme) a gray hairline vanished — a paper strip is unmissable on
+   black, and on paper ground its ink glyphs still mark the moving edge. */
+.cut-shutter__panel::before,
+.cut-shutter__panel::after {
+  content: attr(data-glyphs);
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 12px;
+  overflow: hidden;
+  font: 9px / 12px var(--mono);
+  letter-spacing: 0.3em;
+  white-space: nowrap;
+  color: var(--edge-glyph);
+  background: var(--edge-band);
+}
+
+.cut-shutter__panel::before {
+  top: 0;
+  border-top: 1px solid var(--edge-line);
+}
+
+.cut-shutter__panel::after {
+  bottom: 0;
+  border-bottom: 1px solid var(--edge-line);
+}
+
+/* The film-leader readout: lives on the shutter overlay itself so the black
+   hold reads as a running leader, not a dead frame. Sits where the case meta
+   line will land. */
+.cut-shutter__readout {
+  position: absolute;
+  top: 5.9rem;
+  left: var(--edge);
+  margin: 0;
+  font: 0.62rem / 1.5 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 62%);
+}
+
+/* On the inverted (paper-blade) hold the leader must be ink, not white. */
+.cut-shutter--dark .cut-shutter__readout {
+  color: rgb(5 5 5 / 70%);
+}
+
+/* Rows slide horizontally ≤52rem, so the moving edges are vertical. */
+@media (max-width: 52rem) {
+  .cut-shutter__panel::before,
+  .cut-shutter__panel::after {
+    top: 0;
+    bottom: 0;
+    width: 12px;
+    height: auto;
+    border: 0;
+    font: 9px / 12px var(--mono);
+    writing-mode: vertical-rl;
+  }
+
+  .cut-shutter__panel::before {
+    right: auto;
+    left: 0;
+    border-left: 1px solid var(--edge-line);
+  }
+
+  .cut-shutter__panel::after {
+    right: 0;
+    left: auto;
+    border-right: 1px solid var(--edge-line);
+  }
+
+  .cut-shutter__readout {
+    top: 4.6rem;
+  }
+}

@@ -97,7 +97,7 @@ function createHarness(commitIntent = vi.fn()) {
     enable: () => {
       handoff.setEnabled(true);
       handoff.setSceneAvailable(true);
-      handoff.setProject(handoffProject("diffgazer", 0), handoffProject("tiny-spec", 1));
+      handoff.setProject(handoffProject("diffgazer", 0), handoffProject("splitbrief", 1));
     },
   };
 }
@@ -244,7 +244,7 @@ describe("enhancement load coalescing", () => {
     const stale = context();
     const newest = context();
     lifecycle.open(project("diffgazer"), stale, 1);
-    lifecycle.open(project("tiny-spec"), newest, 2);
+    lifecycle.open(project("splitbrief"), newest, 2);
     await flush();
 
     expect(load).toHaveBeenCalledTimes(1);
@@ -253,7 +253,7 @@ describe("enhancement load coalescing", () => {
     expect(instance.dispose).not.toHaveBeenCalled();
 
     currentToken = 3;
-    lifecycle.open(project("tiny-spec"), context(), 3);
+    lifecycle.open(project("splitbrief"), context(), 3);
     await flush();
 
     expect(load).toHaveBeenCalledTimes(1);

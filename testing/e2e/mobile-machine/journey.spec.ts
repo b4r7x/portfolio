@@ -69,9 +69,9 @@ test.describe("mobile journey machine bands", () => {
   test("mobile settles on observable geometry", async ({ page }) => {
     await page.goto("/");
     await waitForExperience(page);
-    await centerProjectBeat(page, "tiny-spec");
+    await centerProjectBeat(page, "splitbrief");
     const geometry = await page.evaluate(() => {
-      const article = document.getElementById("project-tiny-spec");
+      const article = document.getElementById("project-splitbrief");
       const body = article?.querySelector(".project__body");
       const stage = article?.querySelector(".project__stage");
       if (!(body instanceof HTMLElement) || !(stage instanceof HTMLElement)) {
@@ -84,7 +84,7 @@ test.describe("mobile journey machine bands", () => {
       };
     });
     expect(geometry.copyOpacity).toBeGreaterThan(0.9);
-    const rects = await readBandRects(page, "tiny-spec");
+    const rects = await readBandRects(page, "splitbrief");
     const stats = await readCanvasInkStats(page, "lit");
     expect(stats.litCount).toBeGreaterThan(500);
     expect(stats.topCss).toBeGreaterThan(rects.copyBottom - 4);
@@ -96,9 +96,9 @@ test.describe("mobile journey machine bands", () => {
   test("the relay machine fills its reserved band below the copy", async ({ page }) => {
     await page.goto("/");
     await waitForExperience(page);
-    await centerProjectBeat(page, "tiny-spec");
+    await centerProjectBeat(page, "splitbrief");
     const stats = await readCanvasInkStats(page, "lit");
-    const rects = await readBandRects(page, "tiny-spec");
+    const rects = await readBandRects(page, "splitbrief");
     expect(stats.litCount).toBeGreaterThan(500);
     expect(stats.columnSpanCss).toBeGreaterThan(stats.cssWidth * 0.6);
     expect(Math.abs(stats.centroidXCss - stats.cssWidth / 2)).toBeLessThan(stats.cssWidth * 0.12);
@@ -124,7 +124,7 @@ test.describe("mobile journey machine bands", () => {
   test("machine motion plays on touch", async ({ page }) => {
     await page.goto("/");
     await waitForExperience(page);
-    await centerProjectBeat(page, "tiny-spec");
+    await centerProjectBeat(page, "splitbrief");
     const first = await readCanvasSignature(page);
     await expect.poll(() => readCanvasSignature(page), { timeout: 5_000 }).not.toBe(first);
   });
@@ -133,7 +133,7 @@ test.describe("mobile journey machine bands", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     await waitForExperience(page);
-    await centerProjectBeat(page, "tiny-spec");
+    await centerProjectBeat(page, "splitbrief");
     const stats = await readCanvasInkStats(page, "lit");
     expect(stats.litCount).toBeGreaterThan(500);
     expect(stats.columnSpanCss).toBeGreaterThan(stats.cssWidth * 0.6);

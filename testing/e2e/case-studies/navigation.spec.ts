@@ -27,8 +27,8 @@ test("handoff swaps destination content", async ({ page }) => {
   )).toBe("idle");
 
   await page.locator(".case-view__next-link").click();
-  await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("tiny-spec");
-  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("splitbrief");
+  await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
   await handoffIdle();
   await expect(page.locator("#case-registry")).toBeHidden();
   await expect(page.getByRole("tab")).toHaveCount(6);
@@ -62,20 +62,20 @@ test("the next-case link keeps routing after WebGL context loss", async ({ page 
   await expect.poll(() => page.evaluate(() => window.__caseHandoff?.state())).toBe("idle");
   await page.locator(".case-view__next-link").click();
 
-  await expect(page).toHaveURL(/project=tiny-spec/);
-  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await expect(page).toHaveURL(/project=splitbrief/);
+  await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
   await expect(page.locator("#case-view")).toBeVisible();
   await expect(page.locator("#case-intro")).not.toBeEmpty();
   await page.waitForTimeout(1_700);
-  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
 
   await page.locator("[data-case-close]").click();
   await expect(page.locator("#case-view")).toBeHidden();
   expect(new URL(page.url()).searchParams.has("project")).toBe(false);
-  await expect(page.locator('[data-case-trigger="tiny-spec"]')).toBeFocused();
+  await expect(page.locator('[data-case-trigger="splitbrief"]')).toBeFocused();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(returnY);
   await page.goForward();
-  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
 });
 
 test("normal case transition completes before controller restores transaction state", async ({ page }) => {
@@ -201,13 +201,13 @@ test("superseding location restore preserves prior scroll behavior", async ({ pa
     const observer = new MutationObserver(() => {
       if (!view.hidden) return;
       observer.disconnect();
-      history.pushState(null, "", "/?project=tiny-spec");
+      history.pushState(null, "", "/?project=splitbrief");
       dispatchEvent(new PopStateEvent("popstate", { state: null }));
     });
     observer.observe(view, { attributes: true, attributeFilter: ["hidden"] });
   });
   await page.locator("[data-case-close]").click();
-  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
   await expect.poll(() => page.evaluate(() => ({
     inline: document.documentElement.style.scrollBehavior,
     computed: getComputedStyle(document.documentElement).scrollBehavior,

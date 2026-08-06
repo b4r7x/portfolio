@@ -49,8 +49,6 @@ export type CaseEnhancementOpenContext = {
 
 type CaseEnhancementDiagnostics = {
   readonly progress: number;
-  coverageAt(x: number, y: number): number;
-  alphaAt(x: number, y: number): number;
 };
 
 export type CaseEnhancement = {

@@ -104,7 +104,7 @@ test("a delayed enhancement from a retired application never invokes its factory
           targets.drainCanvas.dataset.delayedEnhancement = "current";
           return {
             open() {}, resize() {}, setScrollTop() {}, setTransitionProgress() {},
-            inspect() { return { progress: 1, coverageAt() { return 0; }, alphaAt() { return 0; } }; },
+            inspect() { return { progress: 1 }; },
             close() {}, setReduced() {},
             dispose() { delete targets.drainCanvas.dataset.delayedEnhancement; },
           };

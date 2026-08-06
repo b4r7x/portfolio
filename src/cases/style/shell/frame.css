@@ -14,15 +14,10 @@
   scroll-padding-top: 4.5rem;
 }
 
-/* The paper→black theme drain (case-drain.ts): a cell-quantized glyph wipe that
-   emanates from the clicked row, replacing the opaque curtain. It sits inside
-   .case-view (z 0, below the content) so the title's mix-blend-mode:difference
-   composites against it and resolves ink-on-paper / white-on-black. Canvas
-   opacity stays 1 for the whole transition (N10): the drain leaves via a
-   second origin-outward cell wipe over the DRAIN_EXIT window (case-controller
-   renderDrainFrame), un-resolving solid → glyph band → transparent so the
-   black page + machine show through in the drain's own grammar, not a fade.
-   A 2D canvas, so it survives WebGL context loss. */
+/* The case's own 2D ink surface: fixed under the content (z 0), sized and
+   cleared by the optional enhancement. Nothing paints it since the cut cover
+   (transition/shutter.ts, above the whole view) took the landing⇄case swap on
+   2026-08-06. A 2D canvas, so it outlives WebGL context loss. */
 .case-view__drain {
   position: fixed;
   inset: 0;
@@ -32,11 +27,11 @@
   pointer-events: none;
 }
 
-/* The case's 2D ambient dust (case-ambient.ts), under the drain so the wipe
-   paints over it. Materializes as the drain's exit wipe un-resolves
-   (--case-ambient follows the DRAIN_EXIT window) and stays on for the whole
-   case scroll — the docked machine leaves with the hero; this layer is the
-   case's background. */
+/* The case's 2D ambient dust (case-ambient.ts). Materializes late in the open
+   (--case-ambient ramps over AMBIENT_START→AMBIENT_END in enhancement's
+   controller, i.e. after the blades have released onto the black ground) and
+   stays on for the whole case scroll — the docked machine leaves with the
+   hero; this layer is the case's background. */
 .case-view__ambient {
   position: fixed;
   inset: 0;

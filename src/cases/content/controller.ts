@@ -6,6 +6,10 @@ import { createDecode, type DecodeHandle } from "../../shared/text-motion";
 export type CaseContentHandle = {
   render(project: PortfolioProject): void;
   setReduced(value: boolean): void;
+  // The orient readout is this controller's: the open's title flight borrows
+  // it for the "fig. 01 · locking" pre-arm and hands it back at the landing.
+  holdOrient(index: string, label: string): void;
+  releaseOrient(): void;
   reset(): void;
   dispose(): void;
 };
@@ -48,11 +52,24 @@ export function createCaseContent(options: CaseContentOptions): CaseContentHandl
     stopSemanticObservers();
     stopHunkMotion();
   };
+  // While the readout is held, the section observer keeps resolving — the case
+  // scrolls to its top as it opens — so its result is banked here and handed
+  // back at the release. Nothing outside this module writes the two nodes.
+  let orientHeld = false;
+  let restIndex = "";
+  let restLabel = "";
   const setOrient = (section: string): void => {
     const target = options.root.querySelector<HTMLElement>(`[data-case-section="${section}"]`);
     if (target === null) return;
-    orientIndex.textContent = target.dataset.orientIndex ?? "";
-    orientLabel.textContent = target.dataset.orientLabel ?? "";
+    const index = target.dataset.orientIndex ?? "";
+    const label = target.dataset.orientLabel ?? "";
+    if (orientHeld) {
+      restIndex = index;
+      restLabel = label;
+      return;
+    }
+    orientIndex.textContent = index;
+    orientLabel.textContent = label;
   };
   const renderHunks = (project: PortfolioProject): void => {
     const hunks = Array.from(options.root.querySelectorAll<HTMLElement>("[data-case-hunk]"))
@@ -135,6 +152,21 @@ export function createCaseContent(options: CaseContentOptions): CaseContentHandl
       options.systemSteps.setReduced(value);
       if (value) stopHunkMotion();
       else armHunkMotion();
+    },
+    holdOrient(index, label): void {
+      if (!orientHeld) {
+        orientHeld = true;
+        restIndex = orientIndex.textContent ?? "";
+        restLabel = orientLabel.textContent ?? "";
+      }
+      orientIndex.textContent = index;
+      orientLabel.textContent = label;
+    },
+    releaseOrient(): void {
+      if (!orientHeld) return;
+      orientHeld = false;
+      orientIndex.textContent = restIndex;
+      orientLabel.textContent = restLabel;
     },
     reset(): void {
       active = false;

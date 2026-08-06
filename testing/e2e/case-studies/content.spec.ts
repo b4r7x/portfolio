@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { waitForExperience } from "../helpers/experience";
+import { waitForExperience, waitForSettledCase } from "../helpers/experience";
 
 test("system stages work with pointer and roving keyboard focus", async ({ page }) => {
-  await page.goto("/?project=tiny-spec");
+  await page.goto("/?project=splitbrief");
   await waitForExperience(page);
 
   const tabs = page.getByRole("tab");
@@ -27,7 +27,7 @@ test("system stages work with pointer and roving keyboard focus", async ({ page 
 
 test("mobile case studies scroll without horizontal page overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?project=tiny-spec");
+  await page.goto("/?project=splitbrief");
   await waitForExperience(page);
 
   const layout = await page.locator("#case-view").evaluate((view) => ({
@@ -67,12 +67,12 @@ test("reduced motion keeps project videos paused", async ({ page }) => {
 
 // 2026-07-13 (phase 3.1 case-study depth): the media slot became an authored
 // instrument. The following pin the new contracts — Diffgazer's findings
-// registry, the tiny-spec system map, next-case routing, and the dialog focus
+// registry, the splitbrief system map, next-case routing, and the dialog focus
 // contracts the Tester lens flagged as previously unasserted.
 
 test("diffgazer findings registry is keyboard operable and reveals evidence", async ({ page }) => {
   await page.goto("/?project=diffgazer");
-  await waitForExperience(page);
+  await waitForSettledCase(page);
 
   const rows = page.locator("#case-registry-list [data-registry-row]");
   await expect(rows).toHaveCount(5);
@@ -92,8 +92,8 @@ test("diffgazer findings registry is keyboard operable and reveals evidence", as
   await expect(page.locator("#case-registry-fields")).toContainText("per-frame allocations");
 });
 
-test("tiny-spec renders a live system map and hides the findings registry", async ({ page }) => {
-  await page.goto("/?project=tiny-spec");
+test("splitbrief renders a live system map and hides the findings registry", async ({ page }) => {
+  await page.goto("/?project=splitbrief");
   await waitForExperience(page);
 
   await expect(page.locator("#case-media-stage .case-view__map")).toBeVisible();

@@ -202,7 +202,7 @@ describe("work directory", () => {
 
   test("losing hover capability preserves a keyboard-focused row", () => {
     const env = setupEnvironment({ hover: true, reducedMotion: false });
-    const row = createRow("tiny-spec");
+    const row = createRow("splitbrief");
     const handle = createWorkDirectory(env.directory as unknown as HTMLElement, env.readout);
 
     env.setActiveElement(row);

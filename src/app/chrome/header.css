@@ -15,9 +15,15 @@
   transition: opacity 0.5s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Layered case exit (2026-08-06): the chrome fades in 0.3s, sized against the
+   shutter slam that buries it — SLAM_AT + SLAM_STAGGER × (blades − 1) + SLAM
+   in transition/open.ts, ≈0.32s for the five desktop blades. The header must
+   be gone by the time the blades close, never frozen mid-fade under the cut,
+   so the two windows retune together. */
 html[data-case-open="true"] .site-header {
   opacity: 0;
   pointer-events: none;
+  transition: opacity 0.3s cubic-bezier(0.45, 0, 0.55, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Header entrance (user note 2026-07-14): the header is held below its resting

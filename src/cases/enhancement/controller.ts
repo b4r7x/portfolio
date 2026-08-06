@@ -8,11 +8,12 @@ import type {
 import { GlyphDrain, PAPER_EDGE_HEIGHT, paintPaperEdge } from "./glyph-drain";
 import { createMediaLifecycle } from "./media-lifecycle";
 
-const DRAIN_WINDOW = 0.65;
-const DRAIN_EXIT_START = 0.7;
-const DRAIN_EXIT_END = 0.94;
-const FLIP_START = 0.08;
-const FLIP_END = 0.8;
+// The shutter cut owns the landing⇄case cover (2026-08-06): nothing paints
+// into the drain canvas any more and the case type keeps its stylesheet ink.
+// The ambient dust materializes once the blades have released onto the black
+// ground.
+const AMBIENT_START = 0.6;
+const AMBIENT_END = 0.92;
 
 function clamp(value: number): number {
   return Math.min(1, Math.max(0, value));
@@ -21,14 +22,6 @@ function clamp(value: number): number {
 function smoothstep(value: number): number {
   const t = clamp(value);
   return t * t * (3 - 2 * t);
-}
-
-function expoInOut(value: number): number {
-  if (value <= 0) return 0;
-  if (value >= 1) return 1;
-  return value < 0.5
-    ? 2 ** (20 * value - 11)
-    : (2 - 2 ** (-20 * value + 10)) / 2;
 }
 
 export function createCaseEnhancement(targets: CaseEnhancementTargets): CaseEnhancement {
@@ -67,20 +60,9 @@ export function createCaseEnhancement(targets: CaseEnhancementTargets): CaseEnha
 
   const render = (): void => {
     if (disposed || context === null) return;
-    const wipe = clamp(progress / DRAIN_WINDOW);
-    const exit = clamp((progress - DRAIN_EXIT_START) / (DRAIN_EXIT_END - DRAIN_EXIT_START));
-    drain.render(wipe, exit, performance.now());
-    const interpolation = expoInOut(clamp((progress - FLIP_START) / (FLIP_END - FLIP_START)));
-    const x = context.titlePath.from.x
-      + (context.titlePath.to.x - context.titlePath.from.x) * interpolation;
-    const y = context.titlePath.from.y
-      + (context.titlePath.to.y - context.titlePath.from.y) * interpolation;
-    const coverage = drain.coverageAt(x, y, wipe);
-    const ink = Math.round((context.darkOrigin ? 255 : 35) + (255 - (context.darkOrigin ? 255 : 35)) * coverage);
-    targets.title.style.color = `rgb(${ink}, ${ink}, ${ink})`;
     targets.view.style.setProperty(
       "--case-ambient",
-      smoothstep((progress - DRAIN_EXIT_START) / (DRAIN_EXIT_END - DRAIN_EXIT_START)).toFixed(3),
+      smoothstep((progress - AMBIENT_START) / (AMBIENT_END - AMBIENT_START)).toFixed(3),
     );
   };
 
@@ -109,8 +91,6 @@ export function createCaseEnhancement(targets: CaseEnhancementTargets): CaseEnha
     open(next) {
       if (disposed) return;
       context = next;
-      drain.setDarkOrigin(next.darkOrigin);
-      if (next.origin !== null) drain.setOrigin(next.origin.x, next.origin.y);
       resize(next.viewport);
       ambient.setScrollTop(next.scrollTop);
       syncAmbient();
@@ -125,17 +105,12 @@ export function createCaseEnhancement(targets: CaseEnhancementTargets): CaseEnha
       render();
     },
     inspect() {
-      return {
-        progress,
-        coverageAt: (x, y) => drain.coverageAt(x, y, clamp(progress / DRAIN_WINDOW)),
-        alphaAt: (x, y) => drain.alphaAt(x, y),
-      };
+      return { progress };
     },
     close() {
       ambient.stop();
       mediaLifecycle.release();
       drain.clear();
-      targets.title.style.removeProperty("color");
       targets.view.style.removeProperty("--case-ambient");
       context = null;
     },
@@ -157,7 +132,6 @@ export function createCaseEnhancement(targets: CaseEnhancementTargets): CaseEnha
       mediaLifecycle.release();
       ambient.dispose();
       drain.dispose();
-      targets.title.style.removeProperty("color");
       targets.view.style.removeProperty("--case-ambient");
       context = null;
     },

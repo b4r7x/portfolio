@@ -2,11 +2,11 @@ import { agentSkillsProject } from "./projects/agent-skills";
 import { diffgazerProject } from "./projects/diffgazer";
 import type { PortfolioProject, ProjectVisualKind, RegistryEntry, TraceMedia } from "./projects/model";
 import { nukeSkillsProject } from "./projects/nuke-skills";
-import { tinySpecProject } from "./projects/tiny-spec";
+import { splitbriefProject } from "./projects/splitbrief";
 
 export const PROJECTS = [
   diffgazerProject,
-  tinySpecProject,
+  splitbriefProject,
   agentSkillsProject,
   nukeSkillsProject,
 ] as const satisfies readonly PortfolioProject[];

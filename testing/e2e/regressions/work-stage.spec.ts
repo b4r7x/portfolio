@@ -5,22 +5,22 @@ test("work-stage callers wait for their asserted outcome", async ({ page }) => {
   await page.goto("/");
   await waitForExperience(page);
 
-  await centerProjectBeat(page, "tiny-spec");
-  await expect(page.locator("[data-chrome-section]")).toHaveText("tiny-spec", { timeout: 5_000 });
+  await centerProjectBeat(page, "splitbrief");
+  await expect(page.locator("[data-chrome-section]")).toHaveText("SPLITBRIEF", { timeout: 5_000 });
   await expect(page.locator("[data-chrome-mode]")).toHaveText("plan / build", { timeout: 5_000 });
 });
 
-test("shared work-stage resolver lands tiny-spec before chrome reads", async ({ page }) => {
+test("shared work-stage resolver lands splitbrief before chrome reads", async ({ page }) => {
   await page.goto("/");
   await waitForExperience(page);
-  await centerProjectBeat(page, "tiny-spec");
+  await centerProjectBeat(page, "splitbrief");
   await expect.poll(() => page.evaluate(() => {
-    const article = document.getElementById("project-tiny-spec");
+    const article = document.getElementById("project-splitbrief");
     const body = article?.querySelector(".project__body");
     if (!(body instanceof HTMLElement)) return 0;
     return Number(getComputedStyle(body).opacity);
   })).toBeGreaterThan(0.9);
-  await expect(page.locator("[data-chrome-section]")).toHaveText("tiny-spec");
+  await expect(page.locator("[data-chrome-section]")).toHaveText("SPLITBRIEF");
 });
 
 test("reduced motion removes interaction-driven translation", async ({ page }) => {
@@ -33,7 +33,7 @@ test("reduced motion removes interaction-driven translation", async ({ page }) =
   await directoryLink.focus();
   await expect(directoryLink.locator("strong")).toHaveCSS("transform", "none");
 
-  await page.goto("/?project=tiny-spec");
+  await page.goto("/?project=splitbrief");
   await waitForExperience(page);
   const tab = page
     .getByRole("tablist", { name: "System stages" })

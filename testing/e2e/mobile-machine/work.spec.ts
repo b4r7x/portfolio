@@ -356,9 +356,9 @@ test.describe("pinned in-place project beats", () => {
     await page.setViewportSize({ width: 1_440, height: 900 });
     await page.goto("/");
     await prepareRootScroll(page);
-    const out = await probeBeat(page, "tiny-spec", -0.3, "hidden");
-    const early = await probeBeat(page, "tiny-spec", 0.25, "visible");
-    const late = await probeBeat(page, "tiny-spec", 0.65, "visible");
+    const out = await probeBeat(page, "splitbrief", -0.3, "hidden");
+    const early = await probeBeat(page, "splitbrief", 0.25, "visible");
+    const late = await probeBeat(page, "splitbrief", 0.65, "visible");
     expect(Math.abs(late.bodyTop - early.bodyTop)).toBeLessThanOrEqual(1);
     expect(late.beat).toBeGreaterThan(early.beat + 0.2);
     expect(out.copyOpacity).toBeLessThan(0.1);

@@ -82,7 +82,7 @@ const importMatrix = [
 
 const sharedRuntime = [
   ["case-motion.ts", "bootstrap, cases, scene", "Atomic discriminated case-to-scene motion."],
-  ["case-route.ts", "app, cases", "Case-URL builder and unmodified-primary-click predicate."],
+  ["case-route.ts", "app, cases, scene", "Case-URL builder, deep-linked-project parser and unmodified-primary-click predicate."],
   ["deterministic-random.ts", "app, cases, scene", "Seeded mulberry32 stream for deterministic fields."],
   ["material-preview.ts", "app, scene", "Material-preview mode values and event-boundary guard."],
   ["page-scroll.ts", "bootstrap, app, scene", "Page-scroll engine and control boundary."],
@@ -155,7 +155,7 @@ const decisions = [
   ["shared-nine", "Shared contains exactly nine concrete runtime modules.", "Add a file only when the same named contract has two real domain consumers."],
   ["lifecycle classes", "Keep all eleven classes and split subordinate work only from the three facades.", "A rewrite needs evidence that lifecycle/resource identity disappeared, plus a separate spec and baseline."],
   ["synchronous transition", "Route-critical cases/transition.ts remains synchronous.", "Move it only if optional-code failure can no longer endanger navigation, focus or scroll restoration."],
-  ["optional enhancement", "Only ambient, drain, paper-edge and media-develop behavior is optional and retryable.", "Any design must still leave route/history/readable content/close/focus usable after load or initialization failure."],
+  ["optional enhancement", "Only ambient, paper-edge and media-develop behavior is optional and retryable.", "Any design must still leave route/history/readable content/close/focus usable after load or initialization failure."],
   ["concepts redirect", "concepts.html remains a Vite input that preserves query/hash and does not bootstrap the incompatible page.", "Remove it only in a separately tested retirement of the public URL and build input."],
   ["CSS parity", "Keep nine ordered byte-equivalent slices.", "Stop before browser tests on a hash mismatch; stop on any pixel delta until an explicit behavior correction is approved."],
   ["app tier", "App is the page-DOM tier and bootstrap is the composition root; app reaches case behavior only through shared seams such as case-route.ts.", "Expand only for a concrete consumed capability that preserves one-way dependency authority."],

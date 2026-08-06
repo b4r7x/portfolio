@@ -48,7 +48,7 @@ test("closing a case cannot re-enter the handoff", async ({ page }) => {
     .poll(() => page.evaluate(() => window.__caseHandoff?.state()))
     .toBe("idle");
   await expect(page.locator("#case-view")).toBeHidden({ timeout: 3_000 });
-  expect(new URL(page.url()).searchParams.get("project")).not.toBe("tiny-spec");
+  expect(new URL(page.url()).searchParams.get("project")).not.toBe("splitbrief");
   expect((await handoffTransitions(page)).join(",")).not.toContain("committed");
 });
 
@@ -66,8 +66,8 @@ test("over-scroll past the threshold commits and hands off to the next case", as
   await expect.poll(
     () => new URL(page.url()).searchParams.get("project"),
     { timeout: 10_000 },
-  ).toBe("tiny-spec");
-  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  ).toBe("splitbrief");
+  await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
   const transitions = (await handoffTransitions(page)).join(",");
   expect(transitions).toContain("armed→committed");
   await expect.poll(() =>
@@ -82,15 +82,15 @@ test("reduced motion keeps the next-case row a plain link", async ({ page }) => 
 
   await page.locator(".case-view__next-link").click();
   await waitForExperience(page);
-  expect(new URL(page.url()).searchParams.get("project")).toBe("tiny-spec");
-  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  expect(new URL(page.url()).searchParams.get("project")).toBe("splitbrief");
+  await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
 });
 
 test("handoff stays committed through the 0.9 second arrival", async ({ page }) => {
   await page.goto("/?project=diffgazer");
   await waitForExperience(page);
   await page.locator(".case-view__next-link").click();
-  await expect(page).toHaveURL(/project=tiny-spec/, { timeout: 5_000 });
+  await expect(page).toHaveURL(/project=splitbrief/, { timeout: 5_000 });
   await expect.poll(() => page.evaluate(() =>
     window.__caseHandoff?.state(),
   )).toBe("committed");
@@ -103,12 +103,12 @@ test("Back during handoff clears the arrival latch", async ({ page }) => {
   await page.goto("/?project=diffgazer");
   await waitForExperience(page);
   await page.locator(".case-view__next-link").click();
-  await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("tiny-spec");
+  await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("splitbrief");
   await expect.poll(() => page.evaluate(() => window.__caseHandoff?.state())).toBe("committed");
   await page.goBack();
   await expect.poll(() => new URL(page.url()).searchParams.has("project")).toBe(false);
   await page.goForward();
-  await expect(page).toHaveURL(/project=tiny-spec/);
+  await expect(page).toHaveURL(/project=splitbrief/);
   await page.locator("#case-view").evaluate((view) => {
     view.scrollTop = 200;
     view.dispatchEvent(new Event("scroll"));
@@ -122,8 +122,8 @@ test("handoff arrival eases body scroll from one to zero", async ({ page }) => {
   await waitForExperience(page);
   await scrollCaseToTerminus(page);
   await page.locator(".case-view__next-link").click();
-  await expect(page).toHaveURL(/project=tiny-spec/, { timeout: 5_000 });
-  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await expect(page).toHaveURL(/project=splitbrief/, { timeout: 5_000 });
+  await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
   await expect(page.locator("[data-case-close]")).toBeVisible();
   await expect.poll(() => page.locator("#case-view").evaluate((view) => view.scrollTop)).toBe(0);
   await expect.poll(() => page.evaluate(() =>

@@ -48,8 +48,7 @@ export type PortfolioDiagnostics = {
 export type CaseTransitionDiagnostics = {
   progress(): number;
   flipLandingError(): number;
-  drainCoverageAt(x: number, y: number): number;
-  drainAlphaAt(x: number, y: number): number;
+  enhancementProgress(): number;
   timeline(): gsap.core.Timeline | null;
 };
 

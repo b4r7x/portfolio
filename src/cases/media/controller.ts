@@ -36,6 +36,28 @@ export function createCaseMedia(options: CaseMediaOptions): CaseMediaHandle {
   const autoplayPending = new WeakSet<HTMLVideoElement>();
   let manualPlayPending = false;
 
+  // 2026-08-06 (entry-window preference flip): a `change` event on the
+  // reduced-motion query can be dropped outright when the preference flips while
+  // the case entry is still in flight — Chromium delivers it to the query lists
+  // registered earlier in startup but not to the two registered last (the case
+  // controller's and the scene's), and it never arrives late. A flag fed only by
+  // that event therefore latches the wrong mode for the rest of the session,
+  // which here means a token animating forever against a stated preference for
+  // reduced motion. `matches` stays correct on the same starved list and costs a
+  // cached property read, so frames this module schedules for itself reconcile
+  // the flag before deciding. An explicit `setReduced` still wins outright: the
+  // caller-supplied value is the signal, and reconciliation only fills the gap
+  // where no signal arrived.
+  // The scene holds no equivalent cache — src/scene/experience.ts reads `matches`
+  // per frame — so only its one-shot edge work (intro disposal, pointer reset in
+  // src/scene/experience/events.ts) shares the exposure, and its render loop is
+  // on-demand and can be idle exactly when a recheck would be due, leaving no
+  // comparably cheap tick there to hang a self-heal on.
+  const syncReduced = (): boolean => {
+    reduced = options.reducedMotion.matches;
+    return reduced;
+  };
+
   const stopMap = (): void => {
     cancelAnimationFrame(mapFrame);
     mapFrame = 0;
@@ -56,6 +78,11 @@ export function createCaseMedia(options: CaseMediaOptions): CaseMediaHandle {
     }
     let start: number | null = null;
     const tick = (now: number): void => {
+      if (syncReduced()) {
+        place(0);
+        mapFrame = 0;
+        return;
+      }
       start ??= now;
       place(((now - start) % 7_600) / 7_600);
       mapFrame = requestAnimationFrame(tick);
@@ -146,7 +173,7 @@ export function createCaseMedia(options: CaseMediaOptions): CaseMediaHandle {
         const element = video;
         const generation = mediaGeneration;
         if (
-          !reduced
+          !syncReduced()
           && !userPaused
           && element !== null
           && !autoplayPending.has(element)

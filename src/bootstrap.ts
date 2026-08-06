@@ -4,6 +4,7 @@ import "@fontsource/fragment-mono/400.css";
 import { startSiteChrome } from "./app/chrome/controller";
 import { startWorkIndex } from "./app/work/controller";
 import { CaseController } from "./cases/controller";
+import { parseRoute } from "./cases/routing";
 import {
   acquireScrollLock,
   disposeScrollEngine,
@@ -92,11 +93,12 @@ function startApplication(): DisposableHandle {
   // cases/controller/location-restoration.ts ownership (the case controller
   // snapshots history.scrollRestoration after this write, so "manual" is the
   // baseline it restores while the application lives; restoreApplicationBaseline
-  // returns the pre-boot value at teardown).
-  if (
-    window.location.hash === ""
-    && new URLSearchParams(window.location.search).get("project") === null
-  ) {
+  // returns the pre-boot value at teardown). The deep-link test is the
+  // authoritative parseRoute, the same one the controller restores from: an
+  // unknown or duplicated ?project= is an index landing here too, so it takes
+  // the hero reset instead of waiting for a case that never opens.
+  const deepLinkedCase = parseRoute(new URL(window.location.href)).kind === "case";
+  if (window.location.hash === "" && !deepLinkedCase) {
     history.scrollRestoration = "manual";
     window.scrollTo(0, 0);
   }
@@ -138,6 +140,17 @@ function startApplication(): DisposableHandle {
     startScrollEngine();
     work = startWorkIndex();
     chrome = startSiteChrome();
+    // On a ?project= boot the case entry IS the entrance (2026-08-06): the
+    // controller opens synchronously inside startCaseController and its 1.1s
+    // timeline holds the blades closed, ticks the leader readout, then
+    // releases onto the register passes, fig-lock and title arrival — all of
+    // which paint below the loader's z-20. The loader otherwise dismisses only
+    // once the scene has started (double rAF, dynamic import, GLB fetch), so
+    // on a cold load that reveal would play behind a black screen. Dismiss it
+    // before the entry builds: the blades mount in this same task, so no frame
+    // renders in the gap. Index boots keep the loader until the scene's own
+    // fade, which is still their assembly.
+    if (deepLinkedCase && loader instanceof HTMLElement) loader.hidden = true;
     cases = startCaseController({
       isRetired: () => !ownsApplication() || sceneAbort.signal.aborted,
       onMotion: (motion) => {

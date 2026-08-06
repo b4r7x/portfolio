@@ -1,0 +1,36 @@
+/* Press register passes (2026-08-06): --press (1 → 0, set by the open
+   timeline per block) throws three offset CMY type plates behind arriving
+   copy via inherited text-shadow, converging into the registered print. The
+   throws sit a shade under the press variant's ("slightly leaner than V2"):
+   clearly visible plates, never blur. At rest the offsets and alphas are all
+   zero — no paint, no stacking context. */
+/* The meta line is exempt: it is the press's own readout (the PASS ticker),
+   an instrument reporting register — never itself misregistered. */
+.case-view__content .case-view__reveal:not([data-case-close], .case-view__meta) {
+  text-shadow:
+    calc(var(--press, 0) * -6px) calc(var(--press, 0) * 2.5px) 0
+      rgb(0 178 196 / calc(var(--press, 0) * 85%)),
+    calc(var(--press, 0) * 4.5px) calc(var(--press, 0) * -1.5px) 0
+      rgb(237 0 123 / calc(var(--press, 0) * 85%)),
+    calc(var(--press, 0) * 3px) calc(var(--press, 0) * 4.5px) 0
+      rgb(200 151 0 / calc(var(--press, 0) * 85%));
+}
+
+/* Narrow viewports compress the plates: tighter throws for the smaller type. */
+@media (max-width: 52rem) {
+  .case-view__content .case-view__reveal:not([data-case-close], .case-view__meta) {
+    text-shadow:
+      calc(var(--press, 0) * -3px) calc(var(--press, 0) * 1.5px) 0
+        rgb(0 178 196 / calc(var(--press, 0) * 85%)),
+      calc(var(--press, 0) * 2px) calc(var(--press, 0) * -1px) 0
+        rgb(237 0 123 / calc(var(--press, 0) * 85%)),
+      calc(var(--press, 0) * 1.5px) calc(var(--press, 0) * 2px) 0
+        rgb(200 151 0 / calc(var(--press, 0) * 85%));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .case-view__content .case-view__reveal:not([data-case-close]) {
+    text-shadow: none;
+  }
+}

@@ -40,10 +40,11 @@
   font-size: clamp(2.75rem, calc(100cqi / var(--title-em, 4.8)), 26rem);
   line-height: 0.88;
   letter-spacing: -0.045em;
-  /* The title ink is driven from the drain coverage at its (FLIP-moving) centre
-     (case-controller renderDrainFrame): ink on paper where the wipe hasn't
-     arrived, white once it has. This replaces mix-blend-mode:difference, which
-     reads light-on-paper wherever the drain canvas is still transparent (§6). */
+  /* No mix-blend-mode: the settled heading is plain paper-white on the case's
+     black ground. The landing→case ink change belongs to the flying title
+     plate, which carries its own ramp (createInkRamp in transition/open.ts)
+     above the cut and hands off to this heading only once the blades have
+     released onto the already-black page. */
 }
 
 /* The title receives focus as the dialog's initial focus (the FLIP's landing).
@@ -68,17 +69,17 @@
   box-shadow: none;
 }
 
-/* CMY snap at the FLIP landing (§6): three ghost twins of the name in the
-   hero's ghost grammar, driven by --case-cmy (a bell around p≈0.76, written
-   by the case controller's transition update). Inks are the glyph-contour
-   production plates with the dark-theme lift, so they read on the settled
-   black page; at rest the var is 0 and the ghosts are spent. */
+/* CMY register snap at the FLIP landing: three plate twins of the name,
+   driven by --case-cmy (a bell on the landing progress, written by the case
+   controller's transition update). Inks are the glyph-contour production
+   plates with the dark-theme lift, so they read on the settled black page;
+   at rest the var is 0 and the plates are spent. */
 .case-view__title-ghost {
   position: absolute;
   top: 0;
   left: 0;
   z-index: -1;
-  opacity: calc(var(--case-cmy, 0) * 0.42);
+  opacity: calc(var(--case-cmy, 0) * 0.8);
   pointer-events: none;
   user-select: none;
 }
@@ -89,19 +90,39 @@
   content: attr(data-text);
 }
 
+/* Clearly separated plates that converge on the land — a shade lighter than
+   the press variant's throws (2026-08-06: the earlier sub-pixel whisper was
+   invisible; the user asked for V2's read, slightly leaner). */
 .case-view__title-ghost--c {
   color: rgb(0 178 196);
-  transform: translate(calc(var(--case-cmy, 0) * -4px), calc(var(--case-cmy, 0) * 2px));
+  transform: translate(calc(var(--case-cmy, 0) * -14px), calc(var(--case-cmy, 0) * 5px));
 }
 
 .case-view__title-ghost--m {
   color: rgb(237 0 123);
-  transform: translate(calc(var(--case-cmy, 0) * 3px), calc(var(--case-cmy, 0) * -2px));
+  transform: translate(calc(var(--case-cmy, 0) * 11px), calc(var(--case-cmy, 0) * -4px));
 }
 
 .case-view__title-ghost--y {
   color: rgb(200 151 0);
-  transform: translate(calc(var(--case-cmy, 0) * 2px), calc(var(--case-cmy, 0) * 3px));
+  transform: translate(calc(var(--case-cmy, 0) * 7px), calc(var(--case-cmy, 0) * 9px));
+}
+
+/* Narrow viewports carry a much shorter name at a much smaller size: the
+   desktop throws would clear the glyphs entirely and read as three separate
+   words, so the spread compresses to roughly half (2026-08-06). */
+@media (max-width: 52rem) {
+  .case-view__title-ghost--c {
+    transform: translate(calc(var(--case-cmy, 0) * -7px), calc(var(--case-cmy, 0) * 3px));
+  }
+
+  .case-view__title-ghost--m {
+    transform: translate(calc(var(--case-cmy, 0) * 5px), calc(var(--case-cmy, 0) * -2px));
+  }
+
+  .case-view__title-ghost--y {
+    transform: translate(calc(var(--case-cmy, 0) * 4px), calc(var(--case-cmy, 0) * 4px));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -168,6 +189,48 @@
 .case-view__fig-corner--tr { top: -1px; right: -1px; border-top-width: 1px; border-right-width: 1px; }
 .case-view__fig-corner--bl { bottom: -1px; left: -1px; border-bottom-width: 1px; border-left-width: 1px; }
 .case-view__fig-corner--br { bottom: -1px; right: -1px; border-bottom-width: 1px; border-right-width: 1px; }
+
+/* The locking crosshair the open transition prints inside the empty frame
+   while the title flies (2026-08-06): the fig bay stays empty until the
+   machine docks after the open, so the instrument reads as acquiring rather
+   than dead. The transition owns creation, removal and the autoAlpha tween;
+   the static grammar is owned here with the rest of the dock. */
+.case-view__fig-lock {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.case-view__fig-lock-rule {
+  position: absolute;
+  background: rgb(255 255 255 / 40%);
+}
+
+.case-view__fig-lock-rule--h {
+  top: 50%;
+  right: 12%;
+  left: 12%;
+  height: 1px;
+}
+
+.case-view__fig-lock-rule--v {
+  top: 12%;
+  bottom: 12%;
+  left: 50%;
+  width: 1px;
+}
+
+.case-view__fig-lock-caption {
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  margin: 0;
+  font: 0.62rem / 1 var(--mono);
+  letter-spacing: 0.12em;
+  color: rgb(255 255 255 / 62%);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
 
 /* Sealed as the dock's attached status bar: the device reads as one closed
    instrument while the frame interior stays clear of text. */

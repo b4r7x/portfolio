@@ -87,19 +87,19 @@ test("case view receives focus immediately and restores the trigger on close", a
   })).toBe(true);
 });
 
-test("tiny-spec uses its public route slug", async ({ page }) => {
-  await page.goto("/?project=tiny-spec");
+test("splitbrief uses its public route slug", async ({ page }) => {
+  await page.goto("/?project=splitbrief");
   await waitForExperience(page);
 
   await expect(page.locator("#case-view")).toBeVisible();
-  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
   await page.locator("[data-case-close]").click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator('[data-case-trigger="tiny-spec"]')).toBeFocused();
+  await expect(page.locator('[data-case-trigger="splitbrief"]')).toBeFocused();
 });
 
 test("concepts compatibility URL preserves search and hash", async ({ page }) => {
-  await page.goto("/concepts.html?project=tiny-spec#contact");
-  await expect(page).toHaveURL(/\/?\?project=tiny-spec#contact$/);
-  await expect(page.locator("#case-title")).toHaveText("tiny-spec");
+  await page.goto("/concepts.html?project=splitbrief#contact");
+  await expect(page).toHaveURL(/\/?\?project=splitbrief#contact$/);
+  await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
 });

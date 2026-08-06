@@ -1,8 +1,11 @@
 import type { PortfolioProject } from "./model";
 
-export const tinySpecProject = {
-  slug: "tiny-spec",
-  name: "tiny-spec",
+export const splitbriefProject = {
+  // Renamed from tiny-spec 2026-08-06 (user): SPLITBRIEF, slug included —
+  // old /?project=tiny-spec deep links are accepted breakage. The href keeps
+  // the real repository name.
+  slug: "splitbrief",
+  name: "SPLITBRIEF",
   year: "ongoing",
   status: "work in progress",
   description: "A planner, implementer and validation loop for coding tasks.",

@@ -5,6 +5,8 @@ import type { TrailMode } from "./trail/mode";
 import { createEndingController, type EndingControllerHandle } from "./ending/controller";
 import type { MaterialPreviewMode } from "../shared/material-preview";
 import type { CaseMotion } from "../shared/case-motion";
+import { PROJECTS, type ProjectSlug } from "../shared/projects";
+import { deepLinkedProject } from "../shared/case-route";
 import { damp } from "./scalar-math";
 import { isEngineAnimating } from "../shared/page-scroll";
 import { resolveEndingChoreography } from "./experience/ending-choreography";
@@ -57,14 +59,25 @@ export class Experience {
   private readonly footer = document.querySelector<HTMLElement>(".site-footer");
   private readonly endingController: EndingControllerHandle;
   private disposed = false;
-  private caseView: CaseMotion = { kind: "index" };
+  private readonly startupProject = deepLinkedProject();
+  // A deep link boots the scene under an already-open case, but the real case
+  // motion only arrives after `start()` resolves — until then the machine
+  // assembled into the INDEX state: journey pose, ink-on-paper foreground, an
+  // unreadable black-on-black intro over the dark case page. Seed the docked
+  // case state from the URL so the assembly is the case entrance itself.
+  private caseView: CaseMotion = Experience.initialCaseMotion(this.startupProject);
+  private static initialCaseMotion(project: ProjectSlug | null): CaseMotion {
+    if (project === null) return { kind: "index" };
+    const projectIndex = PROJECTS.findIndex((candidate) => candidate.slug === project);
+    return { kind: "case", projectIndex, progress: 1, bodyScroll: 0, handoff: null };
+  }
   private trailMode: TrailMode = { kind: "direct" };
   // A direct case URL opens its case before the scene finishes starting, but the
   // real case motion only arrives after `start()` resolves. Until that handoff,
   // this gates the trail to direct so the deep link never warms an interactive
   // mask it is about to release. Cleared on the first `setCaseMotion`.
   private caseRouteAtStartup = document.documentElement.dataset.caseOpen === "true"
-    || new URLSearchParams(window.location.search).get("project") !== null;
+    || this.startupProject !== null;
   private fallback = false;
   private loaderTween: gsap.core.Tween | null = null;
   private constructor(private readonly journeyNodes: readonly HTMLElement[], deerSource: Group) {
@@ -82,7 +95,7 @@ export class Experience {
           scrollY: window.scrollY,
           viewportHeight: window.innerHeight,
           caseOpen: document.documentElement.dataset.caseOpen === "true"
-            || new URLSearchParams(window.location.search).get("project") !== null,
+            || deepLinkedProject() !== null,
           domAlreadySettled: document.documentElement.dataset.introState === "settled",
         }),
         () => this.requestRender(),
@@ -199,7 +212,11 @@ export class Experience {
       signal.throwIfAborted();
       experience.loaderTween = gsap.to(experience.loader, {
         autoAlpha: 0,
-        duration: experience.reducedMotion.matches ? 0.01 : 0.8,
+        // Under a deep-linked case the assembly IS the entrance — the long
+        // loader fade sat over it and read as a dead black screen.
+        duration: experience.reducedMotion.matches
+          ? 0.01
+          : experience.caseRouteAtStartup ? 0.3 : 0.8,
         ease: "power2.out",
         onComplete: () => { experience.loaderTween = null; },
       });

@@ -6,13 +6,18 @@ type PendingScrollBehavior = Readonly<{
 
 export type CaseLocationRestorationHandle = {
   cancel(token?: number): void;
-  restore(returnY: number, target: HTMLAnchorElement | null, token: number): void;
+  restore(
+    returnY: number,
+    target: HTMLAnchorElement | null,
+    token: number,
+    quietFocus: boolean,
+  ): void;
   dispose(): void;
 };
 
 type CaseLocationRestorationOptions = {
   readonly isCurrent: (token: number) => boolean;
-  readonly onReadyToFocus: (target: HTMLAnchorElement) => void;
+  readonly onReadyToFocus: (target: HTMLAnchorElement, quietFocus: boolean) => void;
 };
 
 export function createCaseLocationRestoration(
@@ -37,6 +42,7 @@ export function createCaseLocationRestoration(
     returnY: number,
     target: HTMLAnchorElement | null,
     token: number,
+    quietFocus: boolean,
   ): void => {
     cancel();
     const root = document.documentElement;
@@ -64,7 +70,7 @@ export function createCaseLocationRestoration(
         pendingScrollBehavior = null;
         pending.root.style.scrollBehavior = pending.value;
         if (target === null) return;
-        options.onReadyToFocus(target);
+        options.onReadyToFocus(target, quietFocus);
       });
     });
   };
