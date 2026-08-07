@@ -372,4 +372,74 @@ describe("chrome construction atomicity", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  test("close mirrors data-index-closing on the root for the field canvas and clears it on finish and dispose", () => {
+    installElementGlobals();
+    const root = new FakeElement();
+    const index = new FakeElement();
+    const overlay = new FakeElement();
+    const reducedMotion = createMediaQueryList(false);
+    const desktopMotion = createMediaQueryList(false);
+    const timerCallbacks: (() => void)[] = [];
+    let timerDelay = 0;
+    let clearedTimer = false;
+
+    vi.stubGlobal("MutationObserver", FakeObserver);
+    vi.stubGlobal("ResizeObserver", FakeObserver);
+    vi.stubGlobal("document", Object.assign(new EventOwner(), {
+      documentElement: root,
+      hidden: false,
+      querySelector: (selector: string) => selector === "[data-index-overlay]" ? overlay : null,
+      querySelectorAll: () => [],
+    }));
+    let mediaQuery = 0;
+    vi.stubGlobal("window", {
+      devicePixelRatio: 1,
+      matchMedia: () => mediaQuery++ === 0 ? reducedMotion : desktopMotion,
+      setTimeout: (callback: () => void, delay: number) => {
+        timerCallbacks.push(callback);
+        timerDelay = delay;
+        return 7;
+      },
+      clearTimeout: () => {
+        clearedTimer = true;
+      },
+    });
+
+    try {
+      const handle = startIndexMenu({
+        root: root as unknown as HTMLElement,
+        index: index as unknown as HTMLDetailsElement,
+        indexToggle: new FakeElement() as unknown as HTMLElement,
+        indexOverlay: overlay as unknown as HTMLElement,
+        indexNav: new FakeElement() as unknown as HTMLElement,
+        indexNote: new FakeElement() as unknown as HTMLElement,
+        reducedMotion,
+        indexLinks: [],
+        indexBaseline: { open: false, closing: undefined, rootOpen: undefined, ariaExpanded: null },
+        indexLinkBaselines: [],
+        indexNoteText: null,
+      });
+
+      index.open = true;
+      handle.close(false);
+      expect(index.dataset.closing).toBe("true");
+      expect(root.dataset.indexClosing).toBe("true");
+      expect(timerDelay).toBe(340);
+
+      timerCallbacks.shift()?.();
+      expect(index.dataset.closing).toBeUndefined();
+      expect(root.dataset.indexClosing).toBeUndefined();
+      expect(index.open).toBe(false);
+
+      index.open = true;
+      handle.close(false);
+      expect(root.dataset.indexClosing).toBe("true");
+      handle.dispose();
+      expect(root.dataset.indexClosing).toBeUndefined();
+      expect(clearedTimer).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

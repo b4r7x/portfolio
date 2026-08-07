@@ -59,42 +59,27 @@
   align-items: center;
   padding: 6.5rem var(--edge) 4.5rem;
   background: #000;
-  /* The surface unfurls from the INDEX toggle's corner, the same rect-wipe
-     grammar the case curtain uses from its trigger. */
-  animation: index-overlay-unfurl 480ms cubic-bezier(0.77, 0, 0.175, 1) both;
+  /* Nothing slides (2026-08-07, after three rejected slide/clip cuts): the
+     surface MATERIALIZES out of the site's glyph grammar. The field canvas
+     paints a dithered block-flip sweeping from the toggle corner
+     (menu-field.ts owns that clock); this CSS layer only develops a uniform
+     black beneath it in the last stretch, so a denied 2D context still
+     yields an opaque surface and the dither holes deepen instead of staying
+     see-through. Both keyframe tracks are background-only: no layout, no
+     clip-path on the main thread. */
+  animation: index-overlay-materialize 640ms linear both;
 }
 
-/* Close is brisker than the open but keeps an arc: the content drains first
-   (fade below), then the surface accelerates back into the toggle corner, so
-   rows never smear frozen inside the collapsing clip. */
+/* Close is the same print run in reverse, faster: content drains first
+   (fade below), then the canvas un-flips the surface toward the toggle while
+   this track releases the uniform black beneath it. */
 .site-index[data-closing="true"] .site-index__overlay {
-  animation: index-overlay-refurl 320ms cubic-bezier(0.5, 0, 0.75, 0) both;
+  animation: index-overlay-refurl 340ms linear both;
 }
 
 .site-index[data-closing="true"] .site-index__spec,
 .site-index[data-closing="true"] .site-index__nav a {
   animation: index-exit-fade 120ms ease-out both;
-}
-
-/* A scan hairline rides just behind the unfurl's leading edge, clipped by the
-   overlay so it only exists on the arrived surface. */
-.site-index__overlay::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 1px;
-  background: #fff;
-  pointer-events: none;
-  /* The hairline IS the unfurl's leading left edge: identical duration,
-     easing and geometry as index-overlay-unfurl, so it can never desync. */
-  animation: index-scan 480ms cubic-bezier(0.77, 0, 0.175, 1) both;
-}
-
-.site-index[data-closing="true"] .site-index__overlay::after {
-  animation: none;
-  opacity: 0;
 }
 
 /* Difference-compositing would dissolve the black overlay against the page,
@@ -123,6 +108,11 @@ html[data-index-open="true"] #experience-canvas {
 
 .site-index__spec {
   position: relative;
+  /* Content sits explicitly above the field canvas: the materialization wash
+     may legitimately hold opaque pixels (it does on narrow viewports, where
+     the ambient drain never runs), and DOM order alone left the rows painting
+     beneath it there. */
+  z-index: 1;
   display: grid;
   gap: 0.55rem;
   justify-items: start;
@@ -133,7 +123,9 @@ html[data-index-open="true"] #experience-canvas {
   letter-spacing: 0.06em;
   text-transform: none;
   pointer-events: none;
-  animation: index-rise-in 460ms cubic-bezier(0.16, 1, 0.3, 1) 420ms both;
+  /* The spec column surfaces once the sweep has crossed its region, so it
+     reads as printed BY the materialization, not floated above it. */
+  animation: index-spec-in 260ms ease-out 260ms both;
 }
 
 .site-index__spec p {
@@ -167,6 +159,7 @@ html[data-index-open="true"] #experience-canvas {
 
 .site-index__nav {
   position: relative;
+  z-index: 1;
   display: grid;
   align-content: center;
 }
@@ -181,8 +174,10 @@ html[data-index-open="true"] #experience-canvas {
   align-items: baseline;
   padding: clamp(1.05rem, 2.4vh, 1.6rem) 1rem;
   text-decoration: none;
-  animation: index-rise-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(300ms + var(--row) * 70ms);
+  /* Rows surface just behind the sweep front — the nav region flips early in
+     the corner-out order, so each row appears onto already-black surface. */
+  animation: index-row-in 180ms ease-out both;
+  animation-delay: calc(120ms + var(--row) * 70ms);
 }
 
 .site-index__nav a:nth-child(2) {
@@ -262,6 +257,11 @@ html[data-index-open="true"] #experience-canvas {
   font-size: clamp(2.1rem, 4.6vw, 3.4rem);
   line-height: 1;
   letter-spacing: -0.035em;
+  /* The row's entrance mechanism is the CMY register pass converging under
+     the decode scramble as the materialization crosses it. Over the black
+     overlay the difference blend leaves the plate colors true. */
+  animation: index-register 460ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
+  animation-delay: calc(320ms + var(--row) * 70ms);
 }
 
 .site-index__nav a:focus-visible {
@@ -274,21 +274,53 @@ html[data-index-open="true"] #experience-canvas {
   opacity: 0.75;
 }
 
-@keyframes index-overlay-unfurl {
+/* The canvas dither leads; this uniform develop trails it, so holes in the
+   half-materialized surface darken like a print coming up rather than
+   staying windows onto the page. */
+@keyframes index-overlay-materialize {
   from {
-    clip-path: inset(0 0 100% 78%);
+    background-color: rgb(0 0 0 / 0%);
+  }
+  55% {
+    background-color: rgb(0 0 0 / 0%);
+  }
+  85% {
+    background-color: rgb(0 0 0 / 100%);
   }
   to {
-    clip-path: inset(0 0 0 0);
+    background-color: rgb(0 0 0 / 100%);
   }
 }
 
+/* From-frame holds the settled surface: the pinned closing screenshot pauses
+   this track at t=0 and must see today's fully-open black. */
 @keyframes index-overlay-refurl {
   from {
-    clip-path: inset(0 0 0 0);
+    background-color: rgb(0 0 0 / 100%);
+  }
+  15% {
+    background-color: rgb(0 0 0 / 100%);
+  }
+  60% {
+    background-color: rgb(0 0 0 / 0%);
   }
   to {
-    clip-path: inset(0 0 100% 78%);
+    background-color: rgb(0 0 0 / 0%);
+  }
+}
+
+@keyframes index-register {
+  from {
+    text-shadow:
+      -5px 2px 0 rgb(0 178 196 / 85%),
+      3.5px -1.5px 0 rgb(237 0 123 / 85%),
+      2.5px 3.5px 0 rgb(200 151 0 / 85%);
+  }
+  to {
+    text-shadow:
+      0 0 0 rgb(0 178 196 / 0%),
+      0 0 0 rgb(237 0 123 / 0%),
+      0 0 0 rgb(200 151 0 / 0%);
   }
 }
 
@@ -298,27 +330,15 @@ html[data-index-open="true"] #experience-canvas {
   }
 }
 
-@keyframes index-scan {
+@keyframes index-spec-in {
   from {
-    transform: translateX(calc(78vw + 14px));
-    opacity: 0;
-  }
-  6% {
-    opacity: 0.72;
-  }
-  88% {
-    opacity: 0.72;
-  }
-  to {
-    transform: translateX(14px);
     opacity: 0;
   }
 }
 
-@keyframes index-rise-in {
+@keyframes index-row-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 0.55rem, 0);
   }
 }
 

@@ -118,10 +118,10 @@
   }
 
   .site-index__overlay,
-  .site-index__overlay::after,
   .site-index__spec,
   .site-index__nav a,
   .site-index__nav a::after,
+  .site-index__nav a > span:last-child,
   .site-index__nav a[aria-current="location"]::before {
     animation: none;
   }

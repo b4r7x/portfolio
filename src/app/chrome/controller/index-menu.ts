@@ -53,6 +53,7 @@ export function startIndexMenu(targets: IndexMenuTargets): IndexMenuHandle {
 
   const finishClose = (restoreFocus: boolean): void => {
     delete index.dataset.closing;
+    delete root.dataset.indexClosing;
     index.open = false;
     if (restoreFocus) indexToggle.focus({ preventScroll: true });
   };
@@ -66,6 +67,10 @@ export function startIndexMenu(targets: IndexMenuTargets): IndexMenuHandle {
       return;
     }
     index.dataset.closing = "true";
+    // The root mirror is the field canvas's only closing signal: menu-field
+    // observes root attributes, and the de-materialization must start on the
+    // same frame the refurl track does.
+    root.dataset.indexClosing = "true";
     pendingRestoreFocus = restoreFocus;
     closeTimeout = window.setTimeout(() => {
       closeTimeout = null;
@@ -188,6 +193,7 @@ export function startIndexMenu(targets: IndexMenuTargets): IndexMenuHandle {
         if (indexBaseline.closing === undefined) delete index.dataset.closing;
         else index.dataset.closing = indexBaseline.closing;
       },
+      () => { delete root.dataset.indexClosing; },
       () => {
         if (indexBaseline.rootOpen === undefined) delete root.dataset.indexOpen;
         else root.dataset.indexOpen = indexBaseline.rootOpen;

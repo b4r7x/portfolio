@@ -90,8 +90,8 @@ test("a backdrop click closes a visibly rendered index", async ({ page }) => {
   const index = page.locator("#site-index");
   const overlay = page.locator("[data-index-overlay]");
 
-  // Open through the summary and let the unfurl settle, so the assertions read
-  // the arrived surface rather than a mid-animation frame.
+  // Open through the summary and let the materialization settle, so the
+  // assertions read the arrived surface rather than a mid-animation frame.
   await page.locator("#site-index > summary").click();
   await expect(page.locator("html")).toHaveAttribute("data-index-open", "true");
   await expect(overlay).toBeVisible();
