@@ -1,12 +1,12 @@
 import type { CaseEnhancement } from "../enhancement/contract";
 import type { CaseHandoffHandle } from "../handoff";
 import type { CaseTransitionHandle } from "../transition";
+import { textBounds } from "../transition/flight";
 import type {
   CaseHandoffDiagnostics,
   CaseTransitionDiagnostics,
 } from "../../shared/portfolio-diagnostics";
 import { caseTransitionDiagnosticsRequested } from "./route";
-import { textBounds } from "./title";
 
 type CaseDiagnosticsHandle = { dispose(): void };
 

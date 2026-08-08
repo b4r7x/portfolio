@@ -1,3 +1,4 @@
+import { type BladePhase, coverBlades, hideOnCompleted, holdPoint, releaseBlades } from "./blades";
 import { createShutterWipe, createTitleFlight, LANDING_INK } from "./flight";
 import type { CaseTransitionRequest, CaseTransitionResult } from "./request";
 import type { ShutterFieldHandle } from "./shutter";
@@ -7,11 +8,10 @@ const ENTRY_DURATION = 1.1;
 // The cut cover: glyph-edged blades slam over the landing, the page inversion
 // crosses behind the fully-closed hold (CUT→RELEASE), and the blades release
 // through to the far side onto the already-dark case. No inversion flash.
-const SLAM_AT = 0.04;
-const SLAM = 0.14;
-const SLAM_STAGGER = 0.035;
+const SLAM_COVER: BladePhase = { at: 0.04, travel: 0.14, stagger: 0.035, ease: "steps(4)" };
 const CUT = 0.34;
 const RELEASE = 0.42;
+const SLAM_RELEASE: BladePhase = { ...SLAM_COVER, at: RELEASE };
 // Real title flight (2026-08-06): the clicked card's name physically travels
 // into the hero slot ABOVE the shutter blades — the flying plate over the
 // press — so landing→case continuity is never occluded by the cover. It
@@ -202,13 +202,7 @@ export function createOpenHandler(
         field.panels.forEach(({ node }) => {
           current.set(node, { [field.axis]: 0 }, 0);
         });
-        field.release.forEach(({ node, enter }, index) => {
-          current.to(node, {
-            [field.axis]: -enter,
-            duration: SLAM,
-            ease: "steps(4)",
-          }, ground + index * SLAM_STAGGER);
-        });
+        releaseBlades(current, field, { ...SLAM_RELEASE, at: ground });
         current.set(nodes.content, { clearProps: "opacity" }, ground);
       } else {
         // Piecewise flight: the scene's page inversion flips while progress
@@ -230,26 +224,14 @@ export function createOpenHandler(
             onUpdate: publishFlight,
             onComplete: () => runtime.publish(1),
           }, RELEASE);
-        field.panels.forEach(({ node, enter }, index) => {
-          current.fromTo(node, { [field.axis]: enter }, {
-            [field.axis]: 0,
-            duration: SLAM,
-            ease: "steps(4)",
-          }, SLAM_AT + index * SLAM_STAGGER);
-        });
+        coverBlades(current, field, SLAM_COVER);
         current
           // The landing stays as-is beneath the slam (data-case-open's CSS
           // hides it; the inline grant keeps it painted until covered).
           .set(nodes.journeyCopyNodes, { visibility: "visible" }, 0)
           .set(nodes.content, { clearProps: "opacity" }, CUT)
           .set(nodes.journeyCopyNodes, { clearProps: "visibility" }, CUT);
-        field.release.forEach(({ node, enter }, index) => {
-          current.to(node, {
-            [field.axis]: -enter,
-            duration: SLAM,
-            ease: "steps(4)",
-          }, RELEASE + index * SLAM_STAGGER);
-        });
+        releaseBlades(current, field, SLAM_RELEASE);
       }
 
       current
@@ -305,7 +287,7 @@ export function createOpenHandler(
         // timeline, so each tick the wipe reads their already-rendered rects.
         flight.element.style.color = request.darkLanding ? "#fff" : LANDING_INK;
         const wipe = createShutterWipe(flight.element, field.panels, request.darkLanding);
-        const holdAt = SLAM_AT + (field.panels.length - 1) * SLAM_STAGGER + SLAM;
+        const holdAt = holdPoint(field, SLAM_COVER);
         if (!request.darkLanding) {
           current.set(flight.element, { color: "#fff" }, holdAt);
         }
@@ -418,15 +400,6 @@ export function createOpenHandler(
           request.onDecodeMeta();
         }, [], decodeAt);
     }, openDuration);
-    // The leader readout and the spent blades leave on COMPLETED settlement
-    // only: the release has carried every panel off screen by then, and the
-    // field would otherwise hold five stale blades for the whole case visit.
-    // A cancellation already hid them synchronously inside cancel(), and this
-    // microtask flushes after the replacement transition has mounted its own
-    // panels into the same field.
-    return settled.then((result) => {
-      if (result === "completed") shutters.hide();
-      return result;
-    });
+    return hideOnCompleted(settled, shutters);
   };
 }

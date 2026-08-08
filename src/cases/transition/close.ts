@@ -1,3 +1,4 @@
+import { coverBlades, hideOnCompleted, holdPoint, releaseBlades, SMOOTH_COVER, SMOOTH_RELEASE } from "./blades";
 import { createShutterWipe, createTitleFlight, LANDING_INK } from "./flight";
 import type { CaseTransitionRequest, CaseTransitionResult } from "./request";
 import type { ShutterFieldHandle } from "./shutter";
@@ -8,13 +9,7 @@ import type { ShutterFieldHandle } from "./shutter";
 // and the blades lift onto the restored landing while the title flies back
 // to its card ABOVE the cover.
 const CLOSE_DURATION = 0.8;
-const COVER_AT = 0.02;
-const COVER = 0.28;
-const COVER_STAGGER = 0.025;
 const CUT = 0.38;
-const RELEASE = 0.46;
-const RELEASE_TRAVEL = 0.26;
-const RELEASE_STAGGER = 0.022;
 const FLIGHT_AT = 0.05;
 const FLIGHT_DURATION = 0.72;
 
@@ -107,29 +102,22 @@ export function createCloseHandler(
       };
       current
         .to(flightValue, { value: 0.45, duration: CUT, ease: "power1.inOut", onUpdate: publishFlight }, 0)
-        .to(flightValue, { value: 0.2, duration: RELEASE - CUT, ease: "none", onUpdate: publishFlight }, CUT)
+        .to(flightValue, { value: 0.2, duration: SMOOTH_RELEASE.at - CUT, ease: "none", onUpdate: publishFlight }, CUT)
         .to(flightValue, {
           value: 0,
-          duration: duration - RELEASE,
+          duration: duration - SMOOTH_RELEASE.at,
           ease: "power1.out",
           onUpdate: publishFlight,
           onComplete: () => runtime.publish(0),
-        }, RELEASE);
+        }, SMOOTH_RELEASE.at);
 
-      field.panels.forEach(({ node, enter }, index) => {
-        current.fromTo(node, { [field.axis]: enter }, {
-          [field.axis]: 0,
-          duration: COVER,
-          ease: "power2.inOut",
-        }, COVER_AT + index * COVER_STAGGER);
-      });
+      coverBlades(current, field, SMOOTH_COVER);
       // The last blade to land, not the CUT: releasing data-case-open re-pins
       // the whole work stage, and that is a layout jump of whole beats — nothing
       // like the opacity swaps the cut hides. It has to happen after EVERY blade
       // has covered its column, or the sliver the last one has not reached yet
-      // shows the landing snap. The field sizes itself per pointer class, so the
-      // hold is read off the mounted panels rather than pinned to a literal.
-      const holdAt = COVER_AT + (field.panels.length - 1) * COVER_STAGGER + COVER;
+      // shows the landing snap.
+      const holdAt = holdPoint(field, SMOOTH_COVER);
 
       // Case copy leaves before the cover completes; the landing is restored
       // under the closed blades, so its return can never pop on screen.
@@ -166,15 +154,9 @@ export function createCloseHandler(
           ease: "power2.inOut",
           immediateRender: true,
         }, CUT)
-        .set(nodes.journeyCopyNodes, { clearProps: "filter" }, RELEASE + RELEASE_TRAVEL);
+        .set(nodes.journeyCopyNodes, { clearProps: "filter" }, SMOOTH_RELEASE.at + SMOOTH_RELEASE.travel);
 
-      field.release.forEach(({ node, enter }, index) => {
-        current.to(node, {
-          [field.axis]: -enter,
-          duration: RELEASE_TRAVEL,
-          ease: "power2.inOut",
-        }, RELEASE + index * RELEASE_STAGGER);
-      });
+      releaseBlades(current, field, SMOOTH_RELEASE);
 
       // Either way the real card title stays hidden until the controller's
       // completion block, which removes the parked clone and unhides the card
@@ -235,20 +217,12 @@ export function createCloseHandler(
         // blend against an isolated backdrop instead of the page — the known
         // inverted-flash class — and the in-repo difference precedent
         // (.scroll-rail) runs unpromoted.
-        const blendAt = request.darkLanding ? RELEASE : FLIGHT_AT + FLIGHT_DURATION;
+        const blendAt = request.darkLanding ? SMOOTH_RELEASE.at : FLIGHT_AT + FLIGHT_DURATION;
         current
           .call(wipe.park, undefined, blendAt)
           .set(flight.element, { color: "#fff", mixBlendMode: "difference", willChange: "auto" }, blendAt);
       }
     }, CLOSE_DURATION);
-    // Spent blades leave on COMPLETED settlement only. A cancellation already
-    // hid them synchronously inside cancel(), and by the time this microtask
-    // flushes the replacement transition has mounted its own panels into the
-    // same field — hiding here would strip the cover off the cut that
-    // superseded this one (double-Esc, popstate reopen mid-close).
-    return settled.then((result) => {
-      if (result === "completed") shutters.hide();
-      return result;
-    });
+    return hideOnCompleted(settled, shutters);
   };
 }

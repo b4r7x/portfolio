@@ -8,7 +8,7 @@ type ShutterPanel = {
   readonly enter: number;
 };
 
-type ShutterField = {
+export type ShutterField = {
   /* Panels in close (slam) order. */
   readonly panels: readonly ShutterPanel[];
   /* Panels in reveal order — reading order on desktop so the hero corner

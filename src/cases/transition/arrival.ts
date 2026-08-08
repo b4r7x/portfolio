@@ -1,5 +1,6 @@
 /// <reference types="gsap" />
 
+import { coverBlades, hideOnCompleted, holdPoint, releaseBlades, SMOOTH_COVER, SMOOTH_RELEASE } from "./blades";
 import type { CaseArrivalTransitionRequest, CaseTransitionResult } from "./request";
 import type { ShutterFieldHandle } from "./shutter";
 
@@ -14,12 +15,6 @@ import type { ShutterFieldHandle } from "./shutter";
 // mounts INVERTED (paper blades over black) — the dark-landing color of
 // the same cut.
 const ARRIVAL_DURATION = 0.82;
-const COVER_AT = 0.02;
-const COVER = 0.28;
-const COVER_STAGGER = 0.025;
-const RELEASE = 0.46;
-const RELEASE_TRAVEL = 0.26;
-const RELEASE_STAGGER = 0.022;
 
 export type ArrivalTransitionRuntime = {
   readonly remember: (nodes: readonly (HTMLElement | null)[]) => void;
@@ -61,16 +56,9 @@ export function createArrivalHandler(
         return;
       }
       const field = shutters.mount("dark");
-      // The full-cover hold: every blade landed, none lifting yet.
-      const holdAt = COVER_AT + (field.panels.length - 1) * COVER_STAGGER + COVER;
+      const holdAt = holdPoint(field, SMOOTH_COVER);
 
-      field.panels.forEach(({ node, enter }, index) => {
-        current.fromTo(node, { [field.axis]: enter }, {
-          [field.axis]: 0,
-          duration: COVER,
-          ease: "power2.inOut",
-        }, COVER_AT + index * COVER_STAGGER);
-      });
+      coverBlades(current, field, SMOOTH_COVER);
       // The swap lives here and only here: the blades covered the departed
       // case, so the arriving DOM, machine, scroll and focus land in this
       // beat. The shell sets strip whatever inline opacity/visibility/--press
@@ -88,20 +76,8 @@ export function createArrivalHandler(
           holdAt,
         )
         .set(request.nodes.chromeNodes, { clearProps: "opacity,visibility" }, holdAt);
-      field.release.forEach(({ node, enter }, index) => {
-        current.to(node, {
-          [field.axis]: -enter,
-          duration: RELEASE_TRAVEL,
-          ease: "power2.inOut",
-        }, RELEASE + index * RELEASE_STAGGER);
-      });
+      releaseBlades(current, field, SMOOTH_RELEASE);
     }, ARRIVAL_DURATION);
-    // Spent blades leave on COMPLETED settlement only — a cancellation hid
-    // them synchronously inside cancel(), and the replacement transition may
-    // already own the field (same seam as the open and the close).
-    return settled.then((result) => {
-      if (result === "completed") shutters.hide();
-      return result;
-    });
+    return hideOnCompleted(settled, shutters);
   };
 }

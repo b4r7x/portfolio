@@ -3,11 +3,11 @@ import type { CaseContentHandle } from "../content/controller";
 import type { CaseEnhancementOpenContext } from "../enhancement/contract";
 import type { CaseHandoffHandle } from "../handoff";
 import type { CaseMediaHandle } from "../media";
+import { textBounds } from "../transition/flight";
 import { measureEnhancementViewport } from "./enhancement";
 import type { CasePresentationHandle } from "./presentation";
 import { projectIndex } from "./route";
 import type { CaseShellHandle } from "./shell";
-import { textBounds } from "./title";
 
 export type CaseProjectPresentationHandle = {
   isPrepared(slug: ProjectSlug): boolean;

@@ -108,14 +108,25 @@ export function startCaseScroll(targets: CaseScrollTargets): CaseScrollHandle {
       sync();
     }
 
-    rootMutation = new MutationObserver(() => {
+    // data-case-open round-trips on every mid-case anchor rebase: the cases
+    // controller lifts it to measure the unpinned landing and restores it
+    // within one synchronous block, so a batch arriving here can carry a
+    // delete and its restore whose net effect is identity. The attribute
+    // reads "true" either way — only the value the batch started from tells
+    // a real open apart from the rebase.
+    rootMutation = new MutationObserver((records) => {
       if (root.dataset.caseOpen !== "true") return;
+      if (records[0].oldValue === root.getAttribute("data-case-open")) return;
       onCaseOpenChange();
       syncCaseTicks();
       caseRail?.update();
       syncStripRails();
     });
-    rootMutation.observe(root, { attributes: true, attributeFilter: ["data-case-open"] });
+    rootMutation.observe(root, {
+      attributes: true,
+      attributeFilter: ["data-case-open"],
+      attributeOldValue: true,
+    });
 
     return {
       syncCaseTicks,

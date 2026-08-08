@@ -148,6 +148,7 @@ src/cases/style/shutter.css
 src/cases/style/system.css
 src/cases/transition.ts
 src/cases/transition/arrival.ts
+src/cases/transition/blades.ts
 src/cases/transition/close.ts
 src/cases/transition/flight.ts
 src/cases/transition/open.ts

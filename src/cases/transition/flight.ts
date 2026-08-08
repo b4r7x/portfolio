@@ -1,8 +1,41 @@
-function titleBounds(title: HTMLElement): DOMRect {
+export function textBounds(element: HTMLElement): DOMRect {
   const range = document.createRange();
-  range.selectNodeContents(title);
+  range.selectNodeContents(element);
   const bounds = range.getBoundingClientRect();
-  return bounds.width > 0 && bounds.height > 0 ? bounds : title.getBoundingClientRect();
+  const rect = bounds.width > 0 && bounds.height > 0
+    ? bounds
+    : element.getBoundingClientRect();
+  // The scene's journey copy motion holds an exit translate on the card body
+  // (scene/journey/copy-motion.ts EXIT_DISTANCE_PX / PIN_EXIT_DISTANCE_PX):
+  // a released band STANDS at the full offset, and a crossing decays it only
+  // over the settle tween. The rect's contract is the ENGAGED card — the
+  // close's reverse FLIP parks the clone on it whole beats later, when the
+  // engaged offset is zero — so a read taken off-window or mid-settle must
+  // shed the live offset or the clone parks beside the real title and the
+  // swap shows the difference as a terminal jump (2026-08-08). The open's
+  // takeoff pays the same correction — its clone departs from the settled
+  // point rather than a mid-settle transient, a ≤24px difference alive for
+  // one settle tween at most. Only the scene's inline writes come off, and
+  // only their translation: the chain carries no stylesheet transforms and
+  // the scene never writes scale.
+  const copy = element.closest<HTMLElement>("[data-journey-copy]");
+  if (copy === null) return rect;
+  let offsetX = 0;
+  let offsetY = 0;
+  let node: HTMLElement | null = element;
+  while (node !== null) {
+    if (node.style.transform !== "") {
+      const computed = getComputedStyle(node).transform;
+      if (computed !== "none") {
+        const matrix = new DOMMatrixReadOnly(computed);
+        offsetX += matrix.e;
+        offsetY += matrix.f;
+      }
+    }
+    if (node === copy) break;
+    node = node.parentElement;
+  }
+  return new DOMRect(rect.x - offsetX, rect.y - offsetY, rect.width, rect.height);
 }
 
 export type TitleFlight = {
@@ -108,7 +141,7 @@ export function createTitleFlight(
   source: DOMRectReadOnly,
   title: HTMLHeadingElement,
 ): TitleFlight | null {
-  const target = titleBounds(title);
+  const target = textBounds(title);
   if (target.width <= 0 || target.height <= 0 || source.width <= 0 || source.height <= 0) {
     return null;
   }
@@ -135,7 +168,7 @@ export function createTitleFlight(
     willChange: "transform",
   });
   document.body.append(element);
-  const inset = titleBounds(element);
+  const inset = textBounds(element);
   element.style.left = `${target.left - inset.left}px`;
   element.style.top = `${target.top - inset.top}px`;
   element.style.transformOrigin = `${inset.left}px ${inset.top}px`;
@@ -149,5 +182,3 @@ export function createTitleFlight(
     },
   };
 }
-
-export { titleBounds };

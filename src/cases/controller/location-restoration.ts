@@ -14,6 +14,7 @@ export type CaseLocationRestorationHandle = {
     token: number,
     quietFocus: boolean,
   ): void;
+  parkAt(returnY: number): void;
   dispose(): void;
 };
 
@@ -89,9 +90,24 @@ export function createCaseLocationRestoration(
     });
   };
 
+  // The close re-pins the landing from inside its fully-closed hold, where the
+  // scroll write is ALL that is wanted: the completion-time restore() a few
+  // beats later still owns focus and the settling frames, and supersedes
+  // anything armed here (2026-08-09). Nothing spans a frame, so the inline
+  // scroll-behavior override is handed straight back rather than parked as
+  // pending state for cancel() to unwind.
+  const parkAt = (returnY: number): void => {
+    const root = document.documentElement;
+    const scrollBehavior = root.style.scrollBehavior;
+    root.style.scrollBehavior = "auto";
+    window.scrollTo({ left: 0, top: returnY, behavior: "auto" });
+    root.style.scrollBehavior = scrollBehavior;
+  };
+
   return {
     cancel,
     restore,
+    parkAt,
     dispose(): void {
       cancel();
     },

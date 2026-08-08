@@ -1,7 +1,7 @@
 import { gsap } from "gsap";
 import { createArrivalHandler } from "./transition/arrival";
 import { createCloseHandler } from "./transition/close";
-import { titleBounds } from "./transition/flight";
+import { textBounds } from "./transition/flight";
 import { createOpenHandler } from "./transition/open";
 import { createShutterField } from "./transition/shutter";
 export type {
@@ -143,7 +143,7 @@ export function createCaseTransition(targets: CaseTransitionTargets): CaseTransi
     publish,
     setLandingTarget(title: HTMLHeadingElement): void {
       landingTitle = title;
-      landingTarget = titleBounds(title);
+      landingTarget = textBounds(title);
     },
   };
 
@@ -172,7 +172,7 @@ export function createCaseTransition(targets: CaseTransitionTargets): CaseTransi
     inspect() {
       let landingError = 0;
       if (landingTarget !== null && landingTitle !== null) {
-        const bounds = titleBounds(landingTitle);
+        const bounds = textBounds(landingTitle);
         landingError = Math.hypot(
           bounds.left + bounds.width / 2 - (landingTarget.left + landingTarget.width / 2),
           bounds.top + bounds.height / 2 - (landingTarget.top + landingTarget.height / 2),

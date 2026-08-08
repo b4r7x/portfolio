@@ -17,7 +17,7 @@ import { createCaseProjectPresentation, type CaseProjectPresentationHandle } fro
 import { findCaseTrigger, getProject, indexUrl, projectScrollPosition } from "./controller/route";
 import { createCaseRuntime, type CaseRuntimeHandle } from "./controller/runtime";
 import { createCaseShell } from "./controller/shell";
-import { readDarkOrigin, textBounds } from "./controller/title";
+import { readDarkOrigin } from "./controller/title";
 import { createCaseTransitionRequest } from "./controller/transition-request";
 import { CASE_CONTROLLER_OWNER } from "./controller/view";
 import type { CaseEnhancement, CaseEnhancementTargets } from "./enhancement/contract";
@@ -25,6 +25,7 @@ import type { CaseHandoffHandle } from "./handoff";
 import type { CaseMediaHandle } from "./media";
 import { createCaseEntry, createIndexEntry, parseHistoryState, parseRoute } from "./routing";
 import type { CaseTransitionHandle } from "./transition";
+import { textBounds } from "./transition/flight";
 export type CasePageCapabilities = {
   readonly pausePageScroll: () => void;
   readonly resumePageScroll: () => void;
@@ -606,6 +607,6 @@ export class CaseController {
   private restoreLanding(returnY: number, token: number): void {
     if (token !== this.transactionToken || this.disposed) return;
     delete document.documentElement.dataset.caseOpen;
-    this.restoration.restore(returnY, null, token, false);
+    this.restoration.parkAt(returnY);
   }
 }
