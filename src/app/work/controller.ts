@@ -102,8 +102,23 @@ export function startWorkIndex(): { dispose(): void } {
     // the fragment/history entry the document hash listener would have pushed.
     history.pushState(null, "", row.hash);
   };
+  // Regaining OS focus re-dispatches focus on the element that never lost
+  // it: the browser fires focus/focusin on the activeElement when the window
+  // returns (alt-tab, app switch), and treating that as focus travel glided
+  // the page to the focused card's beat from wherever the user had scrolled
+  // in the meantime (2026-08-08). Travel is a CHANGE of target, so a repeat
+  // of the remembered target is a window refocus and stays inert. A real
+  // departure hands focus to another element and clears the memory; a
+  // focusout with a null relatedTarget is the window blur itself and keeps
+  // it, so the paired return refocus is the one being skipped.
+  let indexFocusMemory: Element | null = null;
+  const onIndexFocusOut = (event: FocusEvent): void => {
+    if (event.relatedTarget !== null) indexFocusMemory = null;
+  };
   const onIndexFocus = (event: FocusEvent): void => {
     if (!(event.target instanceof Element)) return;
+    if (event.target === indexFocusMemory) return;
+    indexFocusMemory = event.target;
     const layer = event.target.closest<HTMLElement>(".project, .work-intro");
     if (layer === null) return;
     const geometry = measureWorkStage();
@@ -117,6 +132,7 @@ export function startWorkIndex(): { dispose(): void } {
 
   directory.addEventListener("click", onDirectoryClick);
   index.addEventListener("focusin", onIndexFocus);
+  index.addEventListener("focusout", onIndexFocusOut);
   const workDirectory = createWorkDirectory(directory, readout);
   const beatScrub = createBeatScrub(
     layers,
@@ -137,6 +153,7 @@ export function startWorkIndex(): { dispose(): void } {
       window.removeEventListener("b4r7x:webgl-fallback", onWebglFallback);
       beatScrub.dispose();
       workDirectory.dispose();
+      index.removeEventListener("focusout", onIndexFocusOut);
       index.removeEventListener("focusin", onIndexFocus);
       directory.removeEventListener("click", onDirectoryClick);
       index.replaceChildren(...indexChildren);

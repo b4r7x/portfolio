@@ -35,6 +35,10 @@ export type CaseControllerOptions = CasePageCapabilities & {
   readonly onMotion: (motion: CaseMotion) => void;
   readonly loadEnhancement: (targets: CaseEnhancementTargets) => Promise<CaseEnhancement>;
 };
+// Trailing quiet window for the mid-case anchor rebase: long enough to
+// coalesce a drag-resize into one history write, short enough that the
+// anchors are fresh before any human reaches Esc or Back.
+const REBASE_QUIET_MS = 200;
 export class CaseController {
   private readonly shell = createCaseShell({ document });
   private readonly view = this.shell.elements.view;
@@ -60,12 +64,23 @@ export class CaseController {
   private quietRestoreFocus = false;
   private releaseFocusRing: (() => void) | null = null;
   private sourceTitle: HTMLElement | null = null;
-  // The card title's rect from BEFORE data-case-open unstuck the pinned
-  // landing — the only truthful reverse-FLIP target: scroll is locked while
-  // the case is open, so this is where the card lands after restoration.
+  // The card title's rect read with the landing still PINNED — the only
+  // truthful reverse-FLIP target: data-case-open unsticks the stage, so the
+  // open measures before the attribute lands and a case→case re-anchor lifts it
+  // for the read. Scroll is locked while the case is open, so this is where the
+  // card sits once the close re-pins the landing on its return anchor.
   private sourceTitleRect: DOMRectReadOnly | null = null;
   private darkLanding = false;
   private returnY = 0;
+  // Viewport width the open (or last rebase) measured its anchors in, and
+  // whether a mid-case viewport change rebased them: every stored scroll —
+  // returnY, the history entries, the reverse-FLIP rect — is a pixel offset
+  // into ONE layout, and a width change (rotation, devtools, window resize)
+  // replaces that layout wholesale, so the stale numbers land the close whole
+  // beats away from the card (2026-08-08).
+  private caseLayoutWidth = 0;
+  private returnRebased = false;
+  private rebaseTimer = 0;
   private transactionToken = 0;
   private pageScrollPaused = false;
   private disposed = false;
@@ -153,7 +168,7 @@ export class CaseController {
         reducedMotion: options.reducedMotion,
         onDocumentClick: this.handleDocumentClick,
         onPopState: this.handlePopState,
-        onResize: this.runtime.handleResize,
+        onResize: this.handleResize,
         onReducedMotionChange: this.runtime.handleReducedMotionChange,
         onCloseClick: this.handleCloseClick,
         onDialogKeydown: this.input.handleDialogKeydown,
@@ -205,6 +220,9 @@ export class CaseController {
     this.sourceTitle = null;
     const ownsView = Reflect.get(this.view, CASE_CONTROLLER_OWNER) === this;
     completeCaseCleanup([
+      // Bare global, not window.: the cleanup contract suite replays this
+      // list under node, where only the shared timer globals exist.
+      () => clearTimeout(this.rebaseTimer),
       () => this.releaseFocusRing?.(),
       () => this.restoration.dispose(),
       () => this.transition.dispose(),
@@ -244,7 +262,11 @@ export class CaseController {
       }
     }
     event.preventDefault();
-    const savedY = this.activeProject === null ? window.scrollY : this.returnY;
+    // A first open returns the user to where they actually were, which is
+    // deliberately not the beat landing. A case→case link has no such place —
+    // the origin's anchor belongs to the origin — so the destination is
+    // anchored on its own beat instead.
+    const savedY = this.activeProject === null ? window.scrollY : this.projectScrollPosition(route.project);
     history.replaceState(createIndexEntry({ scrollY: savedY, focusProject: route.project }), "", indexUrl());
     history.pushState(createCaseEntry({ project: route.project, returnY: savedY, source: "pushed" }), "", buildProjectUrl(route.project));
     // detail 0 is a keyboard-activated link (Enter): keep the designed ring.
@@ -281,7 +303,58 @@ export class CaseController {
       this.open(route.project, returnY, findCaseTrigger(route.project), false);
       return;
     }
-    this.close(state?.kind === "index" ? state.scrollY : this.returnY, state?.kind === "index" ? state.focusProject : this.activeProject);
+    // The index entry's scrollY was written in the layout the open ran in; a
+    // mid-case viewport change rebases this.returnY onto the CURRENT layout,
+    // and the entry cannot be rewritten from under the case — the rebased
+    // anchor is the only truthful destination. The debounce below may still
+    // owe a rebase when Back arrives mid-drag, so a width mismatch settles
+    // the debt here, synchronously, before the close reads the anchors.
+    if (this.activeProject !== null && window.innerWidth !== this.caseLayoutWidth) {
+      this.rebaseReturnAnchor();
+    }
+    const returnY = this.returnRebased && this.activeProject !== null
+      ? this.returnY
+      : state?.kind === "index" ? state.scrollY : this.returnY;
+    this.close(returnY, state?.kind === "index" ? state.focusProject : this.activeProject);
+  };
+  // The runtime rebuilds the transition geometry on every resize; the return
+  // anchors additionally rebase when the WIDTH changes while a case is open.
+  // Height wobbles stay exempt on purpose: the mobile URL bar collapse fires
+  // resize constantly, and the svh-built stage is immune to it — rebasing
+  // there would trade the user's real return spot for the beat anchor on
+  // every scroll direction flip. The rebase itself rides a trailing quiet
+  // window: it rewrites history, and WebKit hard-throws past ~100
+  // replaceState calls per 30s — a continuous drag-resize clears that in two
+  // seconds if every event pays.
+  private readonly handleResize = (): void => {
+    this.runtime.handleResize();
+    if (this.activeProject === null || window.innerWidth === this.caseLayoutWidth) return;
+    window.clearTimeout(this.rebaseTimer);
+    this.rebaseTimer = window.setTimeout(this.rebaseReturnAnchor, REBASE_QUIET_MS);
+  };
+  private readonly rebaseReturnAnchor = (): void => {
+    if (this.disposed || this.activeProject === null) return;
+    if (window.innerWidth === this.caseLayoutWidth) return;
+    // A live cut owns the anchors it was built from: rebasing under it
+    // unhides the source title beneath a parked reverse-FLIP clone and
+    // re-parks the landing mid-lift. Wait the transition out instead — the
+    // popstate fallback settles the debt if a close arrives first.
+    if (this.transition.inspect().timeline !== null) {
+      window.clearTimeout(this.rebaseTimer);
+      this.rebaseTimer = window.setTimeout(this.rebaseReturnAnchor, REBASE_QUIET_MS);
+      return;
+    }
+    this.caseLayoutWidth = window.innerWidth;
+    this.anchorReturnToProject(this.activeProject);
+    this.returnRebased = true;
+    const state = parseHistoryState(history.state);
+    if (state?.kind === "case" && state.project === this.activeProject) {
+      history.replaceState(
+        createCaseEntry({ project: state.project, returnY: this.returnY, source: state.source }),
+        "",
+        buildProjectUrl(state.project),
+      );
+    }
   };
   private prePopulate(slug: ProjectSlug): void {
     if (this.activeProject !== null || !this.view.hidden
@@ -301,6 +374,8 @@ export class CaseController {
     this.handoff.reset();
     this.activeProject = slug;
     this.returnY = returnY;
+    this.caseLayoutWidth = window.innerWidth;
+    this.returnRebased = false;
     if (!this.projectPresentation.isPrepared(slug)) {
       this.projectPresentation.render(project);
     } else {
@@ -344,6 +419,7 @@ export class CaseController {
     const request = createCaseTransitionRequest({
       elements: this.shell.elements, presentation: this.presentation, content: this.caseContent,
       reducedMotion: this.options.reducedMotion.matches, immediate, sourceTitle, sourceTitleRect, darkLanding, trigger,
+      onRestoreLanding: null,
     });
     void this.transition.open(request).then((result) => {
       if (result !== "completed" || token !== this.transactionToken || this.disposed) return;
@@ -353,6 +429,7 @@ export class CaseController {
   }
   private close(returnY: number, focusProject: ProjectSlug | null): void {
     const token = this.beginTransaction();
+    this.returnRebased = false;
     // Modality belongs to the gesture that asked for this close, not to the
     // controller: consume it here so a cancelled close, or a close-click that
     // handed off instead, can never leave the ring suppressed for a later
@@ -370,13 +447,13 @@ export class CaseController {
     const request = createCaseTransitionRequest({
       elements: this.shell.elements, presentation: this.presentation, content: this.caseContent,
       reducedMotion: this.options.reducedMotion.matches, immediate: false, sourceTitle: this.sourceTitle, sourceTitleRect: this.sourceTitleRect, darkLanding: this.darkLanding, trigger: null,
+      onRestoreLanding: () => this.restoreLanding(returnY, token),
     });
     this.caseMedia.pause();
     void this.transition.close(request).then((result) => {
       if (result !== "completed" || token !== this.transactionToken || this.disposed) return;
       this.view.hidden = true;
       this.view.setAttribute("aria-hidden", "true");
-      delete document.documentElement.dataset.caseOpen;
       gsap.set(journeyCopy, { clearProps: "filter,visibility" });
       // A settled close hands the title back clean rather than parked on the
       // reverse-FLIP's autoAlpha 0; open() clears it again for the cancelled
@@ -387,9 +464,9 @@ export class CaseController {
       this.projectPresentation.releaseMedia();
       this.activeProject = null;
       this.caseContent.reset();
-      // The reverse-FLIP clone parks on the card's restored rect through the
-      // un-stick snap above; it leaves in the same tick the real title
-      // reappears, so the swap never shows a gap.
+      // The reverse-FLIP clone parks on the card's restored rect — the landing
+      // came back under the fully-closed hold — and leaves in the same tick
+      // the real title reappears, so the swap never shows a gap.
       for (const stale of document.querySelectorAll("[data-case-title-flight]")) stale.remove();
       this.sourceTitle?.style.removeProperty("visibility");
       this.sourceTitle = null;
@@ -402,10 +479,40 @@ export class CaseController {
   private settleHandoff(slug: ProjectSlug, quietFocus: boolean): void {
     const token = this.beginTransaction();
     const project = getProject(slug);
+    this.caseLayoutWidth = window.innerWidth;
+    this.returnRebased = false;
+    this.anchorReturnToProject(slug);
     history.replaceState(createIndexEntry({ scrollY: this.returnY, focusProject: slug }), "", indexUrl());
     history.pushState(createCaseEntry({ project: slug, returnY: this.returnY, source: "pushed" }), "", buildProjectUrl(slug));
-    const nameElement = this.shell.elements.actions.querySelector<HTMLElement>(".case-view__next-name");
-    const sourceBounds = nameElement === null ? null : textBounds(nameElement);
+    void settleCaseHandoff({
+      elements: this.shell.elements, transition: this.transition, motion: this.motion,
+      isCurrent: () => token === this.transactionToken && !this.disposed,
+      onSwap: () => this.performHandoffSwap(project, slug, token, quietFocus),
+    });
+  }
+  // Fired inside the arrival cut's fully-closed hold, and the sole owner of the
+  // case swap: the blades cover the DEPARTED case, so any DOM the destination
+  // paints before full cover shows in plain sight — the swap may only exist
+  // behind the closed blades (user-directed 2026-08-08, fourth round). A
+  // completed timeline has necessarily passed the hold, and a killed one
+  // resolves "cancelled" — the settlement completion never runs without this
+  // having run first.
+  private performHandoffSwap(
+    project: ReturnType<typeof getProject>,
+    slug: ProjectSlug,
+    token: number,
+    quietFocus: boolean,
+  ): void {
+    if (token !== this.transactionToken || this.disposed) return;
+    // The commit spent the outgoing surfaces — content parked at opacity 0,
+    // the overlay holding --case-handoff at 1 — and reset() is what hands
+    // them back. It runs HERE, under the closed blades, and ONLY here: left
+    // to the settlement completion it released them after the lift (the page
+    // stood empty until the blades were gone, then popped whole), and a
+    // completion-time reset also aborted any next-case commit started during
+    // the release — reset() bumps the module's async generation
+    // (2026-08-08).
+    this.handoff.reset();
     this.enhancement.close();
     this.activeProject = slug;
     this.projectPresentation.render(project);
@@ -419,10 +526,6 @@ export class CaseController {
     gsap.set(this.title, { clearProps: "transform,opacity,visibility" });
     const context = this.projectPresentation.createEnhancementContext(project, null);
     this.enhancement.open(project, context, token);
-    void settleCaseHandoff({
-      elements: this.shell.elements, handoff: this.handoff, transition: this.transition,
-      motion: this.motion, sourceTitleRect: sourceBounds, isCurrent: () => token === this.transactionToken && !this.disposed,
-    });
   }
   // Background suppression is `inert` (controller/view.ts applyBackgroundInert)
   // plus CSS visibility; the case never writes pointer-events on journey copy.
@@ -467,5 +570,42 @@ export class CaseController {
   }
   private projectScrollPosition(slug: ProjectSlug): number {
     return projectScrollPosition(slug, this.options.resolveProjectReturnPosition);
+  }
+  // A case entered from another case has no card on screen to return to, and
+  // the origin's anchor is not the destination's. The pinned work stage stays
+  // RELEASED for as long as data-case-open holds overflow:hidden on the root,
+  // so the only truthful read of the arriving card is one taken with the
+  // attribute lifted and the page already parked on that card's beat — hence
+  // the whole re-anchor runs in one synchronous block: the browser cannot paint
+  // between these writes, so none of it shows under the open case.
+  private anchorReturnToProject(slug: ProjectSlug): void {
+    const root = document.documentElement;
+    const caseOpen = root.dataset.caseOpen;
+    const scrollBehavior = root.style.scrollBehavior;
+    delete root.dataset.caseOpen;
+    root.style.scrollBehavior = "auto";
+    const returnY = this.projectScrollPosition(slug);
+    window.scrollTo({ left: 0, top: returnY, behavior: "auto" });
+    const sourceTitle = findCaseTrigger(slug)?.querySelector<HTMLElement>("h3") ?? null;
+    const sourceTitleRect = sourceTitle === null ? null : textBounds(sourceTitle);
+    const darkLanding = readDarkOrigin();
+    if (caseOpen !== undefined) root.dataset.caseOpen = caseOpen;
+    root.style.scrollBehavior = scrollBehavior;
+    this.sourceTitle?.style.removeProperty("visibility");
+    this.sourceTitle = sourceTitle;
+    this.sourceTitleRect = sourceTitleRect;
+    this.darkLanding = darkLanding;
+    this.returnY = returnY;
+  }
+  // Called from inside the close cut's fully-closed hold, and the sole owner of
+  // the attribute delete: releasing data-case-open re-pins the landing, so
+  // doing it in the close's completion block showed a stripped stage for the
+  // blades' whole lift. A completed timeline has necessarily passed the cut,
+  // and a killed one resolves "cancelled" — the completion block never runs
+  // without this having run first.
+  private restoreLanding(returnY: number, token: number): void {
+    if (token !== this.transactionToken || this.disposed) return;
+    delete document.documentElement.dataset.caseOpen;
+    this.restoration.restore(returnY, null, token, false);
   }
 }

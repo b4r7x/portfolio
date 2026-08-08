@@ -1,34 +1,31 @@
-import { CASE_REVEAL_SELECTOR, type CaseViewElements } from "./view";
-import type { CaseHandoffHandle } from "../handoff";
+import { splitCaseRevealNodes, type CaseViewElements } from "./view";
 import type { CaseTransitionHandle } from "../transition";
 import type { CaseMotionHandle } from "./motion";
 
 type CaseHandoffSettlementOptions = {
   readonly elements: CaseViewElements;
-  readonly handoff: CaseHandoffHandle;
   readonly transition: CaseTransitionHandle;
   readonly motion: CaseMotionHandle;
-  readonly sourceTitleRect: DOMRectReadOnly | null;
   readonly isCurrent: () => boolean;
+  readonly onSwap: () => void;
 };
 
 export async function settleCaseHandoff(
   options: CaseHandoffSettlementOptions,
 ): Promise<void> {
   const { elements, motion } = options;
-  const revealNodes = Array.from(
-    elements.content.querySelectorAll<HTMLElement>(CASE_REVEAL_SELECTOR),
-  );
+  const { heroPrintNodes, foldRevealNodes } = splitCaseRevealNodes(elements);
   motion.isHandoffSettling = true;
   const result = await options.transition.settleHandoff({
-    sourceTitleRect: options.sourceTitleRect,
-    initialBodyScroll: motion.bodyScroll,
     nodes: {
       content: elements.content,
       title: elements.title,
-      revealNodes,
+      meta: elements.meta,
+      heroPrintNodes,
+      foldRevealNodes,
       chromeNodes: [elements.closeButton, elements.orient],
     },
+    onSwap: options.onSwap,
     onBodyScroll: (value) => {
       motion.bodyScroll = value;
       motion.publish();
@@ -36,6 +33,10 @@ export async function settleCaseHandoff(
   });
   motion.isHandoffSettling = false;
   if (result !== "completed" || !options.isCurrent()) return;
-  options.handoff.reset();
+  // The handoff reset belongs to the covered swap (performHandoffSwap), not
+  // here: reset() bumps the module's async generation, and the settle's hold
+  // hands the state back to idle EARLY — a next-case commit started during
+  // the release would be silently aborted by a completion-time reset, eating
+  // every rapid chain of handoffs (2026-08-08).
   motion.publish();
 }

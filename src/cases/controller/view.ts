@@ -1,7 +1,28 @@
 import { completeCaseCleanup } from "./construction";
 
-export const CASE_REVEAL_SELECTOR = ".case-view__reveal:not([data-case-close])";
+const CASE_REVEAL_SELECTOR = ".case-view__reveal:not([data-case-close])";
 export const CASE_CONTROLLER_OWNER = Symbol.for("b4r7x.case-controller-owner");
+
+// ONE decomposition of the reveal set for every arrival choreography (the
+// open and the handoff settlement must print the same way): the hero blocks
+// carry the print-readout roll, the meta belongs to the pass ticker/decode
+// alone (a reveal tween re-hid it mid-pass once), and the fold takes the
+// register cut.
+export function splitCaseRevealNodes(
+  elements: CaseViewElements,
+): { heroPrintNodes: HTMLElement[]; foldRevealNodes: HTMLElement[] } {
+  const heroPrintNodes = [elements.intro, elements.why, elements.facts]
+    .filter((node) => !node.hidden);
+  const revealNodes = Array.from(
+    elements.content.querySelectorAll<HTMLElement>(CASE_REVEAL_SELECTOR),
+  );
+  return {
+    heroPrintNodes,
+    foldRevealNodes: revealNodes.filter(
+      (node) => !heroPrintNodes.includes(node) && node !== elements.meta,
+    ),
+  };
+}
 
 export function requiredElement<T extends HTMLElement>(
   document: Document,

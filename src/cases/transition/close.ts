@@ -1,4 +1,4 @@
-import { createInkRamp, createTitleFlight } from "./flight";
+import { createShutterWipe, createTitleFlight, LANDING_INK } from "./flight";
 import type { CaseTransitionRequest, CaseTransitionResult } from "./request";
 import type { ShutterFieldHandle } from "./shutter";
 
@@ -8,6 +8,7 @@ import type { ShutterFieldHandle } from "./shutter";
 // and the blades lift onto the restored landing while the title flies back
 // to its card ABOVE the cover.
 const CLOSE_DURATION = 0.8;
+const COVER_AT = 0.02;
 const COVER = 0.28;
 const COVER_STAGGER = 0.025;
 const CUT = 0.38;
@@ -51,6 +52,9 @@ export function createCloseHandler(
       // a zero-duration open never hides them, so a zero-duration close must
       // not either, or reduced motion would reopen onto a blank hero.
       if (duration === 0) {
+        if (request.onRestoreLanding !== null) {
+          current.call(request.onRestoreLanding, undefined, 0);
+        }
         current
           .to({ value: runtime.progress() }, {
             value: 0,
@@ -76,12 +80,14 @@ export function createCloseHandler(
       }
 
       // Reverse FLIP to the card's RESTORED rect (request.sourceTitleRect,
-      // measured at open before data-case-open unstuck the pinned landing):
-      // the card sits displaced whole beats away DURING the close, so its
-      // live rect is useless — scroll is locked, so the stored rect is where
-      // restoration will put it back. Fly only when that rect is on screen
-      // and the hero still names this case (a case→case handoff leaves the
-      // original card behind a different name — that close fades instead).
+      // read with data-case-open off the root): the card sits displaced whole
+      // beats away DURING the close, so its live rect is useless — the stored
+      // rect is the one it occupies at the return anchor with the landing
+      // re-pinned, which is exactly what the restore below puts back under the
+      // closed blades. Fly only when that rect is on screen and the card still
+      // names this case; a case→case handoff re-anchors onto the ARRIVING
+      // project's own card, so that close flies from that card rather than
+      // from the one the run started on.
       const sourceRect = request.sourceTitleRect;
       const onScreen = sourceRect !== null
         && sourceRect.width > 0 && sourceRect.height > 0
@@ -115,8 +121,15 @@ export function createCloseHandler(
           [field.axis]: 0,
           duration: COVER,
           ease: "power2.inOut",
-        }, 0.02 + index * COVER_STAGGER);
+        }, COVER_AT + index * COVER_STAGGER);
       });
+      // The last blade to land, not the CUT: releasing data-case-open re-pins
+      // the whole work stage, and that is a layout jump of whole beats — nothing
+      // like the opacity swaps the cut hides. It has to happen after EVERY blade
+      // has covered its column, or the sliver the last one has not reached yet
+      // shows the landing snap. The field sizes itself per pointer class, so the
+      // hold is read off the mounted panels rather than pinned to a literal.
+      const holdAt = COVER_AT + (field.panels.length - 1) * COVER_STAGGER + COVER;
 
       // Case copy leaves before the cover completes; the landing is restored
       // under the closed blades, so its return can never pop on screen.
@@ -136,7 +149,13 @@ export function createCloseHandler(
           duration: duration * 0.35,
           ease: "power2.inOut",
           stagger: 0.012,
-        }, 0)
+        }, 0);
+
+      if (request.onRestoreLanding !== null) {
+        current.call(request.onRestoreLanding, undefined, holdAt);
+      }
+
+      current
         .set(nodes.content, { opacity: 0 }, CUT)
         .set(nodes.journeyCopyNodes, { visibility: "visible" }, CUT)
         .fromTo(nodes.journeyCopyNodes, {
@@ -158,8 +177,9 @@ export function createCloseHandler(
       });
 
       // Either way the real card title stays hidden until the controller's
-      // completion block: it restores the pinned landing (one un-stick snap),
-      // removes the parked clone and unhides the card in the same tick.
+      // completion block, which removes the parked clone and unhides the card
+      // in the same tick — the landing underneath is already back, re-pinned
+      // under the fully-closed hold.
       if (flight === null) {
         current.to(nodes.title, {
           autoAlpha: 0,
@@ -167,7 +187,19 @@ export function createCloseHandler(
           ease: "power2.inOut",
         }, 0);
       } else {
-        const ink = createInkRamp(request.darkLanding);
+        // A case→case handoff re-anchors onto a card this run never opened, so
+        // unlike the open path its title was never hidden and would sit under
+        // the arriving clone. runtime.remember() at the top already captured its
+        // baseline, and the controller's completion block hands it back in the
+        // same tick it removes the parked clone.
+        sourceTitle?.style.setProperty("visibility", "hidden");
+        // The plate's base color is the PAGE ground's contrast (white on the
+        // dark case now, the landing's contrast after the restore); the wipe
+        // overlays print the blade ground's contrast wherever a blade actually
+        // covers the glyphs, frame by frame. The blades' tweens sit earlier in
+        // this timeline, so each tick the wipe reads their already-rendered
+        // rects.
+        const wipe = createShutterWipe(flight.element, field.panels, request.darkLanding);
         current
           // The clone paints from build, so the real title yields at once —
           // two coincident copies of the name double-strike the antialiasing.
@@ -176,24 +208,37 @@ export function createCloseHandler(
             ...flight.from,
             duration: FLIGHT_DURATION,
             ease: "power3.inOut",
-            onUpdate(this: gsap.core.Tween) {
-              // The ink windows are expressed against the blades, never as bare
-              // clock literals: the plate reaches the cover's ground by the CUT
-              // and swaps back across the RELEASE lift, so retuning the cut
-              // carries the ink with it. Light ground: white while the blades
-              // hold, the card's ink as the lift restores paper. Dark ground
-              // (inverted paper blades): ink under the hold, back to the card's
-              // white as the lift restores the dark landing.
-              const at = FLIGHT_AT + this.time();
-              flight.element.style.color = request.darkLanding
-                ? ink(
-                  (at - FLIGHT_AT) / (CUT - FLIGHT_AT),
-                  (at - RELEASE) / RELEASE_TRAVEL,
-                )
-                : ink(1 - (at - CUT) / (RELEASE + RELEASE_TRAVEL - CUT));
-            },
+            onUpdate: wipe.update,
             onInterrupt: () => flight.element.remove(),
           }, FLIGHT_AT);
+        if (!request.darkLanding) {
+          // The page ground flips case-dark → paper behind the fully-closed
+          // hold, so the base flips with it while every pixel of the plate is
+          // behind the blades; a dark landing keeps white on both sides.
+          current.set(flight.element, { color: LANDING_INK }, holdAt);
+        }
+        // The clone ends as the real title renders — white through difference
+        // — because the card prints through the body's difference blend, and
+        // any flat color pops against whatever the scene has behind it at the
+        // swap (2026-08-08). A DARK landing needs the blend from the RELEASE,
+        // not the park: its darkness is the scene's plate, which eases in
+        // AFTER the blades lift, so the lift opens onto still-paper ground —
+        // flat white tuned for the settled beat vanished on it for the whole
+        // transit. Difference is the one ink that is locally right against
+        // the paper blades, the paper transit, and the darkened plate alike,
+        // and it takes over exactly what the wipe was printing (ink on the
+        // paper blade), so the switch cannot show. The paper landing keeps
+        // the flat ink to the park — its ground is the synchronous CSS paper,
+        // and flat ink stays readable over the scene's glyph noise where a
+        // blended plate camouflages.
+        // will-change drops with the blend: a promoted layer forces WebKit to
+        // blend against an isolated backdrop instead of the page — the known
+        // inverted-flash class — and the in-repo difference precedent
+        // (.scroll-rail) runs unpromoted.
+        const blendAt = request.darkLanding ? RELEASE : FLIGHT_AT + FLIGHT_DURATION;
+        current
+          .call(wipe.park, undefined, blendAt)
+          .set(flight.element, { color: "#fff", mixBlendMode: "difference", willChange: "auto" }, blendAt);
       }
     }, CLOSE_DURATION);
     // Spent blades leave on COMPLETED settlement only. A cancellation already

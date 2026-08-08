@@ -18,6 +18,15 @@ async function sectionLandingError(page: import("@playwright/test").Page, sectio
   }, sectionId);
 }
 
+async function projectLandingError(page: import("@playwright/test").Page, slug: string): Promise<number> {
+  return page.evaluate((value) => {
+    const article = document.querySelector<HTMLElement>(`[data-project="${value}"]`);
+    if (article === null) return Number.POSITIVE_INFINITY;
+    const rect = article.getBoundingClientRect();
+    return Math.abs(rect.top + rect.height / 2 - innerHeight / 2);
+  }, slug);
+}
+
 test("handoff swaps destination content", async ({ page }) => {
   await page.goto("/?project=diffgazer");
   await waitForExperience(page);
@@ -51,11 +60,6 @@ test("handoff swaps destination content", async ({ page }) => {
 test("the next-case link keeps routing after WebGL context loss", async ({ page }) => {
   await page.goto("/?project=diffgazer");
   await waitForExperience(page);
-  const returnY = await page.evaluate(() => {
-    const state: unknown = history.state;
-    if (typeof state !== "object" || state === null || !("returnY" in state)) return -1;
-    return typeof state.returnY === "number" ? state.returnY : -1;
-  });
 
   await page.locator("#experience-canvas").dispatchEvent("webglcontextlost");
   await expect(page.locator("html")).toHaveAttribute("data-experience-ready", "fallback");
@@ -73,7 +77,11 @@ test("the next-case link keeps routing after WebGL context loss", async ({ page 
   await expect(page.locator("#case-view")).toBeHidden();
   expect(new URL(page.url()).searchParams.has("project")).toBe(false);
   await expect(page.locator('[data-case-trigger="splitbrief"]')).toBeFocused();
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(returnY);
+  // A case→case link anchors the destination on its OWN landing, so the close
+  // parks on the splitbrief card in one move. Restoring the origin's anchor
+  // instead dropped the index back where diffgazer was opened from and left the
+  // focused card to scroll itself into view a beat later.
+  expect(await projectLandingError(page, "splitbrief")).toBeLessThan(8);
   await page.goForward();
   await expect(page.locator("#case-title")).toHaveText("SPLITBRIEF");
 });

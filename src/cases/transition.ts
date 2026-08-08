@@ -21,7 +21,7 @@ import type {
 
 // 2026-08-06 (the cut cover): the swap is hidden because a frame RENDERS
 // inside the fully-closed hold — 0.32→0.42s on the open, 0.40→0.46s on the
-// close — not because the inversion is fast. GSAP integrates wall-clock time
+// close and the handoff arrival — not because the inversion is fast. GSAP integrates wall-clock time
 // and only smooths a frame gap past its 500ms default, so one main-thread
 // stall (font swap, GLB decode, media attach) advances the timeline by the
 // whole gap and can present the page inversion on a half-covered frame. Clamp
@@ -149,7 +149,7 @@ export function createCaseTransition(targets: CaseTransitionTargets): CaseTransi
 
   const open = createOpenHandler(runtime, shutters);
   const close = createCloseHandler(runtime, shutters);
-  const settleHandoff = createArrivalHandler(runtime);
+  const settleHandoff = createArrivalHandler(runtime, shutters);
 
   return {
     open,

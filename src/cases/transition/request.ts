@@ -4,11 +4,11 @@ export type CaseTransitionRequest = {
   readonly immediate: boolean;
   readonly entry: boolean;
   readonly sourceTitle: HTMLElement | null;
-  // Measured by the controller BEFORE data-case-open lands: the case-open
-  // overflow:hidden unsticks every pinned landing body, so any later
-  // viewport-relative read of landing content is displaced by whole beats —
-  // and the page-bg read flips once the scene runs the case dark, so the
-  // landing's paper/dark state is captured alongside.
+  // Measured by the controller with data-case-open OFF the root: the case-open
+  // overflow:hidden unsticks every pinned landing body, so any read taken under
+  // it is displaced by whole beats — and the page-bg read flips once the scene
+  // runs the case dark, so the landing's paper/dark state is captured
+  // alongside.
   readonly sourceTitleRect: DOMRectReadOnly | null;
   readonly darkLanding: boolean;
   readonly sourceMeta: HTMLElement | null;
@@ -21,6 +21,11 @@ export type CaseTransitionRequest = {
   // rather than out-racing its observer frame by frame.
   readonly onHoldOrient: (index: string, label: string) => void;
   readonly onReleaseOrient: () => void;
+  // Close only, fired inside the cut's fully-closed hold: the landing has to be
+  // re-pinned and parked on its return anchor while the blades still cover it.
+  // Null on the open — there is nothing to re-pin, the open APPLIES
+  // data-case-open rather than releasing it.
+  readonly onRestoreLanding: (() => void) | null;
 };
 
 export type CaseTransitionResult = "completed" | "cancelled";
@@ -42,14 +47,23 @@ export type CaseTransitionNodes = {
 };
 
 export type CaseArrivalTransitionRequest = {
-  readonly sourceTitleRect: DOMRectReadOnly | null;
-  readonly initialBodyScroll: number;
+  // The blades cover the DEPARTED case; the arriving one may not exist on
+  // screen before full cover, so the request carries the swap port fired
+  // inside the fully-closed hold, the persistent shell nodes whose stale
+  // transition state is stripped in the same covered beat, and the
+  // body-scroll port that snaps the spent offset out behind the blades.
+  // Nothing enters after the lift (user-directed 2026-08-08).
   readonly nodes: Readonly<{
     content: HTMLElement;
     title: HTMLHeadingElement;
-    revealNodes: readonly HTMLElement[];
+    meta: HTMLElement;
+    heroPrintNodes: readonly HTMLElement[];
+    foldRevealNodes: readonly HTMLElement[];
     chromeNodes: readonly HTMLElement[];
   }>;
+  // Fired inside the fully-closed hold: the entire swap to the arriving case —
+  // DOM, machine, scroll, focus — may only exist behind the closed blades.
+  readonly onSwap: () => void;
   readonly onBodyScroll: (value: number) => void;
 };
 

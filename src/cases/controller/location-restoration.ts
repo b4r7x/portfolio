@@ -1,3 +1,5 @@
+import { interruptEngineFlight } from "../../shared/page-scroll";
+
 type PendingScrollBehavior = Readonly<{
   root: HTMLElement;
   value: string;
@@ -71,6 +73,18 @@ export function createCaseLocationRestoration(
         pending.root.style.scrollBehavior = pending.value;
         if (target === null) return;
         options.onReadyToFocus(target, quietFocus);
+        // The close must LEAVE the page on its return anchor: focusing the
+        // card re-enters the work index's focusin correction, which glides
+        // the page to the card's beat whenever the anchor sits outside it — a
+        // whole-beat drift the user watches right after the blades lift
+        // (2026-08-08). That correction serves USER focus travel; a restored
+        // focus never needs it (a keyboard open glided into the slice before
+        // Enter, so its return anchor is already inside). Kill the glide
+        // before its first frame and re-pin unconditionally — "instant"
+        // because the inline scroll-behavior override was handed back two
+        // lines up, so "auto" would defer to the stylesheet's smooth.
+        interruptEngineFlight();
+        window.scrollTo({ left: 0, top: returnY, behavior: "instant" });
       });
     });
   };

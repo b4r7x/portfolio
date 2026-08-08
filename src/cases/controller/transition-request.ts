@@ -1,5 +1,5 @@
 import type { CasePresentationHandle } from "./presentation";
-import { CASE_REVEAL_SELECTOR, type CaseViewElements } from "./view";
+import { splitCaseRevealNodes, type CaseViewElements } from "./view";
 import type { CaseContentHandle } from "../content/controller";
 import type { CaseTransitionRequest } from "../transition";
 
@@ -13,23 +13,14 @@ type CaseTransitionRequestOptions = {
   readonly sourceTitleRect: DOMRectReadOnly | null;
   readonly darkLanding: boolean;
   readonly trigger: HTMLAnchorElement | null;
+  readonly onRestoreLanding: (() => void) | null;
 };
 
 export function createCaseTransitionRequest(
   options: CaseTransitionRequestOptions,
 ): CaseTransitionRequest {
   const { elements } = options;
-  const heroPrintNodes = [elements.intro, elements.why, elements.facts]
-    .filter((node) => !node.hidden);
-  const revealNodes = Array.from(
-    elements.content.querySelectorAll<HTMLElement>(CASE_REVEAL_SELECTOR),
-  );
-  // The meta is the press readout: its visibility belongs to the pass ticker
-  // and decode calls alone. Inside the fold set the reveal tween re-hid it
-  // mid-pass, dimming the PASS labels to illegibility.
-  const foldRevealNodes = revealNodes.filter(
-    (node) => !heroPrintNodes.includes(node) && node !== elements.meta,
-  );
+  const { heroPrintNodes, foldRevealNodes } = splitCaseRevealNodes(elements);
   const journeyCopyNodes = Array.from(
     document.querySelectorAll<HTMLElement>("main [data-journey-copy]"),
   );
@@ -60,5 +51,6 @@ export function createCaseTransitionRequest(
     onRollSourceMeta: (node) => options.presentation.rollSourceMeta(node),
     onHoldOrient: (index, label) => options.content.holdOrient(index, label),
     onReleaseOrient: () => options.content.releaseOrient(),
+    onRestoreLanding: options.onRestoreLanding,
   };
 }

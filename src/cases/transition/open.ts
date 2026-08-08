@@ -1,4 +1,4 @@
-import { createInkRamp, createTitleFlight } from "./flight";
+import { createShutterWipe, createTitleFlight, LANDING_INK } from "./flight";
 import type { CaseTransitionRequest, CaseTransitionResult } from "./request";
 import type { ShutterFieldHandle } from "./shutter";
 
@@ -297,8 +297,18 @@ export function createOpenHandler(
         // pre-arm for the whole flight and restores whatever its observer
         // resolved underneath, so nothing here writes those nodes.
         request.onHoldOrient("fig. 01", "locking");
-        const ink = createInkRamp(request.darkLanding);
-        flight.element.style.color = ink(0);
+        // Base = the PAGE ground's contrast: the landing's ink (or white on a
+        // dark beat) at takeoff, flipped to the case white behind the fully-
+        // closed hold once the inversion has crossed. The wipe overlays print
+        // the blade ground's contrast wherever a blade actually covers the
+        // glyphs, frame by frame — the blades' tweens sit earlier in this
+        // timeline, so each tick the wipe reads their already-rendered rects.
+        flight.element.style.color = request.darkLanding ? "#fff" : LANDING_INK;
+        const wipe = createShutterWipe(flight.element, field.panels, request.darkLanding);
+        const holdAt = SLAM_AT + (field.panels.length - 1) * SLAM_STAGGER + SLAM;
+        if (!request.darkLanding) {
+          current.set(flight.element, { color: "#fff" }, holdAt);
+        }
         const figLock = createFigLock(nodes.figFrame);
         current
           .set(nodes.title, { opacity: 0 }, 0)
@@ -329,14 +339,7 @@ export function createOpenHandler(
             scaleY: 1,
             duration: FLIGHT_DURATION,
             ease: "power3.inOut",
-            onUpdate(this: gsap.core.Tween) {
-              // Ink keyed to the COVER (done by CUT) and, on inverted blades,
-              // to the RELEASE uncovering the black page.
-              flight.element.style.color = ink(
-                this.time() / (CUT - FLIGHT_START + 0.08),
-                (FLIGHT_START + this.time() - RELEASE) / 0.18,
-              );
-            },
+            onUpdate: wipe.update,
             onInterrupt: () => flight.element.remove(),
           }, FLIGHT_START)
           // The landing swap rides zero-duration tweens, not only the call:
@@ -371,12 +374,15 @@ export function createOpenHandler(
       const metaFinal = nodes.meta.textContent ?? "";
       // A cancelled open must not strand a pass label as the meta's
       // textContent — the next same-project open would capture it as final —
-      // nor leave the readout held on a flight that never landed. Killing this
-      // timeline fires its own onInterrupt (not its children's), so this is the
-      // one seam that covers every abandonment.
+      // nor leave the readout held on a flight that never landed, nor park
+      // the figLock crosshair in the frame (its own tween onInterrupts never
+      // fire on a parent kill). Killing this timeline fires its own
+      // onInterrupt (not its children's), so this is the one seam that
+      // covers every abandonment.
       current.eventCallback("onInterrupt", () => {
         nodes.meta.textContent = metaFinal;
         request.onReleaseOrient();
+        for (const stale of nodes.figFrame.querySelectorAll("[data-case-fig-lock]")) stale.remove();
       });
       const narrow = window.matchMedia("(max-width: 52rem)").matches;
       const passes = request.entry ? PASSES_ENTRY : narrow ? PASSES_NARROW : PASSES;

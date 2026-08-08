@@ -12,6 +12,10 @@ import type { MobileDockingLayout } from "./mobile-docking";
 
 export const CASE_SETTLE = 0.3;
 
+// One state unit spans a whole journey beat, so this is sub-pixel: it exists to
+// ignore float noise in the published position, not real movement.
+const SEED_EPSILON = 1e-3;
+
 type ThreadState = (typeof STATES)[number];
 
 type ThreadTransition = {
@@ -53,7 +57,7 @@ function journeyStage(
 }
 
 export class ThreadTransitionResolver {
-  private caseSeed: { from: number; to: number; rawMix: number } | null = null;
+  private caseSeed: { from: number; to: number; rawMix: number; position: number } | null = null;
   private readonly poseResolver: ThreadPoseResolver;
   private readonly handoffPoseCarrier = { x: 0, y: 0, scale: 1 };
   private readonly casePoseCarrier = { x: 0, y: 0, scale: 1 };
@@ -94,20 +98,37 @@ export class ThreadTransitionResolver {
       journeyTo,
     } = resolvedFrame;
     const caseActive = frame.caseView.kind === "case";
-    if (!caseActive) {
-      this.caseSeed = null;
-    } else if (this.caseSeed === null) {
-      this.caseSeed = {
-        from: journeyFrom,
-        to: journeyTo,
-        rawMix: clamp(clampedPosition - journeyFrom),
-      };
-    }
     const CASE_TRAVEL_END = 0.75;
     const caseProgress = caseActive ? clamp(frame.caseView.progress) : 0;
     const caseHandoff = caseActive ? frame.caseView.handoff : null;
     const handoffP = caseHandoff !== null ? clamp(caseHandoff.progress) : 0;
     const handoffLive = caseHandoff !== null && handoffP > 0;
+    // The seed is where the case DEPARTED from, and the departure point moves:
+    // a case→case handoff never leaves case-active, yet the controller re-parks
+    // the page on the arriving project's beat, so a seed keyed only on "the
+    // first case-active frame" spends the whole close converging on the beat
+    // the run started at and discharges the difference — a whole band of pose
+    // and the paper/ink inversion with it — in the single frame the index
+    // resolution takes over. Key it on the position it was taken at instead;
+    // an arrival in flight owns the blend, so defer the re-seed until it ends.
+    // Re-seeding mid-case cannot show, but not because of the mix: every
+    // position jump a case makes lands inside a cut's fully-closed hold
+    // (close.ts restores the landing at its holdAt, the arrival swaps there
+    // too), so the frame that discharges the seed difference is never
+    // presented uncovered.
+    const seedStale = this.caseSeed !== null
+      && !handoffLive
+      && Math.abs(clampedPosition - this.caseSeed.position) > SEED_EPSILON;
+    if (!caseActive) {
+      this.caseSeed = null;
+    } else if (this.caseSeed === null || seedStale) {
+      this.caseSeed = {
+        from: journeyFrom,
+        to: journeyTo,
+        rawMix: clamp(clampedPosition - journeyFrom),
+        position: clampedPosition,
+      };
+    }
     const seed = this.caseSeed;
     const seedDominant01 = seed !== null && seed.rawMix >= 0.5 ? 1 : 0;
     const travelMode = handoffLive

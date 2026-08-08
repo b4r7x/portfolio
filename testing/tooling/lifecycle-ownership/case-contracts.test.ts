@@ -156,7 +156,12 @@ describe("cross-domain contract ownership", () => {
       "src/cases/controller/transition-request.ts",
       "createCaseTransitionRequest",
     );
-    expect(request).toContain("elements.content.querySelectorAll");
+    // The reveal split lives in ONE seam both the open request and the
+    // handoff settlement build from; the fresh-per-call DOM query moved
+    // there with it.
+    expect(request).toContain("splitCaseRevealNodes(elements)");
+    expect(functionText("src/cases/controller/view.ts", "splitCaseRevealNodes"))
+      .toContain("elements.content.querySelectorAll");
     expect(request).toContain("document.querySelectorAll");
     expect(request).toMatch(/heroPrintNodes[\s\S]*foldRevealNodes[\s\S]*journeyCopyNodes[\s\S]*chromeNodes/u);
     expect(request).toMatch(/options\.trigger\s+\?\.querySelector<HTMLElement>\("\.project__meta"\)/u);
@@ -167,8 +172,16 @@ describe("cross-domain contract ownership", () => {
   test("case transaction completions reject stale tokens", () => {
     const settle = classMethodBody("src/cases/controller.ts", "CaseController", "settleHandoff");
     expect(settle).toContain("token === this.transactionToken && !this.disposed");
+    // The swap itself is a deferred completion — fired from inside the cut's
+    // hold — so it carries its own stale-token rejection.
+    const swap = classMethodBody("src/cases/controller.ts", "CaseController", "performHandoffSwap");
+    expect(swap).toContain("token !== this.transactionToken || this.disposed");
+    // The handoff reset lives in the covered swap and ONLY there: a
+    // completion-time reset aborted any next-case commit started during the
+    // release (the reset bumps the module's async generation).
     const settlement = functionText("src/cases/controller/handoff-settlement.ts", "settleCaseHandoff");
-    expect(settlement).toContain("options.handoff.reset()");
+    expect(settlement).not.toContain("options.handoff.reset()");
+    expect(swap).toContain("this.handoff.reset()");
     const transition = functionText("src/cases/transition.ts", "createCaseTransition");
     expect(transition).toContain("if (active?.token !== currentToken) return");
     expect(transition).toContain('current?.resolve("cancelled")');
@@ -189,8 +202,8 @@ describe("cross-domain contract ownership", () => {
     expect(measure).toContain("fig.top + view.scrollTop");
     expect(measure).toContain("new DOMRectReadOnly");
 
-    const settle = classMethodBody("src/cases/controller.ts", "CaseController", "settleHandoff");
-    expectOrdered(settle, [
+    const swap = classMethodBody("src/cases/controller.ts", "CaseController", "performHandoffSwap");
+    expectOrdered(swap, [
       "this.enhancement.close()",
       "this.projectPresentation.render(project)",
       "this.projectPresentation.attachMedia(project)",
