@@ -279,7 +279,7 @@ export const agentSkillsProject = {
       {
         label: "05 / handoff",
         title: "The pipeline moves out",
-        detail: "nuke-audit and nuke-fix outgrew the toolbox and now live in nuke-skills — project 04, the next stop on this page.",
+        detail: "The audit → fix machinery outgrew the toolbox and hardened into the nuke-skills pipeline — project 04, the next stop on this page.",
       },
     ],
     decisions: [

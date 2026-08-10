@@ -111,11 +111,13 @@ test("splitbrief renders a live system map and hides the findings registry", asy
   await expect(page.locator("#case-registry")).toBeHidden();
 });
 
+// 2026-08-10 (data refresh): nuke-skills 4.2 is 25 skills plus the
+// constitution — the registry grows from 10 to 26 rows.
 test("nuke-skills shows the skill registry and the install line", async ({ page }) => {
   await page.goto("/?project=nuke-skills");
   await waitForExperience(page);
 
-  await expect(page.locator("#case-registry-list [data-registry-row]")).toHaveCount(10);
+  await expect(page.locator("#case-registry-list [data-registry-row]")).toHaveCount(26);
   await expect(page.locator(".case-view__install-code")).toHaveText("npx skills add b4r7x/nuke-skills");
 });
 

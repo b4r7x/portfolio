@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://b4r7x.github.io/portfolio/sitemap.xml
+Sitemap: https://b4r7.dev/sitemap.xml
