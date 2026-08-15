@@ -14,10 +14,10 @@ export const nukeSkillsProject = {
       chromeMode: "ascii mark",
     },
     href: "https://github.com/b4r7x/nuke-skills",
-    intro: "Twenty-five agent skills and one constitution: a spec → exec → verify pipeline, self-contained loops for debugging, tests, prompts and performance, and six disciplines that change how a session thinks and talks. Every finding needs evidence and has to survive a skeptic pass.",
+    intro: "Twenty-six agent skills and one constitution: a spec → exec → verify pipeline, self-contained loops for debugging, tests, prompts and performance, six disciplines that change how a session thinks and talks, and an everyday layer for the work nobody explicitly invokes. Every finding needs evidence and has to survive a skeptic pass.",
     why: "+ why: the bet — a cheap model following a strict protocol beats an expensive model working from intuition",
     facts: [
-      ["System", "25 skills plus an always-on constitution"],
+      ["System", "26 skills plus an always-on constitution"],
       ["Rule", "No confidence without traceable evidence"],
       ["Install", "npx skills add b4r7x/nuke-skills"],
     ],
@@ -29,7 +29,7 @@ export const nukeSkillsProject = {
     },
     registry: {
       kind: "skills",
-      eyebrow: "Registry / 25 skills, one constitution",
+      eyebrow: "Registry / 26 skills, one constitution",
       heading: "The kit.",
       caption: "Repository skills / one-line contracts",
       note: "npx skills add b4r7x/nuke-skills",
@@ -187,6 +187,13 @@ export const nukeSkillsProject = {
           title: "The discipline under every ceremony: think, build, ship.",
           locus: "loop",
           fields: [{ label: "Contract", body: "THINK sets done-criteria and at least two shapes; BUILD follows the house idiom; SHIP runs the gates and a fresh validator. Nothing leaves the session unreviewed." }],
+        },
+        {
+          tag: "DAILY",
+          head: "nuke-sprint",
+          title: "The deliberate lane: research, gated plan, solo build, fresh review — the pipeline in miniature.",
+          locus: "loop",
+          fields: [{ label: "Contract", body: "A reuse sweep runs before any new code, the plan stops for approval by default, and the validator must load the printed review roster and close with a fit verdict." }],
         },
         {
           tag: "DAILY",
