@@ -1,11 +1,14 @@
 .work {
   position: relative;
   /* Floor only — the live height is the ONE pinned stage container (100svh
-     + 5x110svh of travel on desktop, 5x130svh on mobile; the intro is beat
-     0), holding the total 650svh/750svh budget the 150svh intro + 4-beat
-     stage used to add up to. The floor covers the static fallback layout. */
+     + 5x215svh of travel on both profiles; the intro is beat 0), holding the
+     total 1175svh budget. The floor covers the static fallback layout. */
   min-height: 564svh;
-  padding: 0 var(--edge);
+  /* The right bay is the section rail's column: the even project cards are
+     right-anchored (grid-column 8 / span 5, justify-self: end) and may never
+     cross the rail, so the section reserves the gutter instead of letting the
+     cards discover it. */
+  padding: 0 calc(var(--edge) + var(--section-rail-gutter)) 0 var(--edge);
 }
 
 /* Work-intro copy (N6 lineage): the copy pins below the fixed header — the
@@ -44,30 +47,60 @@
   position: relative;
   grid-column: 1 / span 5;
   display: grid;
-  /* Capped so the hairlines and the sliding ink bar always end clear of the
-     organism on the right — no rule or rectangle edge may meet the object. */
+  /* Capped so the hairlines, the leaders and the sliding plate always end
+     clear of the organism on the right — no rule or rectangle edge may meet
+     the object. The cap is also the density contract the work-index status
+     band asserts (testing/e2e/glyph-contour/journey.spec.ts): widening it
+     walks the status column into organism ink. */
   max-width: min(36rem, 42vw);
   margin-top: clamp(2rem, 3.5vw, 3rem);
-  border-top: 1px solid currentColor;
+  /* 28% / 18% ink hairlines, the two weights of the table of contents
+     re-expressed through currentColor so they hold under the copy group's
+     difference blend. */
+  border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent);
 }
 
-/* The active-row highlight. Inside the difference-blended copy group a #fff
-   fill reads as ink on paper and stays white on dark; the active row's text
-   flips to #000 so it inverts to paper on the bar. One shared bar slides
-   between rows via --active-y/--active-h set on hover/focus. */
+/* One shared press plate, measured onto the hot row and slid between rows.
+   Plate polarity is ONE derivation with two sources of the same rendered
+   result (2026-08-18, resize polarity). While the Troika copy is live the
+   group composites through mix-blend-mode: difference (app/document.css,
+   gated on html[data-webgl-copy-ready="true"]), and the polarity-correct
+   source pair is #fff plate / #000 type — difference re-renders it as an ink
+   slab with paper type over the paper beat, and a white slab over organism
+   ink where a charcoal slab would dissolve. Without the blend — the pre-ready
+   window on every load, and any session whose Troika build failed (a mobile
+   load resized to desktop stays there for good) — that same literal pair
+   painted a WHITE slab on the paper beat, so the unblended state derives the
+   identical rendered result from the live scene tokens instead: --page-fg
+   slab, --page-bg type, both re-published on every seam crossing by
+   scene/experience/frame-publication.ts. Never hand-set a third color pair
+   here — polarity must stay a pure function of the copy-blend seam. */
+.work-directory {
+  --plate-ink: var(--page-fg);
+  --plate-type: var(--page-bg);
+}
+
+html[data-webgl-copy-ready="true"] .work-directory {
+  --plate-ink: #fff;
+  --plate-type: #000;
+}
+
 .work-directory__bar {
   position: absolute;
-  left: 0;
-  right: 0;
+  /* Bleeds past both ends so the plate reads as a struck band rather than a
+     boxed row. */
+  left: -0.625rem;
+  right: -0.625rem;
   top: 0;
   z-index: 0;
   height: var(--active-h, 0px);
   transform: translateY(var(--active-y, 0px));
-  background: #fff;
+  background: var(--plate-ink);
   opacity: 0;
   pointer-events: none;
   transition:
     transform var(--motion-structural),
+    height var(--motion-structural),
     opacity var(--motion-ink);
 }
 
@@ -75,30 +108,70 @@
   opacity: 1;
 }
 
+/* Table-of-contents row: index | name | leader | status on one baseline. A
+   wrapping flex line, not grid tracks, because the row has to degrade one row
+   at a time. The list is five of twelve columns — 256px wide at 833px — and
+   the longest status ("ONGOING / WORK IN PROGRESS") cannot share that line
+   with its name at any legible size: 16px index + 92px name + 42px gaps leave
+   it 98px of a 141px string. Wrapping gives that one status its own line,
+   still right-aligned, under a leader that now runs the full measure; grid
+   tracks could only squeeze the leader to nothing and stack the status inside
+   its own column. */
 .work-directory a {
   position: relative;
   z-index: 1;
-  display: grid;
-  grid-template-columns: clamp(2.1rem, 2.8vw, 2.9rem) 1fr;
-  column-gap: clamp(0.85rem, 1.5vw, 1.35rem);
-  align-items: start;
-  padding: clamp(0.9rem, 1.55vw, 1.45rem) clamp(0.55rem, 1vw, 0.9rem);
-  border-bottom: 1px solid currentColor;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.875rem;
+  row-gap: 0.2rem;
+  align-items: baseline;
+  padding: clamp(0.6875rem, 1.5svh, 1.125rem) 0.25rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   color: inherit;
   text-decoration: none;
+  opacity: var(--row-enter, 1);
+}
+
+/* Entrance. --beat is the per-beat scrub the work stage already publishes
+   (app/work/beat-scrub.ts); the scene owns the copy group's ink
+   (scene/journey/controller.ts) and must stay its only writer, so the rows only
+   multiply their own presence inside it. The field window here mirrors
+   app/work/directory.ts enterAt(), so the two must change together; the row
+   stagger arrives already resolved from directory.ts — each row's --row-start
+   (0.55/n apart, REVERSE DOM order: the last row lands first) and the shared
+   --row-span — the same one-owner idiom as the heading's --char-step. Ink
+   alone (2026-08-18 ink-only reveals: no slide-in text anywhere): the 18px
+   rise is deleted, the opacity ramp keeps the exact same thresholds, and the
+   rows' mono columns print through the house decode on the same thresholds.
+   Dropping --beat (reduced motion stops the scrub) resolves everything through
+   the var fallback. */
+.work-intro__copy {
+  --field-enter: clamp(0, calc((var(--beat, 1) - 0.18) / 0.1), 1);
+}
+
+.work-directory a {
+  --row-enter: clamp(
+    0,
+    calc((var(--field-enter) - var(--row-start, 0)) / var(--row-span, 1)),
+    1
+  );
 }
 
 .work-directory__index {
   position: relative;
-  font: 0.62rem / 1 var(--mono);
-  letter-spacing: 0.06em;
-  opacity: 0.5;
-  transform: translateY(0.35em);
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  opacity: 0.72;
 }
 
 /* Staged-diff marker: "+" arms the row number on .is-active. Absolutely
-   positioned in the link's padding so the grid columns never move; the empty
-   alt keeps it out of the link's accessible name, which must not flap. */
+   positioned so the row's columns never move — it hangs past the row's own
+   0.25rem padding and paints in the plate's left bleed
+   (.work-directory__bar, -0.625rem), so the bleed and the row padding have to
+   stay in step or the glyph lands in the section gutter. The empty alt keeps
+   it out of the link's accessible name, which must not flap. */
 .work-directory__index::before {
   content: "+" / "";
   position: absolute;
@@ -111,80 +184,109 @@
   opacity: 1;
 }
 
-/* TOC row (C2): name, dotted leader, status on one baseline — the directory
-   reads as a table of contents indexing into the case files below. */
-.work-directory__entry {
-  display: flex;
-  /* Wrap only when name + status outgrow the row (832–1000px): the status
-     drops to its own line, still flush right, instead of bleeding past the
-     hairline's end. */
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 1rem;
-  min-width: 0;
+.work-directory__name {
+  font-weight: 520;
+  font-size: clamp(1.05rem, 1.85vw, 1.85rem);
+  line-height: 1;
+  letter-spacing: -0.028em;
+  white-space: nowrap;
 }
 
-/* Dots live in a background, not a dotted border, so .is-active can march
-   them via background-position (staged-diff arming). Height matches the old
-   1px border box exactly — the row's geometry must not move. */
+/* Dots live in a background, not a dotted border, so .is-active can step them
+   by phase instead of animating anything. Height matches the old 1px border
+   box exactly — the row's geometry must not move. align-self:baseline seats
+   the empty 1px box on the row's shared baseline (a box with no baseline
+   synthesizes one from its bottom border edge), and the lift is the optical
+   seat under the name's x-height. */
 .work-directory__leader {
-  --leader-ink: color-mix(in srgb, currentColor 40%, transparent);
-  flex: 1 1 auto;
-  align-self: center;
+  --leader-ink: color-mix(in srgb, currentColor 45%, transparent);
+  align-self: baseline;
+  /* The only item that may grow, so the rail absorbs the row's slack. Two dots
+     is its floor: narrower than that it reads as a gap rather than a leader,
+     and the status is better off taking the next line. */
+  flex: 1;
+  min-width: 0.5rem;
+  overflow: hidden;
   height: 1px;
   background-image: linear-gradient(90deg, var(--leader-ink) 0 1px, transparent 1px);
   background-size: 4px 1px;
-  transform: translateY(-0.15em);
-}
-
-.work-directory__name {
-  font-weight: 480;
-  font-size: clamp(2.05rem, 3.5vw, 3.3rem);
-  line-height: 0.9;
-  letter-spacing: -0.05em;
+  transform: translateY(-0.25em);
 }
 
 .work-directory__status {
-  flex: none;
-  margin-left: auto;
-  font: 0.6rem / 1.3 var(--mono);
-  letter-spacing: 0.05em;
+  font-family: var(--mono);
+  /* The floor and the tracking are set by the narrow desktop band: at 833px
+     they are what still leave the three shorter rows a readable leader on a
+     256px list. It is never nowrap — a wrap inside the status itself is the
+     last defence against a string wider than the whole row. */
+  font-size: clamp(0.5rem, 0.78vw, 0.6875rem);
+  line-height: 1.35;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   text-align: right;
-  opacity: 0.5;
+  /* Holds the status against the right edge on the line it wraps to, where
+     there is no leader left to push it there. */
+  margin-left: auto;
+  opacity: 0.72;
 }
 
-/* Active row sits on the ink bar: flip text to #000 so difference inverts it
-   back to paper (paper theme) / black (dark theme). Driven only by .is-active,
-   which JS pairs with the visible bar and never sets on a coarse pointer, so a
-   tap can't invert row text with no bar behind it. */
+/* The hot row: the plate takes 300ms to arrive, the type inverts at the instant
+   of intent. That asymmetry IS the press — never add a transition here.
+   --plate-type is #000 under difference (inverting back to paper on the plate)
+   and the literal page ground when the blend is off. */
 .work-directory a.is-active .work-directory__name {
-  color: #000;
+  color: var(--plate-type);
 }
 
 .work-directory a.is-active .work-directory__index,
 .work-directory a.is-active .work-directory__status {
-  color: #000;
+  color: var(--plate-type);
   opacity: 0.62;
 }
 
+/* One half-period step, instant: the dot pattern notches rather than slides. */
 .work-directory a.is-active .work-directory__leader {
-  --leader-ink: color-mix(in srgb, #000 40%, transparent);
-  animation: work-leader-march 600ms linear infinite;
+  --leader-ink: color-mix(in srgb, var(--plate-type) 45%, transparent);
+  background-position-x: 2px;
 }
 
-/* One 4px period per cycle — the dots crawl toward the status while the row
-   is armed; seamless loop because the shift equals the pattern period. */
-@keyframes work-leader-march {
-  to {
-    background-position-x: 4px;
-  }
-}
-
-/* The inverted ink bar is the focus indicator (rows are script-rendered, so it
-   is always present when a row can be focused). */
+/* The inverted plate is the focus indicator (rows are script-rendered, so it is
+   always present when a row can be focused). */
 .work-directory a:focus-visible {
   outline: none;
+}
+
+/* The heading owns its own glyphs (app/work/heading.ts), so index.html marks it
+   [data-dom-glyphs] to stay out of the Troika copy mask. The shared
+   [data-dom-glyphs] rule (app/journey/contact.css) pins white-space:nowrap for
+   the contact glyph layer; this heading must keep wrapping at its measure, and
+   only an id selector outranks that attribute selector. */
+#work-title {
+  white-space: normal;
+}
+
+/* Per-character entrance: char i completes at step*i + span, un-blurring from
+   7px in place — ink and focus only, no travel (2026-08-18 ink-only reveals:
+   the 0.36em rise is deleted with the other text slides). --char-step /
+   --char-span arrive already resolved from heading.ts because calc() may only
+   divide by a bare number token. */
+.work-heading__word {
+  display: inline-block;
+  /* Every character is its own atomic inline-block, so the line breaker sees a
+     wrap opportunity in each gap between them; nowrap confines breaking to the
+     real text node between the words. */
+  white-space: nowrap;
+}
+
+.work-heading__char {
+  --char-enter: clamp(
+    0,
+    calc((var(--field-enter, 1) - var(--char-step, 0) * var(--i, 0)) / var(--char-span, 1)),
+    1
+  );
+  display: inline-block;
+  opacity: var(--char-enter);
+  filter: blur(calc(7px * (1 - var(--char-enter))));
 }
 
 .work-readout {
@@ -211,20 +313,19 @@
   opacity: 0.9;
 }
 
+/* Caption arrives by ink alone (2026-08-18 ink-only reveals): it is a sentence,
+   so it fades where it stands — the 0.4rem rise went with the other text
+   slides — while the glyph line beside it keeps the decode. */
 .work-readout__caption {
   max-width: 26rem;
   font: 0.78rem / 1.5 var(--mono);
   letter-spacing: 0.015em;
   opacity: 0;
-  transform: translateY(0.4rem);
-  transition:
-    opacity var(--motion-ink),
-    transform var(--motion-structural);
+  transition: opacity var(--motion-ink);
 }
 
 .work-readout[data-active="true"] .work-readout__caption {
   opacity: 0.55;
-  transform: none;
 }
 
 .project-index {
@@ -241,13 +342,16 @@
    viewport between beats. The pin stays ON the blended body itself — a
    sticky wrapper above it would open a stacking context and isolate the
    difference blend (the .work-intro__copy lesson). Height = one viewport
-   + 5x110svh of travel. Gated on the live experience: no-JS, WebGL fallback and reduced motion
+   + 5x215svh of travel, one number for both profiles: the 215svh slice gives
+   each beat a ~137svh fully-inked hold between its copy-free transits, so a
+   composition stands still long enough to be read instead of arriving and
+   leaving in one gesture. Gated on the live experience: no-JS, WebGL fallback and reduced motion
    read the plain stacked sections (all copy present, no empty stage). */
 @media (prefers-reduced-motion: no-preference) {
   html[data-experience-ready="true"] .project-index {
     display: grid;
     grid-template-columns: 100%;
-    grid-template-rows: 650svh;
+    grid-template-rows: 1175svh;
   }
 
   /* Stacked layers: every layer spans the whole container, so the shell

@@ -1,18 +1,17 @@
 @media (max-width: 52rem) {
-  /* Sequenced entrance: each block fades and rises in reading order once the
-     run reaches "printing" (never when WebGL has fallen back to the static
-     hero). Delays are pulled in so the last block's 0.65s rise ends by the
-     reveal fade's close (printAt 4.75 + 0.80s = revealAt 4.95 + 0.6s) — the
-     copy never slides after it is fully inked. Both pre-print states stay
-     staged so the copy holds behind the deer assembly. */
+  /* Sequenced entrance: each block fades in, in reading order, once the run
+     reaches "printing" (never when WebGL has fallen back to the static hero).
+     Ink alone (2026-08-18 ink-only reveals: no slide-in text anywhere) —
+     the 1.4rem rise is deleted, the per-line delays are untouched, so the
+     stagger rhythm reads exactly as before. Both pre-print states stay staged
+     so the copy holds behind the deer assembly. */
   html:not([data-experience-ready="fallback"])[data-intro-state="armed"] .hero-copy > *,
   html:not([data-experience-ready="fallback"])[data-intro-state="storm"] .hero-copy > * {
     opacity: 0;
-    transform: translateY(1.4rem);
   }
 
   .hero-copy > * {
-    transition: opacity 0.55s ease, transform 0.65s cubic-bezier(0.2, 0.7, 0.2, 1);
+    transition: opacity 0.55s ease;
   }
 
   .hero-copy > :nth-child(2) {
@@ -29,15 +28,6 @@
 
   .hero-copy > :nth-child(5) {
     transition-delay: 0.15s;
-  }
-
-  /* The column-glide (global .chapter-copy--hero > *) re-anchors to mobile's
-     shorter print→reveal gap: revealAt 4.95 − printAt 4.75 = 0.20s, so the
-     0.55s glide ends at 0.75s, inside the 0.6s fade's close (0.80s). The global
-     0.59s delay would land it 0.34s after full ink here. */
-  html[data-intro-state="printing"] .chapter-copy--hero > *,
-  html[data-intro-state="settled"] .chapter-copy--hero > * {
-    transition-delay: 0.2s;
   }
 
   /* Pinned about beat: the deer→organism morph is
@@ -151,8 +141,13 @@
     margin-top: 1.6rem;
   }
 
+  /* Padding only — the 2.75rem floor from chapter-copy.css stands (2026-08-17).
+     Tightening the box to 2.2rem here left the four previews 35px tall on every
+     phone, the only sub-44 target on the landing, and the 24px spacing
+     exception is not a licence to ship one (the case rail's own rule,
+     cases/style/shell/rail.css). The floor costs the beat 17.6px across the two
+     rows, which the band below has to spare at every phone height measured. */
   .material-switcher button {
-    min-height: 2.2rem;
     padding: 0.45rem 0.7rem;
   }
 }

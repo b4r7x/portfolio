@@ -3,6 +3,8 @@ import type { FloatTargetTexture } from "../targets";
 import { damp } from "../../scalar-math";
 import { lerp } from "./material-transition";
 import {
+  MOBILE_ACCENT_SCALE,
+  MOBILE_ACCENT_STATES,
   MOBILE_SCALES,
   MOBILE_Y_OFFSETS,
   WORK_INDEX_BAND_GAP_PX,
@@ -37,20 +39,30 @@ const CLEARANCE_RISE_EASE = 4;
 // On short viewports the copy bottom leaves less room than the machine
 // envelope needs; the old guaranteed-band floor raised the clear line OVER
 // the copy instead (2026-07-27: machine over the directory rows / below the
-// fold). The machine scales to the remaining band, but a full contain-fit
-// read as cramped ("nasrane") — the user directed a larger presence with a
-// LIGHT crop instead (2026-07-27): only the top BAND_VISIBLE_SHARE of the
-// envelope must fit above the fold, the rest may hang below it. The top
-// always clears the copy via the push/seat; only the bottom crops.
+// fold). These size the machine against the BAND only — how much of the room
+// the copy leaves it may claim — shrinking as far as MIN_BAND_FIT to reach it.
+// BAND_VISIBLE_SHARE is how much of the envelope must clear the fold for the
+// DRAWN figure to seat whole (2026-08-17). stateTop is a rotation-safe outer
+// radius — a max over hypot(y, z) — and the rank window discards the sparse
+// shell inside it, so the figure that actually inks is about four fifths of
+// the envelope. The earlier 0.55 asked for less than the figure and every
+// viewport short enough to engage the fit sliced the object at the bottom
+// edge mid-body; that arbitrary crop is what made a designed object read as a
+// smudge on the phone. The top still clears the copy via the push/seat.
+// PROMINENCE is a separate lever and lands after this one (2026-08-17): the
+// mobile accent multiplies the FITTED result, because a factor inside the
+// scale this fit measures is solved back out — envelopePx below is derived
+// from that very scale.
 const BAND_MARGIN_PX = 24;
-const BAND_VISIBLE_SHARE = 0.55;
+const BAND_VISIBLE_SHARE = 0.8;
 const MIN_BAND_FIT = 0.5;
-// The base mobile scales were calibrated for the old free-floating layout
-// and read as undersized inside the band (2026-07-27, "to nadal jest za
-// małe"): the machine now GROWS toward the band as well, up to this factor
-// over its base scale — the push still clears the copy, the excess crops
-// below the fold.
 const MAX_BAND_FILL = 1.5;
+
+// A posed side already carries its own footprint lever (JOURNEY_MOBILE_FILL),
+// so the accent applies only where the base mobile scale does.
+function accentScale(stateIndex: number, posed: boolean): number {
+  return posed || !MOBILE_ACCENT_STATES.includes(stateIndex) ? 1 : MOBILE_ACCENT_SCALE;
+}
 
 export type ThreadPlacementFrame = {
   from: ThreadState;
@@ -80,6 +92,7 @@ export class ThreadPlacement {
   private readonly geometryBounds: ThreadGeometryBounds;
   private appliedPush = 0;
   private appliedFit = 1;
+  private appliedSeat = 0;
   private lastTime: number | null = null;
 
   constructor(
@@ -195,7 +208,12 @@ export class ThreadPlacement {
       this.appliedFit = ease
         ? damp(this.appliedFit, fit, fit > this.appliedFit ? CLEARANCE_RISE_EASE : CLEARANCE_EASE, delta)
         : fit;
-      const fittedScale = scale * this.appliedFit;
+      const accent = lerp(
+        accentScale(fromIndex, fromPosed),
+        accentScale(toIndex, toPosed),
+        mix,
+      );
+      const fittedScale = scale * this.appliedFit * accent;
       this.root.scale.setScalar(fittedScale);
       const ribbonTop = this.root.position.y + envelopeUnit * fittedScale;
       let push = 0;
@@ -227,24 +245,31 @@ export class ThreadPlacement {
         ? damp(this.appliedPush, push, push > this.appliedPush ? CLEARANCE_EASE : CLEARANCE_RISE_EASE, delta)
         : push;
       this.root.position.y -= this.appliedPush;
-      if (workWeight > 0.001) {
-        if (docking.workDirectoryBottom !== null) {
-          const clearPx = docking.workDirectoryBottom + WORK_INDEX_BAND_GAP_PX;
-          const clearY = (1 - (clearPx / viewportHeight) * 2) * halfHeight;
-          const envelopeTop = lerp(this.geometryBounds.stateTop(fromIndex), this.geometryBounds.stateTop(toIndex), geometryMorph) * fittedScale;
-          const targetY = clearY - envelopeTop;
-          // The weight gates how far the seat may claim the dome; the eased
-          // approach keeps the claim rate wall-clock bound.
-          const seatGoal = this.root.position.y + (targetY - this.root.position.y) * workWeight;
-          this.root.position.y = ease
-            ? damp(this.root.position.y, seatGoal, seatGoal > this.root.position.y ? CLEARANCE_RISE_EASE : CLEARANCE_EASE, delta)
-            : seatGoal;
-        }
+      // The seat displacement persists across frames like the push and fit
+      // (2026-08-18): position.y is re-derived from the raw pose at the top
+      // of every apply(), so damping the POSITION toward the seat goal
+      // re-took only the first damp step forever and the work-index beat
+      // rested at its raw MOBILE_Y_OFFSETS pose — the object centered below
+      // the fold and the silhouette cut at the viewport edge (78px past at
+      // 390x844). The weight still gates how far the seat may claim the
+      // dome, and the eased offset keeps the claim rate wall-clock bound;
+      // as the weight releases, the offset target fades to zero with it.
+      let seatOffset = 0;
+      if (workWeight > 0.001 && docking.workDirectoryBottom !== null) {
+        const clearPx = docking.workDirectoryBottom + WORK_INDEX_BAND_GAP_PX;
+        const clearY = (1 - (clearPx / viewportHeight) * 2) * halfHeight;
+        const envelopeTop = lerp(this.geometryBounds.stateTop(fromIndex), this.geometryBounds.stateTop(toIndex), geometryMorph) * fittedScale;
+        seatOffset = (clearY - envelopeTop - this.root.position.y) * workWeight;
       }
+      this.appliedSeat = ease
+        ? damp(this.appliedSeat, seatOffset, seatOffset > this.appliedSeat ? CLEARANCE_RISE_EASE : CLEARANCE_EASE, delta)
+        : seatOffset;
+      this.root.position.y += this.appliedSeat;
     } else {
       this.root.scale.setScalar(scale);
       this.appliedPush = 0;
       this.appliedFit = 1;
+      this.appliedSeat = 0;
     }
     this.root.rotation.set(
       lerp(from.rotationX, to.rotationX, mix)

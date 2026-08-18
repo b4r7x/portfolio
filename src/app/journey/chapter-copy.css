@@ -153,7 +153,7 @@ h2 {
 }
 
 .material-switcher button {
-  min-height: 2.75rem;
+  min-height: var(--touch-target);
   padding: 0.7rem 0.9rem;
   color: var(--page-fg);
   border: 1px solid rgb(255 255 255 / 42%);
@@ -237,7 +237,9 @@ h2 {
 }
 
 .stage-tag--pointer {
-  right: 4vw;
+  /* The tag sits on the rail's own centre line, so it clears the rail column
+     rather than crossing it. */
+  right: calc(var(--edge) + var(--section-rail-gutter));
   top: 47vh;
   transition: opacity 0.6s ease;
 }
@@ -286,6 +288,17 @@ html:not([data-trail-mode="interactive"]) .stage-tag--pointer {
    demonstrated, instead of riding the inversion stage out half-faded. */
 html[data-experience-ready="true"] .scroll-cue {
   opacity: calc(1 - min(1, var(--hero-exit, 0) * 4));
+}
+
+/* The curve above is the only thing that retires the cue, and it is gated on a
+   ready experience — the no-WebGL fallback never sets that attribute, so the
+   cue used to sit in the bottom-right corner for the whole document. That was
+   invisible while the footer's action rows painted an opaque plate over it;
+   the rows are transparent now and the cue prints through the third one,
+   swallowing its arrow. The ending latch is the honest gate: once the page has
+   ended there is nothing left to scroll to. */
+html[data-ending-visible="true"] .scroll-cue {
+  opacity: 0;
 }
 
 /* Final beat: the scroll cue and the move-pointer tag are held out through the

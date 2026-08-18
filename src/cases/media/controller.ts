@@ -2,6 +2,16 @@ import type { PortfolioProject } from "../../shared/projects";
 import { renderTrace } from "./svg-trace";
 import { assetTitle, buildVideoStage } from "./video";
 
+/* Where the trace token rests while motion is reduced, in the map's own user
+   units along the flow path. Not 0: svg-trace.ts lays the flow from the first
+   stop's centre ("M120 170"), so the origin is stop 01's ring — parking there
+   stands the token's 64-unit plate on the ring and blanks the index printed
+   inside it, which is the ONE frame a reduced-motion reader ever sees
+   (measured 2026-08-17 at 1440x900: the "01" was gone). Half a node pitch
+   along the first leg clears both 27-unit rings by 17 units and still reads as
+   a brief that has not left the request yet. */
+const PARKED_TOKEN = 76;
+
 export type CaseMediaHandle = {
   render(project: PortfolioProject): void;
   start(): void;
@@ -73,13 +83,13 @@ export function createCaseMedia(options: CaseMediaOptions): CaseMediaHandle {
       token.setAttribute("transform", `translate(${point.x} ${point.y})`);
     };
     if (reduced) {
-      place(0);
+      place(PARKED_TOKEN / length);
       return;
     }
     let start: number | null = null;
     const tick = (now: number): void => {
       if (syncReduced()) {
-        place(0);
+        place(PARKED_TOKEN / length);
         mapFrame = 0;
         return;
       }

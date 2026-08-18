@@ -157,7 +157,7 @@
               After hours, I keep turning small side projects into larger side projects.
             </p>
           </div>
-          <div class="profile-record" data-copy-page="record">
+          <div class="profile-record" data-copy-page="record" id="record">
             <p class="profile-record__ref" aria-hidden="true">record / b4r7x</p>
             <dl class="profile-facts" aria-label="Profile facts">
               <div><dt>based</dt><dd>Łódź, Poland</dd></div>
@@ -173,7 +173,7 @@
         </div>
       </section>
 
-      <section class="chapter chapter--xray" aria-labelledby="form-title" data-journey>
+      <section class="chapter chapter--xray" id="form" aria-labelledby="form-title" data-journey>
         <div class="chapter-copy chapter-copy--instrument" data-journey-copy>
           <p class="meta">working principle / live system</p>
           <h2 id="form-title">Make the system legible.</h2>
@@ -199,7 +199,7 @@
           <header class="work-intro" data-journey>
             <div class="work-intro__copy" data-journey-copy>
               <p class="meta">index / selected work</p>
-              <h2 id="work-title">Current work.</h2>
+              <h2 id="work-title" data-dom-glyphs>Current work.</h2>
               <nav class="work-directory" id="work-directory" aria-label="Selected projects"></nav>
               <p class="work-readout" data-work-readout aria-hidden="true">
                 <span class="work-readout__glyphs" data-work-glyphs></span>
@@ -218,7 +218,7 @@
             <p>That is already more patience than most software gets.</p>
           </div>
         </div>
-        <div class="ending-header" aria-hidden="true">
+        <div class="ending-header" id="ending" aria-hidden="true">
           <p class="ending-diff" data-ending-diff><span>--- a/deer</span><span>+++ b/wolf</span><span class="ending-diff__status"><span>unstaged change · keep scrolling to apply</span><span>patch applied cleanly</span></span></p>
           <span class="ending-header__meter"><span></span></span>
         </div>
@@ -237,14 +237,17 @@
       <nav class="site-footer__actions" aria-label="Contact and page actions">
         <a href="mailto:bartoszwojtczak99@gmail.com">
           <span>Email</span>
+          <i class="site-footer__leader" aria-hidden="true"></i>
           <span aria-hidden="true">&#8599;</span>
         </a>
         <a href="https://github.com/b4r7x" target="_blank" rel="noreferrer">
           <span>GitHub</span>
+          <i class="site-footer__leader" aria-hidden="true"></i>
           <span aria-hidden="true">&#8599;</span>
         </a>
         <a href="#top">
           <span>Back to top</span>
+          <i class="site-footer__leader" aria-hidden="true"></i>
           <span aria-hidden="true">&#8593;</span>
         </a>
       </nav>
@@ -334,6 +337,7 @@
                 <button class="case-view__bay-arrow" type="button" id="case-registry-next" data-registry-nav="next" aria-controls="case-registry-detail" aria-label="Next entry" aria-disabled="false"><span aria-hidden="true">&#8594;</span></button>
               </div>
               <p class="visually-hidden" role="status" id="case-registry-status"></p>
+              <h4 class="case-view__registry-name" id="case-registry-name"></h4>
               <p class="case-view__registry-locus" id="case-registry-locus"></p>
               <div class="case-view__registry-fields" id="case-registry-fields"></div>
             </article>
@@ -358,6 +362,7 @@
                 <button class="case-view__bay-arrow" type="button" id="case-step-next" data-step-nav="next" aria-controls="case-step-panel" aria-label="Next stage" aria-disabled="false"><span aria-hidden="true">&#8594;</span></button>
               </div>
               <p class="visually-hidden" role="status" id="case-step-status"></p>
+              <span class="case-view__step-index" id="case-step-index" aria-hidden="true"></span>
               <div class="case-view__step-body" id="case-step-body">
                 <h4 id="case-step-title"></h4>
                 <p id="case-step-detail"></p>
@@ -385,7 +390,7 @@
           <p id="case-limits"></p>
         </aside>
 
-        <footer class="case-view__footer case-view__reveal" id="case-actions"></footer>
+        <footer class="case-view__footer case-view__reveal" id="case-actions" data-case-section="footer"></footer>
         <!-- The case's end-of-file signature (machine-handoff spec): a git-diff
              trailer that is always part of the file's end — over-scroll only
              energizes it (colors + meter), so the layout never reflows. Pure
@@ -399,10 +404,16 @@
           <span class="case-view__handoff-meter"><span></span></span>
         </div>
       </article>
-      <p class="case-view__orient" data-case-orient aria-hidden="true">
-        <span data-orient-index></span>
-        <span data-orient-label></span>
-      </p>
+      <nav class="case-view__rail" data-case-rail aria-label="Case sections">
+        <p class="case-view__orient" data-case-orient aria-hidden="true">
+          <span data-orient-index></span>
+          <span data-orient-label></span>
+        </p>
+        <div class="case-view__rail-track" data-case-rail-track>
+          <span class="case-view__rail-bar" data-case-rail-bar></span>
+        </div>
+        <div class="case-view__rail-ticks" data-case-rail-ticks></div>
+      </nav>
     </div>
 
     <noscript>JavaScript is required for the interactive project index, case studies and WebGL form. The profile and contact links above remain available.</noscript>

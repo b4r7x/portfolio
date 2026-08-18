@@ -3,16 +3,24 @@
   grid-template-columns: [rail] var(--case-rail) repeat(11, minmax(0, 1fr));
   gap: 2.2rem var(--case-gap);
   margin-top: var(--case-slot);
-  padding-top: clamp(3rem, 7vh, 5rem);
-  border-top: 1px solid var(--case-rule);
 }
 
+/* The footer's opening seam rides the first row rather than the container:
+   on the container it would start at the grid's own left edge and run out
+   under the route rail, the one rule in the file that crosses the gutter every
+   other section's `2 / -1` span respects. Carried by the child, it inherits
+   the responsive spans too — column 1 below 52rem, where the rail retires and
+   the seam legitimately reaches the edge. */
 .case-view__footer-rail {
   grid-column: 2 / -1;
   margin: 0;
+  padding-top: clamp(3rem, 7vh, 5rem);
+  border-top: 1px solid var(--case-rule);
+  /* Alpha on the ink, not opacity on the box: the seam is the element's own
+     border and has to print at the chassis rule's full strength. */
+  color: rgb(255 255 255 / 50%);
   font: 0.62rem / 1.5 var(--mono);
   letter-spacing: 0.1em;
-  opacity: 0.5;
 }
 
 /* The end-of-file trailer: a git-diff header (--- a/x / +++ b/y), status line
@@ -91,44 +99,6 @@
   .case-view__handoff {
     -webkit-tap-highlight-color: transparent;
   }
-}
-
-/* Fixed orientation readout: `NN / MM label`, updated per section by an
-   IntersectionObserver over the scroll container. Operational chrome, not body
-   copy, so it stays quiet at the bottom-left corner. */
-.case-view__orient {
-  position: fixed;
-  right: var(--edge);
-  bottom: 1.1rem;
-  z-index: 3;
-  display: flex;
-  gap: 0.7rem;
-  margin: 0;
-  font: 0.6rem / 1 var(--mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  text-align: right;
-  pointer-events: none;
-  /* The left column (registry/step lists) runs full height; the right-column
-     detail panels are short, so the bottom-right corner stays clear of body
-     copy through the scroll. Difference keeps it legible over the dim machine. */
-  mix-blend-mode: difference;
-  transition: opacity 260ms ease;
-}
-
-/* Once the footer (the terminus) is on screen the readout is redundant and its
-   corner is where the footer links land — fade it out of the way. */
-.case-view[data-case-terminus="true"] .case-view__orient {
-  opacity: 0;
-}
-
-.case-view__orient [data-orient-index] {
-  color: #fff;
-  font-variant-numeric: tabular-nums;
-}
-
-.case-view__orient [data-orient-label] {
-  color: rgb(255 255 255 / 62%);
 }
 
 .case-view__install {

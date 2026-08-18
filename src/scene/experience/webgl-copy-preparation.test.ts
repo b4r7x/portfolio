@@ -38,6 +38,7 @@ function createPreparation(): {
   readonly preparation: WebGLCopyPreparation;
   readonly render: ReturnType<typeof vi.fn>;
   readonly root: { readonly dataset: Record<string, string | undefined> };
+  readonly crossSeam: () => void;
 } {
   const marker = createMarkerElement();
   const root: { readonly dataset: Record<string, string | undefined> } = { dataset: {} };
@@ -46,6 +47,14 @@ function createPreparation(): {
     querySelectorAll: () => [marker],
   });
   vi.stubGlobal("window", globalThis);
+  // A Set mirrors the DOM's identical-listener dedupe, which the preparation
+  // relies on to rebind unconditionally on every start.
+  const seamListeners = new Set<() => void>();
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: (_type: string, listener: () => void) => seamListeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) => seamListeners.delete(listener),
+  }));
   const render = vi.fn();
   const preparation = new WebGLCopyPreparation({
     owner: {},
@@ -54,7 +63,13 @@ function createPreparation(): {
     renderer: Object.create(WebGLRenderer.prototype),
     requestRender: render,
   });
-  return { marker, preparation, render, root };
+  return {
+    marker,
+    preparation,
+    render,
+    root,
+    crossSeam: () => { for (const listener of [...seamListeners]) listener(); },
+  };
 }
 
 async function flushPromises(): Promise<void> {
@@ -66,6 +81,7 @@ afterEach(() => {
   copyBoundary.create.mockReset();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("WebGLCopyPreparation", () => {
@@ -96,8 +112,9 @@ describe("WebGLCopyPreparation", () => {
     expect(copy.dispose).not.toHaveBeenCalled();
   });
 
-  test("aborts an over-budget copy and restores its DOM state", async () => {
+  test("aborts an over-budget copy, restores its DOM state and says so", async () => {
     vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     let signal: AbortSignal | undefined;
     copyBoundary.create.mockImplementationOnce((options: { readonly signal: AbortSignal }) => {
       signal = options.signal;
@@ -118,10 +135,13 @@ describe("WebGLCopyPreparation", () => {
     expect(marker.getAttribute("data-webgl-copy")).toBeNull();
     expect(root.dataset.webglCopyReady).toBeUndefined();
     expect(render).not.toHaveBeenCalled();
+    // A failed build degrades visibly-documented, never silently.
+    expect(warn).toHaveBeenCalledOnce();
   });
 
   test("publishes a replacement copy after an earlier attempt aborts", async () => {
     vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     const copy = { dispose: vi.fn(), warmup: vi.fn() };
     copyBoundary.create
       .mockImplementationOnce((options: { readonly signal: AbortSignal }) => new Promise((_, reject) => {
@@ -143,5 +163,54 @@ describe("WebGLCopyPreparation", () => {
     expect(root.dataset.webglCopyReady).toBe("true");
     expect(copy.warmup).toHaveBeenCalledOnce();
     expect(render).toHaveBeenCalledOnce();
+  });
+
+  test("re-arms a failed session when the viewport crosses the mobile seam", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const copy = { dispose: vi.fn(), warmup: vi.fn() };
+    copyBoundary.create
+      .mockImplementationOnce(() => Promise.reject(new Error("copy build failed")))
+      .mockImplementationOnce(() => Promise.resolve(copy));
+    const { marker, preparation, root, crossSeam } = createPreparation();
+
+    preparation.start();
+    await flushPromises();
+    expect(preparation.value).toBeNull();
+    expect(root.dataset.webglCopyReady).toBeUndefined();
+
+    crossSeam();
+    await flushPromises();
+
+    expect(preparation.value).toBe(copy);
+    expect(root.dataset.webglCopyReady).toBe("true");
+    expect(marker.getAttribute("data-webgl-copy")).toBe("");
+  });
+
+  test("rebuilds a published copy on a seam crossing and stops after dispose", async () => {
+    vi.useFakeTimers();
+    const first = { dispose: vi.fn(), warmup: vi.fn() };
+    const second = { dispose: vi.fn(), warmup: vi.fn() };
+    copyBoundary.create
+      .mockImplementationOnce(() => Promise.resolve(first))
+      .mockImplementationOnce(() => Promise.resolve(second));
+    const { preparation, root, crossSeam } = createPreparation();
+
+    preparation.start();
+    await flushPromises();
+    expect(preparation.value).toBe(first);
+
+    // The other profile renders a different stamped set, so the standing copy
+    // must be rebuilt, not resized.
+    crossSeam();
+    await flushPromises();
+    expect(first.dispose).toHaveBeenCalled();
+    expect(preparation.value).toBe(second);
+    expect(root.dataset.webglCopyReady).toBe("true");
+
+    preparation.dispose();
+    crossSeam();
+    await flushPromises();
+    expect(copyBoundary.create).toHaveBeenCalledTimes(2);
   });
 });

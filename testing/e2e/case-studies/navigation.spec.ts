@@ -53,7 +53,7 @@ test("handoff swaps destination content", async ({ page }) => {
   await page.locator(".case-view__next-link").click();
   await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("nuke-skills");
   await expect(page.locator("#case-title")).toHaveText("nuke-skills");
-  await expect(page.locator("#case-registry-list [data-registry-row]")).toHaveCount(10);
+  await expect(page.locator("#case-registry-list [data-registry-row]")).toHaveCount(27);
   await expect(page.locator(".case-view__install-code")).toHaveText("npx skills add b4r7x/nuke-skills");
 });
 
@@ -141,7 +141,7 @@ test("same-document history never leaves the app", async ({ page }) => {
   await expect(page.locator("#case-view")).toBeHidden();
 
   await page.locator("#site-index > summary").click();
-  await page.locator('a[href="#about"]').click();
+  await page.locator('#site-index a[href="#about"]').click();
   await expect(page).toHaveURL(/#about$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
@@ -163,12 +163,12 @@ test("restores the owning fragment landing on Back", async ({ page }) => {
   }).toBe("settled");
 
   await page.locator("#site-index > summary").click();
-  await page.locator('a[href="#about"]').click();
+  await page.locator('#site-index a[href="#about"]').click();
   await expect(page).toHaveURL(/#about$/);
   await waitForJourneyCopyLatched(page);
   await expect.poll(() => sectionLandingError(page, "about"), { timeout: 15_000 }).toBeLessThan(150);
   await page.locator("#site-index > summary").click();
-  await page.locator('a[href="#work"]').click();
+  await page.locator('#site-index a[href="#work"]').click();
   await expect(page).toHaveURL(/#work$/);
 
   await page.goBack();

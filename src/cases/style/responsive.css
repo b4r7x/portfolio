@@ -1,14 +1,13 @@
-/* PATCHBAY breakpoints (A12). ≤75rem: the rail narrows. ≤64rem: the seam
-   dissolves — bay devices drop in-flow under their selectors. ≤52rem: the
-   spec-bar/plate accessories that only read against the desktop chassis are
-   reverted before the existing mobile block takes over. ≤48rem: the chassis
-   reverts to block flow entirely so the existing mobile rules apply verbatim. */
-@media (max-width: 75rem) {
-  .case-view__content {
-    --case-rail: 3.5rem;
-  }
-}
-
+/* PATCHBAY breakpoints (A12). ≤64rem: the seam dissolves — bay devices drop
+   in-flow under their selectors. ≤52rem: the spec-bar/plate accessories that
+   only read against the desktop chassis are reverted before the existing
+   mobile block takes over. ≤48rem: the chassis reverts to block flow entirely
+   so the existing mobile rules apply verbatim. The rail column no longer steps
+   with them (2026-08-17): --case-rail is now the measure of the widest stop it
+   has to unfold plus its clearance, and mono text does not shrink with the
+   viewport, so a narrower column at 75rem only bought the collision back. It
+   does not taper — it stops, at the ≤52rem width the rail itself stands down
+   (below). */
 @media (max-width: 64rem) {
   .case-view__heading,
   .case-view__aside,
@@ -64,10 +63,73 @@
 }
 
 @media (max-width: 52rem) {
+  /* The gutter retires with the rail that prints in it (2026-08-17). This is
+     the width where shell/rail.css stands the rail down, and between it and
+     the 48rem block-flow revert the chassis is still a grid: the column stayed
+     reserved with nothing in it, so every section's copy sat a rail-plus-gap
+     in from the edge while the hero — block from 52rem down — printed at the
+     edge itself. Zero-width rather than deleted: every section repeats the
+     master template, so one token retires the column in all of them at once
+     and the 11 field tracks keep their proportions. */
+  .case-view {
+    --case-rail: 0rem;
+  }
+
+  /* …and the field spans that stepped over the column come back to the first
+     line with it. A zero-width track still leaves its column gap behind, and
+     that gap is the whole inset these spans were carrying — without this the
+     hunk dividers and their devices would print one gap right of the hero, the
+     stage strip and the limits annunciator, all of which revert to block flow
+     at this same width (app/responsive/cases.css, app/responsive/contact.css)
+     and print on --edge itself. Right edges are unchanged: each span only
+     picks up the retired column and its gap. The limits hunk is named twice
+     because closing/paper.css gives it a `2 / -1` of its own: a bare
+     `.case-view__hunk` loses that specificity duel, and the only reason it
+     lands on --edge anyway today is that app/responsive/contact.css blocks the
+     limits grid at this same width — an accident, not a rule. */
+  .case-view__hunk,
+  .case-view__limits .case-view__hunk,
+  .case-view__media-frame,
+  .case-view__media figcaption,
+  .case-view__registry-list,
+  .case-view__registry-detail,
+  .case-view__decision-list,
+  .case-view__footer-rail,
+  .case-view__footer-links,
+  .case-view__handoff {
+    grid-column: 1 / -1;
+  }
+
+  .case-view__section-titles,
+  .case-view__registry-caption {
+    grid-column: 1 / 9;
+  }
+
+  .case-view__install {
+    grid-column: 1 / 6;
+  }
+
   /* The existing mobile block stacks decisions in one column — no column
      air to reserve there. */
   .case-view__decision {
     padding-right: 0;
+  }
+
+  /* The collapsed dock keeps its plate at this width (2026-08-17). Its
+     desktop treatment is a plate-free mark on an ink halo (shell/frame.css),
+     which reads because column 1 is the rail's gutter and the mark sits BESIDE
+     the field; with the column retired above, the mark lands on the copy
+     itself — measured at 360x780 the arrow printed between the C and the R of
+     "CURRENT LIMITS". A halo shapes type against the stage, never against
+     other type, so the one piece of chrome that must stay unambiguous carries
+     its own ground here, exactly as the un-scrolled pill above it does. The
+     halo is left standing under the plate — invisible against it, and the
+     mark's only cover for the moment a touch's sticky :hover (frame.css) takes
+     the ground back off. */
+  .case-view[data-case-scrolled="true"] .case-view__close {
+    border-color: rgb(255 255 255 / 16%);
+    background: rgb(8 8 8 / 82%);
+    backdrop-filter: blur(6px);
   }
 }
 
@@ -82,10 +144,6 @@
   .case-view__footer,
   .case-view__section-heading {
     display: block;
-  }
-
-  .case-view__content::before {
-    content: none;
   }
 
   /* The registry body keeps its existing single-column mobile grid — its

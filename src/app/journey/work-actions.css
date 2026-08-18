@@ -27,12 +27,16 @@
 }
 
 .project__actions {
+  /* Named because the touch floor below spends part of it: the row's air and
+     the labels' target height are one budget, never two literals. */
+  --actions-air: clamp(2.25rem, 3.2vw, 3rem);
+
   display: flex;
   flex-wrap: wrap;
   gap: 1rem 1.75rem;
   align-items: center;
   max-width: 28rem;
-  margin-top: clamp(2.25rem, 3.2vw, 3rem);
+  margin-top: var(--actions-air);
 }
 
 /* Hierarchy on the actions row by ink, not size: the case link carries full
@@ -45,5 +49,26 @@
 .project__actions .project__link:hover,
 .project__actions .project__link:focus-visible {
   opacity: 1;
+}
+
+/* Touch floor (2026-08-17): the two labels print 19.6px tall, which is the
+   word, not a target. Bought ABOVE the word and paid for out of the row's own
+   air — the row gives back exactly the padding the labels take, so both words,
+   their rules and the copy stack's measured bottom (the mobile organism docks
+   off it, thread/organism/mobile-docking.ts) land where they always did.
+   Above, because a border-bottom follows the box: padding under the word would
+   carry each rule half a line away from it. An invisible expander cannot do
+   this job here — the mobile row reveal holds a clip-path on this row
+   (scene/journey/controller.ts), and it cuts anything past 0.35em outside the
+   box, which is a third of what the floor needs. */
+@media (pointer: coarse) {
+  .project__actions {
+    margin-top: calc(var(--actions-air) - 1.6rem);
+  }
+
+  .project__open-label,
+  .project__actions .project__link {
+    padding-top: 1.6rem;
+  }
 }
 

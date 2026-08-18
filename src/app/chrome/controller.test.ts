@@ -3,7 +3,7 @@ import { startSiteChrome } from "./controller";
 import { createContactGlyphTitle } from "./contact-title";
 import { startCaseScroll } from "./controller/case-scroll";
 import { startEndingFooter } from "./controller/ending-footer";
-import { startJourneyState, type JourneyStateTargets } from "./controller/journey-state";
+import { fragmentLanding, startJourneyState, type JourneyStateTargets } from "./controller/journey-state";
 
 class TestStyle {
   private readonly values = new Map<string, string>();
@@ -177,7 +177,7 @@ describe("startSiteChrome", () => {
     });
 
     try {
-      expect(() => startSiteChrome()).toThrowError("Journey state and node counts differ.");
+      expect(() => startSiteChrome()).toThrowError("Rail and node counts differ.");
       expect(caseViewListeners).toEqual([]);
       expect(observerTypes).toEqual([]);
     } finally {
@@ -334,7 +334,6 @@ describe("child chrome construction", () => {
     vi.stubGlobal("HTMLElement", TestElement);
     vi.stubGlobal("HTMLHeadingElement", TestElement);
     const root = new HTMLElement();
-    const contact = new HTMLElement();
     const contactCopy = new HTMLElement();
     const title = new HTMLHeadingElement();
     const footer = new HTMLElement();
@@ -357,7 +356,6 @@ describe("child chrome construction", () => {
     try {
       expect(() => startEndingFooter({
         root,
-        contact,
         contactCopy,
         contactTitle: title,
         footer,
@@ -383,7 +381,9 @@ describe("child chrome construction", () => {
 });
 
 describe("createContactGlyphTitle", () => {
-  test("rewrites glyph styles only when the resolved progress changes", () => {
+  const TITLE = "Still here?";
+
+  function startTitle() {
     let styleWrites = 0;
     const makeStyle = (): Record<string, string> => {
       const store: Record<string, string> = {};
@@ -400,33 +400,141 @@ describe("createContactGlyphTitle", () => {
     class SpanNode {
       className = "";
       textContent: string | null = null;
+      readonly dataset: Record<string, string> = {};
       readonly style = makeStyle();
       setAttribute(): void {}
       append(): void {}
     }
+    const created: SpanNode[] = [];
+    const frames = new Map<number, FrameRequestCallback>();
+    let nextFrame = 0;
+    let cancelled = 0;
     vi.stubGlobal("document", {
-      createElement: () => new SpanNode(),
+      createElement: () => {
+        const node = new SpanNode();
+        created.push(node);
+        return node;
+      },
       createTextNode: () => ({}),
     });
-    const heading = { textContent: "CONTACT", replaceChildren: () => {} };
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      nextFrame += 1;
+      frames.set(nextFrame, callback);
+      return nextFrame;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (handle: number) => {
+      if (frames.delete(handle)) cancelled += 1;
+    });
+    const heading = { textContent: TITLE, replaceChildren: () => {} };
+    const title = createContactGlyphTitle(heading as unknown as HTMLHeadingElement);
+    const glyphs = created.filter((node) => node.className === "glyph-title__glyph");
+    styleWrites = 0;
+    return {
+      title,
+      glyphs,
+      semantic: created[0],
+      text: () => glyphs.map((glyph) => glyph.textContent).join(""),
+      opacities: () => glyphs.map((glyph) => glyph.style.opacity),
+      runFrame: (timestamp: number): number => {
+        const queued = Array.from(frames.values());
+        frames.clear();
+        for (const draw of queued) draw(timestamp);
+        return queued.length;
+      },
+      pendingFrames: () => frames.size,
+      styleWrites: () => styleWrites,
+      cancelled: () => cancelled,
+    };
+  }
 
+  test("decodes each glyph on the clock after entering and rests on the letters", () => {
     try {
-      const title = createContactGlyphTitle(heading as unknown as HTMLHeadingElement);
-      styleWrites = 0;
+      const fixture = startTitle();
+      const { title, glyphs, runFrame } = fixture;
 
-      title.setProgress(1, false);
-      const afterReveal = styleWrites;
-      expect(afterReveal).toBeGreaterThan(0);
+      // The accessible name is the hidden semantic copy, and the soft-focus "?"
+      // is addressed by character, not by position: CSS must not count glyphs.
+      expect(fixture.semantic?.className).toBe("visually-hidden");
+      expect(fixture.semantic?.textContent).toBe(TITLE);
+      expect(glyphs.map((glyph) => glyph.dataset.glyph).join("")).toBe(TITLE);
 
-      title.setProgress(1, false);
-      expect(styleWrites).toBe(afterReveal);
+      title.setEntered(true, false);
+      expect(runFrame(1_000)).toBe(1);
+      // First frame: only the leading glyphs (rhythm 0) have started — they
+      // show a decode glyph, not their letter; the rest wait invisibly.
+      expect(fixture.text()).not.toBe(TITLE);
+      expect(fixture.text()).toHaveLength(TITLE.length);
+      expect(glyphs[1]?.textContent).not.toBe("t");
+      expect(glyphs[10]?.textContent).toBe("?");
+      expect(glyphs[10]?.style.opacity).toBe("0");
 
-      title.setProgress(0.5, false);
-      const afterMove = styleWrites;
-      expect(afterMove).toBeGreaterThan(afterReveal);
+      runFrame(1_360);
+      // Every glyph is in flight: scrambled letters, the space untouched, the
+      // "?" still fading in behind the rest of the line.
+      expect(fixture.text()).not.toBe(TITLE);
+      expect(fixture.text().charAt(5)).toBe(" ");
+      expect(Number(glyphs[10]?.style.opacity)).toBeGreaterThan(0);
+      expect(Number(glyphs[10]?.style.opacity)).toBeLessThan(1);
+      expect(fixture.semantic?.textContent).toBe(TITLE);
 
-      title.setProgress(0.5, false);
-      expect(styleWrites).toBe(afterMove);
+      runFrame(3_000);
+      expect(fixture.text()).toBe(TITLE);
+      expect(fixture.opacities()).toEqual(Array.from(TITLE, () => "1"));
+      expect(fixture.pendingFrames()).toBe(0);
+
+      // A settled title takes no further writes from repeated syncs.
+      const settledWrites = fixture.styleWrites();
+      title.setEntered(true, false);
+      title.setEntered(true, true);
+      expect(fixture.styleWrites()).toBe(settledWrites);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test("leaving mid-decode hides the glyphs on their letters and re-entry decodes again", () => {
+    try {
+      const fixture = startTitle();
+      const { title, glyphs, runFrame } = fixture;
+
+      title.setEntered(true, false);
+      runFrame(1_000);
+      runFrame(1_200);
+      expect(fixture.text()).not.toBe(TITLE);
+
+      title.setEntered(false, false);
+      expect(fixture.cancelled()).toBe(1);
+      expect(fixture.text()).toBe(TITLE);
+      expect(fixture.opacities()).toEqual(Array.from(TITLE, () => "0"));
+
+      title.setEntered(true, false);
+      runFrame(5_000);
+      expect(glyphs[1]?.textContent).not.toBe("t");
+      runFrame(9_000);
+      expect(fixture.text()).toBe(TITLE);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test("static motion lands the title whole at once and settles a decode in flight", () => {
+    try {
+      const fixture = startTitle();
+      const { title, runFrame } = fixture;
+
+      title.setEntered(true, true);
+      expect(fixture.pendingFrames()).toBe(0);
+      expect(fixture.text()).toBe(TITLE);
+      expect(fixture.opacities()).toEqual(Array.from(TITLE, () => "1"));
+
+      title.setEntered(false, true);
+      title.setEntered(true, false);
+      runFrame(1_000);
+      expect(fixture.text()).not.toBe(TITLE);
+      title.setEntered(true, true);
+      expect(fixture.text()).toBe(TITLE);
+      expect(fixture.opacities()).toEqual(Array.from(TITLE, () => "1"));
+      expect(runFrame(2_000)).toBe(0);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -470,6 +578,7 @@ describe("startJourneyState", () => {
       textContent: string | null = null;
       readonly style: Record<string, string> = {};
       setAttribute(): void {}
+      removeAttribute(): void {}
       addEventListener(): void {}
       removeEventListener(): void {}
       append(): void {}
@@ -483,14 +592,22 @@ describe("startJourneyState", () => {
     const rectAt = (top: number) => () =>
       ({ top, left: 0, width: 0, height: 0, bottom: top, right: 0 });
     const journeyNodes = [
-      { getBoundingClientRect: rectAt(0) },
-      { getBoundingClientRect: rectAt(1500) },
-      { getBoundingClientRect: rectAt(3000) },
+      { getBoundingClientRect: rectAt(0), querySelector: () => null },
+      { getBoundingClientRect: rectAt(1500), querySelector: () => null },
+      { getBoundingClientRect: rectAt(3000), querySelector: () => null },
     ];
     const section = new TextTarget();
     const mode = new TextTarget();
     const indexNow = new TextTarget();
-    const scrollWindow = { scrollY: 0, innerHeight: 1000 };
+    const scrollWindow = {
+      scrollY: 0,
+      innerHeight: 1000,
+      matchMedia: () => ({
+        matches: false,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+    };
 
     vi.stubGlobal("window", scrollWindow);
     vi.stubGlobal("document", {
@@ -505,10 +622,10 @@ describe("startJourneyState", () => {
         root: { dataset: rootDataset },
         section,
         mode,
-        contact: { offsetTop: 2500, offsetParent: null },
         indexLinks: [],
         indexNow,
         journeyNodes,
+        main: new RailNode(),
       } as unknown as JourneyStateTargets);
 
       // Anchors resolve to [0, 1000, 2000]; the top establishes the index state.
@@ -536,6 +653,90 @@ describe("startJourneyState", () => {
       // Repeating the override writes nothing.
       handle.updateFromScroll("wire");
       expect([section.writes, mode.writes, indexNow.writes, chromeNameWrites]).toEqual([2, 3, 3, 1]);
+
+      handle.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // #record is a deep link inside the about node, never a stop of its own
+  // (2026-08-17). Its landing still has to clear the copy-page split the scene
+  // flips its low page on — a landing resting ON the boundary is put back above
+  // it by the scroller's whole-pixel settle, and the reader arrives at the
+  // statement page they did not ask for — and the stop it arrives at is the
+  // about node that owns the page.
+  test("the record deep link clears the copy-page split it names", () => {
+    class RailNode {
+      className = "";
+      textContent: string | null = null;
+      readonly style: Record<string, string> = {};
+      setAttribute(): void {}
+      removeAttribute(): void {}
+      addEventListener(): void {}
+      removeEventListener(): void {}
+      append(): void {}
+      insertBefore(): void {}
+      remove(): void {}
+    }
+
+    // A 900px copy body pinned through 3101px of #about travel: the record
+    // page engages 0.74 of the way down it, on a fractional pixel.
+    const profileBody = { offsetHeight: 900, offsetTop: 0, offsetParent: null, parentElement: {} };
+    const about = {
+      offsetHeight: 4_001,
+      offsetTop: 1_000,
+      offsetParent: null,
+      querySelector: (selector: string) =>
+        selector === ".chapter-copy--profile" ? profileBody : null,
+      getBoundingClientRect: () =>
+        ({ top: 3_295, left: 0, width: 0, height: 0, bottom: 3_295, right: 0 }),
+    };
+    profileBody.parentElement = about;
+    const record = {
+      classList: { contains: () => false },
+      parentElement: profileBody,
+      closest: (selector: string) => (selector === "[data-copy-page]" ? record : null),
+    };
+    const bare = { getBoundingClientRect: () => ({ top: 0, left: 0, width: 0, height: 0 }) };
+    const section = { textContent: null as string | null };
+    const scrollWindow = {
+      scrollY: 0,
+      innerHeight: 1_000,
+      matchMedia: () => ({
+        matches: false,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+    };
+
+    vi.stubGlobal("window", scrollWindow);
+    vi.stubGlobal("getComputedStyle", () => ({ top: "0px" }));
+    vi.stubGlobal("document", {
+      documentElement: { scrollHeight: 8_000 },
+      body: new RailNode(),
+      querySelector: () => null,
+      createElement: () => new RailNode(),
+    });
+
+    try {
+      const handle = startJourneyState({
+        root: { dataset: {} },
+        section,
+        mode: { textContent: null },
+        indexLinks: [],
+        indexNow: { textContent: null },
+        journeyNodes: [bare, about, bare],
+        main: new RailNode(),
+      } as unknown as JourneyStateTargets);
+
+      const landing = fragmentLanding(record as unknown as HTMLElement);
+      expect(landing).not.toBeNull();
+      // 0.74 of #about's 3101px of pin travel, from its own document top.
+      scrollWindow.scrollY = Math.floor(landing ?? 0);
+      expect(scrollWindow.scrollY).toBeGreaterThan(1_000 + 3_101 * 0.74);
+      handle.updateFromScroll(null);
+      expect(section.textContent).toBe("01 / 08 about");
 
       handle.dispose();
     } finally {

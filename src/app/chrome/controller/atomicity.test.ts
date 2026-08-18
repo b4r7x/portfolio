@@ -102,7 +102,6 @@ class FakeElement extends EventOwner {
       height: 100,
     }),
     private readonly onRemove: () => void = () => {},
-    private readonly onInsert: () => void = () => {},
   ) {
     super(onAdd);
   }
@@ -147,7 +146,6 @@ class FakeElement extends EventOwner {
   }
 
   insertBefore(child: FakeElement, before: FakeElement): void {
-    this.onInsert();
     child.parentElement = this;
     const index = this.children.indexOf(before);
     this.children.splice(index === -1 ? this.children.length : index, 0, child);
@@ -190,11 +188,11 @@ function setReadonlyProperty(target: object, property: string, value: unknown): 
 }
 
 describe("chrome construction atomicity", () => {
-  test("removes the root rail when initial tick synchronization fails", () => {
+  test("removes the section rail when its media binding fails", () => {
     installElementGlobals();
-    const failure = new Error("root tick synchronization failed");
+    const failure = new Error("rail media binding failed");
     const body = new FakeElement();
-    const rail = new FakeElement(undefined, undefined, undefined, () => { throw failure; });
+    const rail = new FakeElement();
     const created = [rail];
     const root = new HTMLElement();
     setReadonlyProperty(root, "scrollHeight", 2_000);
@@ -207,20 +205,29 @@ describe("chrome construction atomicity", () => {
       createElement: () => created.shift() ?? new FakeElement(),
       querySelector: () => null,
     }));
-    vi.stubGlobal("window", { innerHeight: 800, scrollY: 0 });
+    vi.stubGlobal("window", {
+      innerHeight: 800,
+      scrollY: 0,
+      matchMedia: () => ({
+        matches: false,
+        addEventListener: () => { throw failure; },
+        removeEventListener: () => {},
+      }),
+    });
 
     try {
       expect(() => startJourneyState({
         root,
         section: new HTMLElement(),
         mode: new HTMLElement(),
-        contact: new HTMLElement(),
         indexLinks: [],
         indexNow: new HTMLElement(),
         journeyNodes: nodes,
+        main: new HTMLElement(),
       })).toThrow(failure);
+      // The rail is inserted before the media listener is bound, so a failed
+      // binding must leave nothing of it on the host.
       expect(body.children).toEqual([]);
-      expect(listenerCount(rail)).toBe(0);
     } finally {
       vi.unstubAllGlobals();
     }

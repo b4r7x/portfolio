@@ -206,4 +206,28 @@ test.describe("pinned about and instrument beats", () => {
     expect(recordStats.topCss).toBeLessThan(recordInk.factsBottom + 150);
     expect(recordStats.centroidYCss).toBeLessThan(844 - 20);
   });
+
+  test("the material previews keep the touch floor and still leave the fold", async ({ page }) => {
+    await page.goto("/");
+    await waitForExperience(page);
+    await settleIntroForRootScroll(page);
+    const docked = await probeStickyBeat(
+      page, ".chapter--xray", ".chapter-copy--instrument", 0.35, "visible",
+    );
+    expect(docked.copyOpacity).toBeGreaterThan(0.9);
+
+    const previews = page.locator(".material-switcher button");
+    await expect(previews).toHaveCount(4);
+    for (const preview of await previews.all()) {
+      const box = await preview.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+
+    // The floor is not paid out of the machine's seat: the instrument copy
+    // still closes inside the upper two thirds, the same fraction the work
+    // directory's own touch floor answers to.
+    expect(await page.locator(".chapter-copy--instrument")
+      .evaluate((body) => body.getBoundingClientRect().bottom / innerHeight))
+      .toBeLessThanOrEqual(0.66);
+  });
 });

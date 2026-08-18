@@ -337,6 +337,7 @@ export class Experience {
       reducedMotion: this.reducedMotion.matches,
     });
     const statePosition = journeyFrame.statePosition;
+    const caseDocked = this.caseView.kind === "case";
     resolveEndingChoreography(
       this.endingController,
       this.context.glyphDeer,
@@ -345,8 +346,11 @@ export class Experience {
       statePosition,
       this.journeyNodes.length - 2,
       this.scroll.isAtDocumentEnd(),
-      !this.reducedMotion.matches && !this.diagnostics.frozen && this.caseView.kind !== "case",
-      this.viewport.mobile,
+      {
+        enabled: !this.reducedMotion.matches && !this.diagnostics.frozen && !caseDocked,
+        caseDocked,
+        mobile: this.viewport.mobile,
+      },
       this.context.endingChoreography,
     );
     const motionEnabled = !this.reducedMotion.matches

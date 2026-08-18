@@ -129,7 +129,7 @@
 }
 
 .case-view__limits .case-view__hunk {
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
 }
 
 #case-limits-title {

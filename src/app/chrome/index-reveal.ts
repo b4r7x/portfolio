@@ -1,4 +1,4 @@
-import { DECODE_GLYPHS } from "../../shared/text-motion";
+import { decodeGlyphAt } from "../../shared/text-motion";
 
 export type IndexRevealHandle = { play(): void; stop(): void; dispose(): void };
 
@@ -63,10 +63,8 @@ export function createIndexReveal(
           continue;
         }
         target.element.textContent = Array.from(target.text, (character, position) => {
-          if (character === " ") return character;
           if (local >= 90 + position * 26) return character;
-          const glyphIndex = target.seed + position * 7 + Math.floor(local / 48) * 3;
-          return DECODE_GLYPHS[glyphIndex % DECODE_GLYPHS.length] ?? character;
+          return decodeGlyphAt(character, target.seed + position, local);
         }).join("");
         if (local < 90 + (target.text.length - 1) * 26) settled = false;
       }

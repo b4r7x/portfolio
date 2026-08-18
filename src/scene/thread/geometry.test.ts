@@ -10,6 +10,14 @@ function shaderAttributes(fragment: string): Set<string> {
   return names;
 }
 
+function shaderUniforms(fragment: string): Set<string> {
+  const names = new Set<string>();
+  for (const match of fragment.matchAll(/\buniform\s+[\w]+\s+(u[A-Za-z]+);/gu)) {
+    if (match[1] !== undefined) names.add(match[1]);
+  }
+  return names;
+}
+
 describe("thread geometry shader ABI", () => {
   it("preserves geometry attribute ABI with thread vertex shaders", () => {
     const { surfaceGeometry, wireGeometry, pointGeometry } = createThreadGeometry(4, 8);
@@ -50,5 +58,21 @@ describe("thread geometry shader ABI", () => {
     for (const attribute of pointAttrs) {
       expect(shaderAttributes(pointShader).has(attribute)).toBe(true);
     }
+  });
+
+  // One sprite carries two marks: a disc that only has to read as one point
+  // among many, and a glyph that has to read as its character. A phone needs
+  // the disc far smaller than the sprite and the glyph as large as it can get,
+  // so the disc is sized in the fragment stage. Moving that uniform onto
+  // gl_PointSize would tie the two together again and take the characters down
+  // with the disc.
+  it("sizes the disc inside the sprite, never by the sprite", () => {
+    const pointVertex = shaderUniforms(THREAD_SHADER_SOURCES.pointVertex);
+    const pointFragment = shaderUniforms(THREAD_SHADER_SOURCES.pointFragment);
+
+    expect(pointVertex).toContain("uPointSize");
+    expect(pointFragment).toContain("uCircleSpread");
+    expect(pointVertex).not.toContain("uCircleSpread");
+    expect(pointFragment).not.toContain("uPointSize");
   });
 });

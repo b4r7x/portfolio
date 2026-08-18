@@ -7,13 +7,10 @@
      vertically between beats. The 5rem floor is the record-band 80px
      minimum: on short viewports the measured copy
      bottom — actions links included — wins over machine size, so the band
-     shrinks instead of painting over the links. 750svh = one viewport +
-     5x130svh of travel with the intro as beat 0. */
+     shrinks instead of painting over the links. The stage height is NOT
+     overridden here: both profiles share the desktop 215svh beat, so there is
+     one number to tune (journey/work.css) instead of two that drift. */
   @media (prefers-reduced-motion: no-preference) {
-    html[data-experience-ready="true"] .project-index {
-      grid-template-rows: 750svh;
-    }
-
     html[data-experience-ready="true"] .project__body {
       top: 0;
       height: 100svh;
@@ -49,13 +46,6 @@
 
   .case-view__content {
     padding-bottom: 5rem;
-  }
-
-  /* Single-column mobile has no short right gutter for the readout to sit in, so
-     it would overlap body copy; the short mobile sections make scroll position
-     obvious without it. */
-  .case-view__orient {
-    display: none;
   }
 
   .case-view__hero {
@@ -128,7 +118,7 @@
     overflow-x: auto;
     border-top: 0;
     /* ONE track hairline under the strip; the white active seam is the only
-       other line voice (chips drop their per-chip bottom borders). */
+       other line voice. */
     border-bottom: 1px solid var(--case-hair);
     scroll-snap-type: x proximity;
     /* Snap (and recenterStripChip, which reads this back) parks the chip past
@@ -160,7 +150,6 @@
     flex: 0 0 min(72vw, 15rem);
     display: block;
     padding: 1rem 1rem 1rem 0;
-    border-bottom: 0;
     scroll-snap-align: start;
   }
 
@@ -176,12 +165,6 @@
   .case-view__step-title {
     display: block;
     margin-top: 0.65rem;
-  }
-
-  .case-view__step:hover,
-  .case-view__step:focus-visible,
-  .case-view__step[aria-selected="true"] {
-    padding-left: 0;
   }
 
   .case-view__step[aria-selected="true"] {

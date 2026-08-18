@@ -10,6 +10,10 @@ import {
   LOOM_X_CONTAIN_MIN,
   LOOM_X_CONTAIN_REF,
   MATERIAL_PREVIEW_PROFILES,
+  MOBILE_ACCENT_CIRCLE_DENSITY,
+  MOBILE_ACCENT_OPACITY,
+  MOBILE_ACCENT_STATES,
+  MOBILE_ACCENT_WIRE_DENSITY,
   MOBILE_SCALES,
   REACTOR_JOURNEY_STATES,
   TRANSITION_STRENGTHS,
@@ -76,7 +80,6 @@ export class ThreadPresentation {
     relayWeight: 0,
     nukeWeight: 0,
   };
-  private lastCameraFov = -1;
   private materialPreview: MaterialPreviewMode | null = null;
   private previewMix = 0;
   private readonly previewProfile: { -readonly [K in keyof MaterialProfile]: MaterialProfile[K] } = {
@@ -287,9 +290,15 @@ export class ThreadPresentation {
     const caseMaterialPresence = (caseActive
       ? lerp(1, CASE_MACHINE_BRIGHT, smooth(Math.min(1, caseProgress / CASE_SETTLE)))
       : 1) * (1 + caseFlight * 0.3);
-    const machineWeight = Math.max(diffWeight, relayWeight, nukeWeight, constellationWeight);
+    // No case state is an accent state, so the open flight's own mix retires
+    // the damping as the machine leaves the landing composition. Gating on
+    // caseActive instead would discharge it in the single frame the press
+    // lands — a third of the machine's alpha, in one frame, under the plate.
+    const mobileAccent = frame.mobile
+      ? stateWeight(MOBILE_ACCENT_STATES, fromIndex, toIndex, mix)
+      : 0;
     const materialPresence = caseMaterialPresence
-      * (frame.mobile && !caseActive ? 1 - machineWeight * 0.12 : 1)
+      * lerp(1, MOBILE_ACCENT_OPACITY, mobileAccent)
       * (1 - this.contactResolve);
 
     this.uniforms.uFromLayer.value = fromIndex;
@@ -301,15 +310,27 @@ export class ThreadPresentation {
     // it — geometry still assembles, but in a legible gray from frame one.
     // An assembled scene (intro 1) is unaffected.
     const caseIntro = caseActive ? 0.6 + intro * 0.4 : intro;
+    // A material value is a rank ceiling and uDissolve the matching floor, and
+    // ranks are a per-vertex hash, so the window between the two IS the
+    // surviving strand count. The accent thins that window rather than the
+    // ceiling: cutting the raw threshold would erase a dissolve-heavy beat
+    // (the work index sits at 0.46) outright.
+    const thinned = (material: number, density: number): number =>
+      lerp(material, resolvedDissolve + (material - resolvedDissolve) * density, mobileAccent);
+    const glyphsValue = Math.max(resolvedGlyphs, arrival * 0.92);
     const surfaceValue = resolvedSurface * caseIntro * threadPresence;
-    const wireValue = clamp(resolvedWire + arrival * 0.4) * caseIntro * threadPresence;
-    const pointsValue = clamp(resolvedPoints + arrival * 0.8) * caseIntro * threadPresence;
+    const wireValue = thinned(clamp(resolvedWire + arrival * 0.4), MOBILE_ACCENT_WIRE_DENSITY)
+      * caseIntro * threadPresence;
+    const pointsValue = thinned(
+      clamp(resolvedPoints + arrival * 0.8),
+      lerp(MOBILE_ACCENT_CIRCLE_DENSITY, 1, clamp(glyphsValue)),
+    ) * caseIntro * threadPresence;
     this.uniforms.uPointScatter.value = pointScatter;
     this.uniforms.uSurface.value = surfaceValue;
     this.uniforms.uWire.value = wireValue;
     this.uniforms.uPoints.value = pointsValue;
     this.uniforms.uMaterialOpacity.value = materialPresence;
-    this.uniforms.uGlyphs.value = Math.max(resolvedGlyphs, arrival * 0.92);
+    this.uniforms.uGlyphs.value = glyphsValue;
     this.uniforms.uDissolve.value = resolvedDissolve;
     this.setForegroundTone(inversion);
 
@@ -349,10 +370,16 @@ export class ThreadPresentation {
 
     this.camera.position.z = lerp(from.cameraZ, to.cameraZ, mix) * (frame.mobile ? 1.05 : 1);
     const cameraFov = lerp(from.cameraFov, to.cameraFov, mix) + (frame.mobile ? 4 : 0);
-    if (Math.abs(cameraFov - this.lastCameraFov) > 0.01) {
+    // Gate on the camera itself, never a private mirror (2026-08-17): every
+    // resize reseats the fov to the viewport's 28/33 base before the deer
+    // layout reads it, and a mirror still holding the state fov answers
+    // "already applied", so that base survived every frame after the first
+    // resize. The dock and band poses map world to pixels through
+    // STATES[].cameraFov, so the machine rendered ~18% oversized and drifted
+    // radially off the fig frame it was seated in.
+    if (Math.abs(cameraFov - this.camera.fov) > 0.01) {
       this.camera.fov = cameraFov;
       this.camera.updateProjectionMatrix();
-      this.lastCameraFov = cameraFov;
     }
     return {
       inversion,

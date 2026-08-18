@@ -150,15 +150,14 @@ export class ThreadPoseResolver {
     const bandCenterY = (1 - (centerYPx / viewportHeight) * 2) * halfHeight;
     const bandHalfWidth = (rect.width / viewportWidth) * halfWidth;
     const bandHalfHeight = (rect.height / viewportHeight) * halfHeight;
+    // A fill below 1 IS the copy clearance: the pose contain-fits, so
+    // machineTopY (bandCenterY + extent.halfY * scale) stays under the band top
+    // and the 2026-07-27 top pin had nothing left to do (deleted 2026-08-17).
+    // Raising JOURNEY_MOBILE_FILL back over 1 puts the machine over the copy.
     const scale = JOURNEY_MOBILE_FILL
       * Math.min(bandHalfWidth / extent.halfX, bandHalfHeight / extent.halfY);
     carrier.x = bandCenterX - extent.centerX * scale;
     carrier.y = bandCenterY - extent.centerY * scale;
-    // The overfilled pose may never rise over the band edge into the copy:
-    // pin its top at the band top so the excess crops below the fold.
-    const bandTopY = bandCenterY + bandHalfHeight;
-    const machineTopY = carrier.y + (extent.centerY + extent.halfY) * scale;
-    if (machineTopY > bandTopY) carrier.y -= machineTopY - bandTopY;
     carrier.scale = scale;
     return carrier;
   }

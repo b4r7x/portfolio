@@ -1,34 +1,27 @@
+import { decodeGlyphAt } from "../../shared/text-motion";
+
 export type ContactTitleHandle = {
   resize(): void;
-  setProgress(progress: number, staticMotion: boolean): void;
+  setEntered(entered: boolean, staticMotion: boolean): void;
   dispose(): void;
 };
 
-type GlyphPath = {
-  readonly x: number;
-  readonly y: number;
-  readonly rotation: number;
-  readonly delay: number;
-};
+// The title's entrance is fade + decode per glyph (2026-08-18 ink-only
+// reveals: chrome text resolves by decode, never by travelling in). The rhythm
+// is the old fly-in's per-glyph offsets kept as time: glyph i begins
+// TITLE_GLYPH_RHYTHM[i] * STAGGER_MS after the title enters, so "Still" leads,
+// "here" follows and "?" lands last. Each glyph fades over FADE_MS while it
+// flips through the house decode set (text-motion.ts decodeGlyphAt), and
+// rests on its letter at DECODE_MS.
+const TITLE_GLYPH_RHYTHM = [0.04, 0, 0.1, 0.06, 0.14, 0.08, 0.02, 0.13, 0.09, 0.16, 0.22];
+const STAGGER_MS = 1400;
+const FADE_MS = 220;
+const DECODE_MS = 420;
 
-const TITLE_GLYPH_PATHS = [
-  { x: -46, y: -250, rotation: -11, delay: 0.04 },
-  { x: 18, y: -174, rotation: 8, delay: 0 },
-  { x: -12, y: -292, rotation: -5, delay: 0.1 },
-  { x: 34, y: -214, rotation: 12, delay: 0.06 },
-  { x: -28, y: -190, rotation: -8, delay: 0.14 },
-  { x: 0, y: -160, rotation: 0, delay: 0.08 },
-  { x: 42, y: -278, rotation: 10, delay: 0.02 },
-  { x: -20, y: -228, rotation: -7, delay: 0.13 },
-  { x: 25, y: -184, rotation: 6, delay: 0.09 },
-  { x: -38, y: -266, rotation: -10, delay: 0.16 },
-  { x: 54, y: -320, rotation: 16, delay: 0.22 },
-] satisfies readonly GlyphPath[];
-
-function clamp(value: number): number {
-  return Math.min(1, Math.max(0, value));
-}
-
+// The absolute glyph layer decodes here instead of through createDecode: that
+// primitive owns one element's whole textContent, while this title is a row of
+// positioned spans on one clock that need per-position phase (glyph index as
+// the decode phase) so no two letters flip in unison.
 export function createContactGlyphTitle(element: HTMLHeadingElement): ContactTitleHandle {
   const text = element.textContent ?? "";
   const semantic = document.createElement("span");
@@ -43,17 +36,66 @@ export function createContactGlyphTitle(element: HTMLHeadingElement): ContactTit
   probe.append(textNode);
   const layer = document.createElement("span");
   layer.className = "glyph-title__layer";
-  const glyphs = Array.from(text, (character) => {
+  const characters = Array.from(text);
+  const glyphs = characters.map((character) => {
     const glyph = document.createElement("span");
     glyph.className = "glyph-title__glyph";
+    glyph.dataset.glyph = character;
     glyph.textContent = character;
     layer.append(glyph);
     return glyph;
   });
   layout.append(probe, layer);
   element.replaceChildren(semantic, layout);
+  const painted = characters.map((character) => ({ text: character, opacity: "" }));
   let disposed = false;
-  let lastResolved = Number.NaN;
+  let entered: boolean | null = null;
+  let startedAt: number | null = null;
+  let frame: number | null = null;
+
+  const paint = (index: number, glyphText: string, opacity: string): void => {
+    const glyph = glyphs[index];
+    const last = painted[index];
+    if (glyph === undefined || last === undefined) return;
+    if (last.text !== glyphText) {
+      last.text = glyphText;
+      glyph.textContent = glyphText;
+    }
+    if (last.opacity !== opacity) {
+      last.opacity = opacity;
+      glyph.style.opacity = opacity;
+    }
+  };
+  const settle = (opacity: "0" | "1"): void => {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    startedAt = null;
+    characters.forEach((character, index) => paint(index, character, opacity));
+  };
+  const draw = (timestamp: number): void => {
+    frame = null;
+    startedAt ??= timestamp;
+    const elapsed = timestamp - startedAt;
+    let pending = false;
+    characters.forEach((character, index) => {
+      const local = elapsed - (TITLE_GLYPH_RHYTHM[index] ?? 0) * STAGGER_MS;
+      if (local >= DECODE_MS) {
+        paint(index, character, "1");
+        return;
+      }
+      pending = true;
+      if (local < 0) {
+        paint(index, character, "0");
+        return;
+      }
+      paint(
+        index,
+        decodeGlyphAt(character, index, local),
+        local >= FADE_MS ? "1" : (local / FADE_MS).toFixed(3),
+      );
+    });
+    if (pending) frame = requestAnimationFrame(draw);
+  };
 
   return {
     resize(): void {
@@ -70,28 +112,27 @@ export function createContactGlyphTitle(element: HTMLHeadingElement): ContactTit
         glyph.style.height = `${bounds.height}px`;
       });
     },
-    setProgress(progress: number, staticMotion: boolean): void {
+    setEntered(next: boolean, staticMotion: boolean): void {
       if (disposed) return;
-      const resolved = staticMotion ? 1 : clamp(progress);
-      // The glyph styles are a pure function of the resolved progress, so a
-      // clamped terminal plateau (0 or 1) that repeats across scroll frames
-      // cannot produce a different frame — skip the loop until it moves again.
-      if (resolved === lastResolved) return;
-      lastResolved = resolved;
-      glyphs.forEach((glyph, index) => {
-        const path = TITLE_GLYPH_PATHS[index] ?? { x: 0, y: -220, rotation: 0, delay: 0 };
-        const local = clamp((resolved - path.delay) / (1 - path.delay));
-        const eased = 1 - (1 - local) ** 3;
-        glyph.style.opacity = local >= 0.999 ? "1" : clamp(local / 0.18).toFixed(3);
-        glyph.style.transform = local >= 0.999
-          ? "none"
-          : `translate3d(${(path.x * (1 - eased)).toFixed(2)}px, ${(path.y * (1 - eased)).toFixed(2)}px, 0) rotate(${(path.rotation * (1 - eased)).toFixed(2)}deg)`;
-        glyph.style.willChange = local >= 0.999 ? "auto" : "transform, opacity";
-      });
+      if (next && staticMotion) {
+        entered = true;
+        settle("1");
+        return;
+      }
+      if (next === entered) return;
+      entered = next;
+      if (!next) {
+        settle("0");
+        return;
+      }
+      startedAt = null;
+      if (frame === null) frame = requestAnimationFrame(draw);
     },
     dispose(): void {
       if (disposed) return;
       disposed = true;
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
       element.textContent = text;
     },
   };

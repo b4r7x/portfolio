@@ -70,6 +70,10 @@ export type CaseViewElements = {
   readonly mediaCaption: HTMLElement;
   readonly figCaption: HTMLElement;
   readonly orient: HTMLElement;
+  readonly rail: HTMLElement;
+  readonly railTrack: HTMLElement;
+  readonly railTicks: HTMLElement;
+  readonly railBar: HTMLElement;
   readonly registrySection: HTMLElement;
   readonly systemSection: HTMLElement;
   readonly systemTitle: HTMLHeadingElement;

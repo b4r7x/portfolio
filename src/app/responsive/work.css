@@ -53,20 +53,56 @@
     display: block;
   }
 
+  /* The scene's row cascade owns the mobile reveal — applyCascade writes inline
+     opacity/transform/clip-path on the bar and on every row
+     (scene/journey/controller.ts) — so the scroll-derived entrance resolves
+     here and the two never write the same property in one frame. */
+  .work-intro__copy {
+    --field-enter: 1;
+  }
+
+  .work-heading__char {
+    filter: none;
+  }
+
   .work-directory {
     /* The desktop 42vw cap would crush the single-column list here. */
     max-width: none;
     margin-top: 2.25rem;
   }
 
-  /* Compact rows preserve usable space for the cropped dome's machine band. */
+  /* Two lines per entry: the status alone is ~195px of uppercase mono, so it
+     cannot share a baseline with the name at 390px. The stack stays over the
+     44px touch floor and short enough to leave the organism its seat below
+     #work-directory (scene/thread/organism/placement.ts reads this element's
+     bottom edge). */
   .work-directory a {
-    grid-template-columns: 1.6rem 1fr;
-    padding: 0.85rem 0.3rem;
+    /* Placed, not wrapped: the desktop row degrades one row at a time, but
+       every row stacks here, and the leader belongs beside the status on the
+       second line rather than filling the first. */
+    display: grid;
+    grid-template-columns: 1.7rem minmax(0, 1fr) auto;
+    column-gap: 0.7rem;
+    row-gap: 0.3rem;
+    padding: 0.7rem 0.25rem;
+  }
+
+  .work-directory__index {
+    grid-area: 1 / 1 / 2 / 2;
   }
 
   .work-directory__name {
-    font-size: clamp(1.5rem, 7vw, 2.1rem);
+    grid-area: 1 / 2 / 2 / 4;
+    font-size: clamp(1.35rem, 6vw, 1.9rem);
+  }
+
+  .work-directory__leader {
+    grid-area: 2 / 2 / 3 / 3;
+  }
+
+  .work-directory__status {
+    grid-area: 2 / 3 / 3 / 4;
+    font-size: 0.625rem;
   }
 
   .work-readout {

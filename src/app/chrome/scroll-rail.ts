@@ -7,8 +7,6 @@ export type ScrollRailHooks = {
   readonly setScroll: (position: number) => void;
 };
 
-export type ScrollRailVariant = "root" | "case";
-
 export type ScrollRailHandle = {
   update(): void;
   setTicks(ratios: readonly number[]): void;
@@ -21,12 +19,11 @@ function clamp(value: number): number {
 
 export function createScrollRail(
   host: HTMLElement,
-  variant: ScrollRailVariant,
   hooks: ScrollRailHooks,
   axis: "x" | "y" = "y",
 ): ScrollRailHandle {
   const rail = document.createElement("div");
-  rail.className = `scroll-rail scroll-rail--${variant}`;
+  rail.className = "scroll-rail";
   rail.setAttribute("aria-hidden", "true");
   const eof = document.createElement("span");
   eof.className = "scroll-rail__eof";

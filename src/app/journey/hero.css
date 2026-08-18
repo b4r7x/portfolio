@@ -253,24 +253,9 @@ html[data-intro-state="armed"]:not([data-experience-ready="fallback"]) .chapter-
   opacity: 0;
 }
 
-/* Pre-print staging: .chapter-copy--hero has a single child (.hero-copy), so
-   the whole editorial stack parks 0.7rem low and glides up as ONE block — the
-   per-line stagger lives in the mobile .hero-copy > * rule, not here. Opacity
-   rides the JS reveal channel; only this transform animates. Settled keeps the
-   same target + transition so a run ending mid-glide finishes, never snaps. */
-html[data-intro-state="armed"]:not([data-experience-ready="fallback"]) .chapter-copy--hero > *,
-html[data-intro-state="storm"]:not([data-experience-ready="fallback"]) .chapter-copy--hero > * {
-  transform: translateY(0.7rem);
-}
-
-/* The glide must land INSIDE the reveal fade, never on already-inked copy. The
-   delay is the fade's start offset from the printing flip (desktop: revealAt
-   5.65 − printAt 5.06 = 0.59s), so the 0.55s glide ends at 1.14s, ~0.05s inside
-   the 0.6s fade's close (1.19s). Mobile re-anchors to its 0.20s gap below. */
-html[data-intro-state="printing"] .chapter-copy--hero > *,
-html[data-intro-state="settled"] .chapter-copy--hero > * {
-  transform: translateY(0);
-  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-  transition-delay: 0.59s;
-}
+/* The copy arrives by ink alone (2026-08-18 ink-only reveals: no slide-in
+   text anywhere): the 0.7rem block glide that used to ride under the fade is
+   deleted, and the reveal is the JS opacity channel on the same clock it
+   always had — the stack prints where it stands. The mobile per-line stagger
+   keeps its delays, opacity-only, in responsive/journey.css. */
 

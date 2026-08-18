@@ -17,7 +17,10 @@ describe("cross-domain contract ownership", () => {
       ["src/scene/experience.ts", ["loaderTween = gsap.to", "completeExperienceDisposal({", "dispose(): void"]],
       ["src/scene/experience/disposal-plan.ts", ["options.loaderTween?.kill()", "completeCleanup(["]],
       ["src/scene/intro.ts", ["timeline = gsap.timeline", "timeline?.kill()", "settle();", "removeInputs();"]],
-      ["src/cases/content/system-steps.ts", ["body.animate(", "bodyAnimation?.cancel()", "stopMotion();"]],
+      ["src/cases/content/system-steps.ts", [
+        "element.animate(", "for (const animation of carriage) animation.cancel();",
+        "tick = setInterval(", "clearInterval(tick)", "stopMotion();",
+      ]],
     ] as const;
 
     for (const [path, ownershipChain] of ledger) {
@@ -53,7 +56,12 @@ describe("cross-domain contract ownership", () => {
       ["src/cases/content/controller.ts", [
         "hunkObserver?.disconnect()",
         "orientObserver?.disconnect()",
-        "terminusObserver?.disconnect()",
+      ]],
+      ["src/cases/content/rail.ts", [
+        'options.ticks.addEventListener("click", onClick)',
+        'options.ticks.removeEventListener("click", onClick)',
+        "resize?.disconnect()",
+        "disposed = true",
       ]],
       ["src/cases/content/registry.ts", [
         'nav.removeEventListener("click", onNav)',
@@ -96,6 +104,7 @@ describe("cross-domain contract ownership", () => {
         "window.clearTimeout(releaseTimer)",
         "window.clearInterval(scrambleTimer)",
         'restoreProperty(options.root, "--case-handoff", rootHandoffBaseline)',
+        'restoreProperty(options.view, "--case-fade", viewFadeBaseline)',
       ]],
       ["src/scene/experience/disposal-plan.ts", [
         "cancelAnimationFrame(options.frameRequest)",
@@ -123,6 +132,11 @@ describe("cross-domain contract ownership", () => {
         'this.options.canvas.removeEventListener("webglcontextlost", this.options.loseContext)',
         'document.addEventListener("visibilitychange", this.handleVisibilityChange)',
         'document.removeEventListener("visibilitychange", this.handleVisibilityChange)',
+      ]],
+      ["src/scene/experience/webgl-copy-preparation.ts", [
+        'this.mobileProfile.addEventListener("change", this.restart)',
+        'this.mobileProfile.removeEventListener("change", this.restart)',
+        "this.deadline = window.setTimeout(", "window.clearTimeout(this.deadline)",
       ]],
       ["src/scene/intro.ts", [
         'options.inputTarget.removeEventListener("wheel", skip)',
@@ -166,6 +180,7 @@ describe("cross-domain contract ownership", () => {
         'directory.addEventListener("focusin", onFocusIn)', 'directory.removeEventListener("focusin", onFocusIn)',
         'directory.addEventListener("focusout", onFocusOut)', 'directory.removeEventListener("focusout", onFocusOut)',
         "decodeFrame = requestAnimationFrame(render)", "cancelAnimationFrame(decodeFrame)",
+        "entry.decode.stop()", "column.decode.stop()",
       ]],
       ["src/app/work/beat-scrub.ts", [
         'window.addEventListener("scroll", onScroll', 'window.removeEventListener("scroll", onScroll)',
@@ -196,6 +211,7 @@ describe("cross-domain contract ownership", () => {
       ]],
       ["src/app/chrome/controller/hash-navigation.ts", [
         "focusFrame = requestAnimationFrame", "cancelAnimationFrame(focusFrame)",
+        "landingFrame = requestAnimationFrame", "cancelAnimationFrame(landingFrame)",
         'skipLink.addEventListener("click", onSkipLinkClick)', 'skipLink.removeEventListener("click", onSkipLinkClick)',
         'document.addEventListener("click", onDocumentClick)', 'document.removeEventListener("click", onDocumentClick)',
         'window.addEventListener("scroll", correctHashLanding', 'hashLanding?.abort()',
@@ -217,7 +233,16 @@ describe("cross-domain contract ownership", () => {
       ]],
       ["src/app/chrome/controller/ending-footer.ts", [
         'window.addEventListener("b4r7x:ending-progress", onEndingProgress)', 'window.removeEventListener("b4r7x:ending-progress", onEndingProgress)',
+        "copyInk.observe(contactCopy", "copyInk.disconnect()",
+        "label.decode.stop()", "label.roll?.dispose()",
         "statusDecode.dispose()", "glyphTitle.dispose()",
+      ]],
+      ["src/app/chrome/contact-title.ts", [
+        "frame = requestAnimationFrame(draw)", "cancelAnimationFrame(frame)",
+      ]],
+      ["src/app/chrome/controller/section-rail.ts", [
+        'narrow.addEventListener("change", syncNarrow)', 'narrow.removeEventListener("change", syncNarrow)',
+        "rail.remove()",
       ]],
       ["src/app/chrome/scroll-rail.ts", [
         'rail.addEventListener("pointerdown", onPointerDown)', 'rail.removeEventListener("pointerdown", onPointerDown)',

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { pinScrollY, settleIntroForRootScroll, waitForExperience } from "./experience";
+import type { ProjectSlug } from "../../../src/shared/projects";
+import { pinScrollY, readBeatLanding, settleIntroForRootScroll, waitForExperience } from "./experience";
 
 export async function openGlyphContourDiagnostics(page: Page): Promise<void> {
   await page.goto("/?diagnostics=glyph-contour");
@@ -29,28 +30,20 @@ export async function freezeMotion(page: Page): Promise<void> {
 
 export async function scrollJourneyTo(page: Page, selector: string): Promise<void> {
   await settleIntroForRootScroll(page);
-  const target = await page.locator(selector).evaluate((element) => {
+  const resolved = await page.locator(selector).evaluate((element) => {
     if (!(element instanceof HTMLElement)) throw new Error("Journey target is unavailable.");
     const maximum = document.documentElement.scrollHeight - innerHeight;
-    let center: number | null = null;
-    const layer = element.closest<HTMLElement>(".work-intro, .project") ?? element;
-    const container = layer.closest(".project-index");
-    if (container instanceof HTMLElement
+    const layer = element.closest<HTMLElement>(".work-intro, .project");
+    const container = layer?.closest(".project-index");
+    if (layer && container instanceof HTMLElement
       && layer.offsetHeight >= container.offsetHeight - 1) {
-      const layers = Array.from(container.querySelectorAll(".work-intro, .project"));
-      const beat = layers.indexOf(layer);
-      if (beat !== -1) {
-        const travel = container.offsetHeight - innerHeight;
-        center = scrollY + container.getBoundingClientRect().top
-          + (travel / layers.length) * (beat + 0.5);
-      }
+      return { maximum, center: null, slug: (layer.dataset.project ?? null) as ProjectSlug | null };
     }
-    if (center === null) {
-      const bounds = element.getBoundingClientRect();
-      center = scrollY + bounds.top + bounds.height / 2 - innerHeight / 2;
-    }
-    return Math.round(Math.max(0, Math.min(maximum, center)));
+    const bounds = element.getBoundingClientRect();
+    return { maximum, center: scrollY + bounds.top + bounds.height / 2 - innerHeight / 2, slug: null };
   });
+  const center = resolved.center ?? await readBeatLanding(page, resolved.slug, 0.5);
+  const target = Math.round(Math.max(0, Math.min(resolved.maximum, center)));
   // Arrive one pixel short, publish, then land: `applyFramePublication` keys its
   // copy/mask cache on scrollY and camera state, never on the measured copy
   // bounds. An instant jump can therefore publish the mask against the pre-pin

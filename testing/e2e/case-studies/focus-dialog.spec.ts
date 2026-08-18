@@ -9,7 +9,9 @@ async function scrollCaseToTerminus(page: import("@playwright/test").Page): Prom
     view.scrollTop = view.scrollHeight;
     view.dispatchEvent(new Event("scroll"));
   });
-  await expect(page.locator("#case-view")).toHaveAttribute("data-case-terminus", "true");
+  // The route rail stands down at this width, so the bottomed-out state is the
+  // trailer itself standing in the viewport.
+  await expect(page.locator("#case-actions")).toBeInViewport();
 }
 
 test("dialog wraps both directions and escapes", async ({ page }) => {

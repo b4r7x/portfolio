@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { waitForExperience } from "../helpers/experience";
+import { luminanceAt, readScreenshotPixels } from "../helpers/screenshot";
 import { scrollToEnd, scrollToFraction } from "./scroll-helpers";
 
 // 2026-07-14 finale rewrite: the footer's ASCII "Patch Current" canvas and the
@@ -23,90 +24,70 @@ async function scrollToFractionAndConsume(page: Page, fraction: number): Promise
   await waitForConsumedEndingFrame(page);
 }
 
+// 2026-08-17 readback move: both counts below read the COMPOSITED frame through
+// `page.screenshot` (helpers/screenshot.ts), the idiom the rest of the repo's
+// canvas pixel claims use, not the WebGL default framebuffer. The renderer is built without
+// `preserveDrawingBuffer`, so the back buffer's contents are undefined once a
+// frame is presented and `gl.readPixels` only returns ink in a frame the scene
+// happened to draw in. Once the interrupt settles the machine back onto the deer
+// nothing schedules further frames, so the old read landed on a cleared buffer
+// and reported EXACTLY zero ink — measured here at 0 in every one of six runs,
+// in the same instant the composited frame carried ~59 000 ink pixels of fully
+// reassembled deer. The screenshot reads what the visitor is looking at, which
+// is the claim these tests make.
+//
+// Two consequences of the move, both deliberate. The region is a viewport rect
+// in CSS pixels with y growing DOWNWARD (`page.screenshot({ scale: "css" })`
+// shares the canvas' coordinate space — it is `position: fixed; inset: 0`),
+// where the framebuffer read bottom-up. And the canvas' ink arrives composited
+// over the ending's black ground instead of carrying its own alpha, so a
+// luminance gate replaces the alpha gate: the ground sits under luminance 16 and
+// the ink's mass past 176, and INK_LUMINANCE stands between them.
+const INK_LUMINANCE = 96;
+
 // One readback: locate the deer by the centroid of its rendered ink, then bound
-// a window around that cluster and count the ink inside it. The canvas is drawn
-// with an alpha channel, so only the deer's own particles clear the alpha gate —
-// the centroid tracks the deer, not the frame. Attribution lives in the region,
-// never in a whole-frame aggregate.
+// a window around that cluster and count the ink inside it. Only the deer and
+// the page's own thin chrome clear the gate on that black ground; measured with
+// the canvas taken out of the composite, the chrome's own mass is ~5 600 px
+// against the frame's 77k–98k, and inside the located window it is ~1 070 of
+// ~70 300 — the centroid tracks the deer, not the frame. Attribution lives in
+// the region, never in a whole-frame aggregate.
 async function measureDeerRegion(page: Page): Promise<{ region: CanvasRegion; ink: number }> {
-  return page.evaluate(() => new Promise<{ region: CanvasRegion; ink: number }>((resolve, reject) => {
-    requestAnimationFrame(() => {
-      const canvas = document.querySelector("#experience-canvas");
-      if (!(canvas instanceof HTMLCanvasElement)) {
-        reject(new Error("The experience canvas is missing."));
-        return;
-      }
-      const gl = canvas.getContext("webgl2");
-      if (gl === null) {
-        reject(new Error("WebGL2 is unavailable."));
-        return;
-      }
-      const width = gl.drawingBufferWidth;
-      const height = gl.drawingBufferHeight;
-      const pixels = new Uint8Array(width * height * 4);
-      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-      let sumX = 0;
-      let sumY = 0;
-      let mass = 0;
-      for (let index = 0; index < width * height; index += 1) {
-        const offset = index * 4;
-        if (pixels[offset + 3] <= 12) continue;
-        const luminance = pixels[offset] * 0.2126 + pixels[offset + 1] * 0.7152 + pixels[offset + 2] * 0.0722;
-        if (luminance >= 220) continue;
-        sumX += index % width;
-        sumY += Math.floor(index / width);
-        mass += 1;
-      }
-      if (mass === 0) {
-        resolve({ region: { x: 0, y: 0, width, height }, ink: 0 });
-        return;
-      }
-      const regionWidth = Math.round(width * 0.55);
-      const regionHeight = Math.round(height * 0.7);
-      const x = Math.max(0, Math.min(width - regionWidth, Math.round(sumX / mass - regionWidth / 2)));
-      const y = Math.max(0, Math.min(height - regionHeight, Math.round(sumY / mass - regionHeight / 2)));
-      let ink = 0;
-      for (let row = y; row < y + regionHeight; row += 1) {
-        for (let col = x; col < x + regionWidth; col += 1) {
-          const offset = (row * width + col) * 4;
-          if (pixels[offset + 3] <= 12) continue;
-          const luminance = pixels[offset] * 0.2126 + pixels[offset + 1] * 0.7152 + pixels[offset + 2] * 0.0722;
-          if (luminance < 220) ink += 1;
-        }
-      }
-      resolve({ region: { x, y, width: regionWidth, height: regionHeight }, ink });
-    });
-  }));
+  const { width, height, rgba } = await readScreenshotPixels(page);
+  let sumX = 0;
+  let sumY = 0;
+  let mass = 0;
+  for (let index = 0; index < width * height; index += 1) {
+    if (luminanceAt(rgba, index * 4) <= INK_LUMINANCE) continue;
+    sumX += index % width;
+    sumY += Math.floor(index / width);
+    mass += 1;
+  }
+  if (mass === 0) return { region: { x: 0, y: 0, width, height }, ink: 0 };
+  const regionWidth = Math.round(width * 0.55);
+  const regionHeight = Math.round(height * 0.7);
+  const x = Math.max(0, Math.min(width - regionWidth, Math.round(sumX / mass - regionWidth / 2)));
+  const y = Math.max(0, Math.min(height - regionHeight, Math.round(sumY / mass - regionHeight / 2)));
+  let ink = 0;
+  for (let row = y; row < y + regionHeight; row += 1) {
+    for (let col = x; col < x + regionWidth; col += 1) {
+      if (luminanceAt(rgba, (row * width + col) * 4) > INK_LUMINANCE) ink += 1;
+    }
+  }
+  return { region: { x, y, width: regionWidth, height: regionHeight }, ink };
 }
 
 // Bounded readback of the already-located deer window, so an endpoint check can
 // only count ink where the deer was — a regression that drops the deer cannot be
-// masked by ink elsewhere on the frame.
+// masked by ink elsewhere on the frame. The clip IS the bound: nothing outside
+// the window is ever decoded.
 async function regionInk(page: Page, region: CanvasRegion): Promise<number> {
-  return page.evaluate((bounds) => new Promise<number>((resolve, reject) => {
-    requestAnimationFrame(() => {
-      const canvas = document.querySelector("#experience-canvas");
-      if (!(canvas instanceof HTMLCanvasElement)) {
-        reject(new Error("The experience canvas is missing."));
-        return;
-      }
-      const gl = canvas.getContext("webgl2");
-      if (gl === null) {
-        reject(new Error("WebGL2 is unavailable."));
-        return;
-      }
-      const pixels = new Uint8Array(bounds.width * bounds.height * 4);
-      gl.readPixels(bounds.x, bounds.y, bounds.width, bounds.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-      let ink = 0;
-      for (let index = 0; index < bounds.width * bounds.height; index += 1) {
-        const offset = index * 4;
-        if (pixels[offset + 3] <= 12) continue;
-        const luminance = pixels[offset] * 0.2126 + pixels[offset + 1] * 0.7152 + pixels[offset + 2] * 0.0722;
-        if (luminance < 220) ink += 1;
-      }
-      resolve(ink);
-    });
-  }), region);
+  const { rgba } = await readScreenshotPixels(page, region);
+  let ink = 0;
+  for (let offset = 0; offset < rgba.length; offset += 4) {
+    if (luminanceAt(rgba, offset) > INK_LUMINANCE) ink += 1;
+  }
+  return ink;
 }
 
 test("pre-split fallback baseline: ending", async ({ page }) => {

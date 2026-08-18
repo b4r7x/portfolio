@@ -53,7 +53,6 @@ export function startSiteChrome(): DisposableHandle {
   const indexNav = requiredElement(".site-index__nav", HTMLElement);
   const indexNow = requiredElement("[data-index-now]", HTMLElement);
   const indexNote = requiredElement("[data-index-note-line]", HTMLElement);
-  const contact = requiredElement("#contact", HTMLElement);
   const contactCopy = requiredElement(".chapter-copy--contact", HTMLElement);
   const contactTitle = requiredElement("#contact-title", HTMLHeadingElement);
   const footer = requiredElement(".site-footer", HTMLElement);
@@ -99,9 +98,8 @@ export function startSiteChrome(): DisposableHandle {
 
   const update = (): void => {
     frameRequest = null;
-    journeyState?.updateFromScroll(materialModeOverride);
     endingFooter?.updateFromScroll();
-    journeyState?.updateRootRail();
+    journeyState?.updateFromScroll(materialModeOverride);
   };
 
   const requestUpdate = (): void => {
@@ -118,6 +116,7 @@ export function startSiteChrome(): DisposableHandle {
 
   const onResize = (): void => {
     journeyState?.remeasureAnchors();
+    hashNavigation?.remeasureLanding();
     if (root.dataset.caseOpen === "true") {
       caseScroll?.syncCaseTicks();
       caseScroll?.updateCaseRail();
@@ -189,10 +188,10 @@ export function startSiteChrome(): DisposableHandle {
       root,
       section,
       mode,
-      contact,
       indexLinks,
       indexNow,
       journeyNodes,
+      main,
     });
     indexMenu = startIndexMenu({
       root,
@@ -209,7 +208,6 @@ export function startSiteChrome(): DisposableHandle {
     });
     endingFooter = startEndingFooter({
       root,
-      contact,
       contactCopy,
       contactTitle,
       footer,

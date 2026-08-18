@@ -64,6 +64,10 @@ export function createCaseHandoff(options: CaseHandoffOptions): CaseHandoffHandl
     value: options.content.style.getPropertyValue("opacity"),
     priority: options.content.style.getPropertyPriority("opacity"),
   };
+  const viewFadeBaseline = {
+    value: options.view.style.getPropertyValue("--case-fade"),
+    priority: options.view.style.getPropertyPriority("--case-fade"),
+  };
   const baseline = {
     rootApply: options.root.classList.contains("is-apply"),
     status: options.status.textContent,
@@ -115,8 +119,18 @@ export function createCaseHandoff(options: CaseHandoffOptions): CaseHandoffHandl
     scalar.value = value;
     options.root.style.setProperty("--case-handoff", value.toFixed(3));
     const fade = 1 - smoothstep(MORPH_START, 0.72, value);
-    if (fade < 1) options.content.style.opacity = fade.toFixed(3);
-    else options.content.style.removeProperty("opacity");
+    // The route rail is fixed chrome parked outside the article, so the
+    // content's own opacity cannot reach it by inheritance. It reads this
+    // scalar off the view instead (cases/style/shell/rail.css) and rides the
+    // ramp's OWN number — a second curve would let the legend drift out of
+    // step with the file it names.
+    if (fade < 1) {
+      options.content.style.opacity = fade.toFixed(3);
+      options.view.style.setProperty("--case-fade", fade.toFixed(3));
+    } else {
+      options.content.style.removeProperty("opacity");
+      options.view.style.removeProperty("--case-fade");
+    }
     if (!applied && value >= 0.9) {
       applied = true;
       options.status.textContent = "patch applied cleanly";
@@ -145,6 +159,7 @@ export function createCaseHandoff(options: CaseHandoffOptions): CaseHandoffHandl
     options.root.classList.toggle("is-apply", baseline.rootApply);
     restoreProperty(options.root, "--case-handoff", rootHandoffBaseline);
     restoreProperty(options.content, "opacity", contentOpacityBaseline);
+    restoreProperty(options.view, "--case-fade", viewFadeBaseline);
     if (commitMetaBaseline !== null) options.meta.textContent = commitMetaBaseline;
     commitMetaBaseline = null;
     options.status.textContent = restStatus();
@@ -273,6 +288,7 @@ export function createCaseHandoff(options: CaseHandoffOptions): CaseHandoffHandl
       options.root.classList.toggle("is-apply", baseline.rootApply);
       restoreProperty(options.root, "--case-handoff", rootHandoffBaseline);
       restoreProperty(options.content, "opacity", contentOpacityBaseline);
+      restoreProperty(options.view, "--case-fade", viewFadeBaseline);
       options.status.textContent = baseline.status;
       options.meta.textContent = baseline.meta;
       fromLine.textContent = baseline.from;

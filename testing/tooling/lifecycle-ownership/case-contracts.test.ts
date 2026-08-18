@@ -19,6 +19,7 @@ describe("cross-domain contract ownership", () => {
     expect(typeLiteralMembers(typeAlias("src/cases/content/controller.ts", "CaseContentHandle").type)).toEqual([
       "render(project: PortfolioProject): void;",
       "setReduced(value: boolean): void;",
+      "handleScroll(scrollTop: number): void;",
       // The orient readout has one writer. The open's title flight borrows it
       // through this pair instead of racing the section observer per frame.
       "holdOrient(index: string, label: string): void;",
@@ -98,10 +99,10 @@ describe("cross-domain contract ownership", () => {
     const controller = moduleText("src/cases/controller/children.ts");
     const optionBlock = content.match(/export type CaseContentOptions = \{([\s\S]*?)\n\};/)?.[1] ?? "";
     const optionKeys = Array.from(optionBlock.matchAll(/readonly (\w+):/g), (match) => match[1]);
-    expect(optionKeys).toEqual(["root", "reducedMotion", "registry", "systemSteps"]);
+    expect(optionKeys).toEqual(["root", "reducedMotion", "registry", "systemSteps", "rail"]);
     const callBlock = controller.match(/content = createCaseContent\(\{([\s\S]*?)\n    \}\);/)?.[1] ?? "";
     const callKeys = Array.from(callBlock.matchAll(/^\s+(\w+)(?::|,)/gm), (match) => match[1]);
-    expect(callKeys).toEqual(["root", "reducedMotion", "registry", "systemSteps"]);
+    expect(callKeys).toEqual(["root", "reducedMotion", "registry", "systemSteps", "rail"]);
     expect(callBlock).toContain("root: elements.view");
     expect(content).not.toMatch(/document\.(?:querySelector|getElementById)|options\.root\.(?:parentElement|parentNode|closest)/);
     for (const path of ["src/cases/content/registry.ts", "src/cases/content/system-steps.ts"]) {
@@ -114,6 +115,7 @@ describe("cross-domain contract ownership", () => {
   test("case controller alone owns navigation transaction", () => {
     const children = [
       "src/cases/content/controller.ts",
+      "src/cases/content/rail.ts",
       "src/cases/content/registry.ts",
       "src/cases/content/system-steps.ts",
       "src/cases/media.ts",

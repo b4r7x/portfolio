@@ -14,7 +14,7 @@ const MIXED_FIXTURE_ROOT = join(
 const LOCAL_IMPORT_RE = /^@import\s+["'](\.\/[^"']+)["']\s*;?/;
 
 const PRODUCTION_STYLESHEET_SHA256 =
-  "f7a423f88b1ab1529860c236609f167a6181889be8c283bf73277ae7d8518133";
+  "efc9a9a83494c18214bd311fde797ccc0dc03dff44679cdd0a3ce2398a590331";
 
 const EXPECTED_MANIFEST_IMPORTS = [
   "./app/document.css",
@@ -32,6 +32,7 @@ const EXPECTED_FLATTENED_SEGMENT_PATHS = [
   "src/app/document.css",
   "src/app/chrome/header.css",
   "src/app/chrome/index.css",
+  "src/app/chrome/section-rail.css",
   "src/scene/style.css",
   "src/app/journey/base.css",
   "src/app/journey/hero.css",
@@ -42,6 +43,7 @@ const EXPECTED_FLATTENED_SEGMENT_PATHS = [
   "src/app/journey/glyph-title.css",
   "src/cases/style/shell/frame.css",
   "src/cases/style/shell/hero.css",
+  "src/cases/style/shell/rail.css",
   "src/cases/style/media.css",
   "src/cases/style/registry.css",
   "src/cases/style/system.css",

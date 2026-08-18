@@ -16,7 +16,18 @@ class MockElement extends MockNode {
   textContent = "";
   offsetTop = 0;
   offsetHeight = 0;
-  readonly style = { setProperty(): void {}, removeProperty(): void {} };
+  readonly children: MockElement[] = [];
+  readonly columns: MockElement[] = [];
+  name: MockElement | null = null;
+  readonly style = {
+    properties: new Map<string, string>(),
+    setProperty(name: string, value: string): void {
+      this.properties.set(name, value);
+    },
+    removeProperty(name: string): void {
+      this.properties.delete(name);
+    },
+  };
   private readonly classes = new Set<string>();
   private readonly listeners = new Map<string, Set<Listener>>();
   readonly classList = {
@@ -48,6 +59,16 @@ class MockElement extends MockNode {
       ? this
       : null;
   }
+
+  querySelectorAll(selector: string): readonly MockElement[] {
+    if (selector === "[data-directory-project]") return this.children;
+    if (selector === ".work-directory__index, .work-directory__status") return this.columns;
+    return [];
+  }
+
+  querySelector(selector: string): MockElement | null {
+    return selector === ".work-directory__name" ? this.name : null;
+  }
 }
 
 class MockMediaQuery {
@@ -69,11 +90,22 @@ class MockMediaQuery {
   }
 }
 
-function createRow(phrase: string): MockElement {
+// Rows are registered on the directory before the factory runs, exactly as the
+// work controller fills the nav before it calls createWorkDirectory.
+function createRow(directory: MockElement, phrase: string): MockElement {
   const row = new MockElement();
   row.dataset.directoryProject = phrase;
   row.dataset.readoutPhrase = phrase;
   row.dataset.readoutCaption = `${phrase} caption`;
+  const name = new MockElement();
+  name.textContent = phrase;
+  row.name = name;
+  const index = new MockElement();
+  index.textContent = String(directory.children.length + 1).padStart(2, "0");
+  const status = new MockElement();
+  status.textContent = `2026 / ${phrase}`;
+  row.columns.push(index, status);
+  directory.children.push(row);
   return row;
 }
 
@@ -159,7 +191,7 @@ afterEach(() => {
 describe("work directory", () => {
   test("a live reduced-motion change settles the decode to its resolved phrase", () => {
     const env = setupEnvironment({ hover: true, reducedMotion: false });
-    const row = createRow("diffgazer");
+    const row = createRow(env.directory, "diffgazer");
     const handle = createWorkDirectory(env.directory as unknown as HTMLElement, env.readout);
 
     // Keyboard focus activates the row and starts the scrambling decode.
@@ -183,7 +215,7 @@ describe("work directory", () => {
 
   test("losing hover capability stops pointer activation", () => {
     const env = setupEnvironment({ hover: true, reducedMotion: false });
-    const row = createRow("agent-skills");
+    const row = createRow(env.directory, "agent-skills");
     const handle = createWorkDirectory(env.directory as unknown as HTMLElement, env.readout);
 
     env.directory.dispatch("pointerover", { target: row });
@@ -202,7 +234,7 @@ describe("work directory", () => {
 
   test("losing hover capability preserves a keyboard-focused row", () => {
     const env = setupEnvironment({ hover: true, reducedMotion: false });
-    const row = createRow("splitbrief");
+    const row = createRow(env.directory, "splitbrief");
     const handle = createWorkDirectory(env.directory as unknown as HTMLElement, env.readout);
 
     env.setActiveElement(row);
@@ -212,6 +244,112 @@ describe("work directory", () => {
     // The focused row still owns the selection after hover is lost.
     env.hover.emit(false);
     expect(env.directory.dataset.active).toBe("true");
+
+    handle.dispose();
+  });
+
+  test("activating a row scrambles only its name and settles it on the resolved text", () => {
+    const env = setupEnvironment({ hover: true, reducedMotion: false });
+    const first = createRow(env.directory, "Diffgazer");
+    const second = createRow(env.directory, "SPLITBRIEF");
+    const handle = createWorkDirectory(env.directory as unknown as HTMLElement, env.readout);
+
+    env.setActiveElement(first);
+    env.directory.dispatch("focusin", { target: first });
+    env.runFrame(60);
+    expect(first.name?.textContent).not.toBe("Diffgazer");
+    // Only the hot row's name moves; the rest of the list stays legible.
+    expect(second.name?.textContent).toBe("SPLITBRIEF");
+
+    env.reduced.emit(true);
+    expect(first.name?.textContent).toBe("Diffgazer");
+
+    handle.dispose();
+  });
+
+  test("sweeping to the next row settles the row it leaves", () => {
+    const env = setupEnvironment({ hover: true, reducedMotion: false });
+    const first = createRow(env.directory, "Diffgazer");
+    const second = createRow(env.directory, "SPLITBRIEF");
+    const handle = createWorkDirectory(env.directory as unknown as HTMLElement, env.readout);
+
+    env.directory.dispatch("pointerover", { target: first });
+    env.runFrame(60);
+    env.directory.dispatch("pointerover", { target: second });
+    env.runFrame(120);
+
+    // A fast sweep across the list leaves no half-scrambled name behind it.
+    expect(first.name?.textContent).toBe("Diffgazer");
+    expect(second.name?.textContent).not.toBe("SPLITBRIEF");
+
+    handle.dispose();
+  });
+
+  test("dispose settles every name", () => {
+    const env = setupEnvironment({ hover: true, reducedMotion: false });
+    const first = createRow(env.directory, "Diffgazer");
+    const handle = createWorkDirectory(env.directory as unknown as HTMLElement, env.readout);
+
+    env.directory.dispatch("pointerover", { target: first });
+    env.runFrame(60);
+    expect(first.name?.textContent).not.toBe("Diffgazer");
+
+    handle.dispose();
+    expect(first.name?.textContent).toBe("Diffgazer");
+  });
+
+  // 2026-08-18 ink-only reveals: the mono columns decode on the same
+  // reverse-order scroll thresholds the rows' opacity ramp rides
+  // (app/journey/work.css).
+  test("the intro beat decodes each row's mono columns in reverse DOM order", () => {
+    const env = setupEnvironment({ hover: true, reducedMotion: false });
+    const first = createRow(env.directory, "Diffgazer");
+    const second = createRow(env.directory, "SPLITBRIEF");
+    const handle = createWorkDirectory(env.directory as unknown as HTMLElement, env.readout);
+    const columnText = (row: MockElement): string[] => row.columns.map((column) => column.textContent);
+    const firstResting = columnText(first);
+    const secondResting = columnText(second);
+
+    // The stagger has one writer: each row publishes its own threshold for
+    // work.css to ramp from, and the directory the shared ramp length — the
+    // last row starts first.
+    expect(env.directory.style.properties.get("--row-span")).toBe("0.7250");
+    expect(first.style.properties.get("--row-start")).toBe("0.2750");
+    expect(second.style.properties.get("--row-start")).toBe("0.0000");
+
+    // Below the field nothing prints.
+    handle.enterAt(0.18);
+    env.runFrame(30);
+    expect(columnText(first)).toEqual(firstResting);
+    expect(columnText(second)).toEqual(secondResting);
+
+    // field 0.1: only the LAST row has crossed its threshold — the reverse
+    // order the CSS stagger draws.
+    handle.enterAt(0.19);
+    env.runFrame(60);
+    expect(columnText(first)).toEqual(firstResting);
+    expect(columnText(second)).not.toEqual(secondResting);
+
+    // Scrubbing back below the threshold settles, never leaves a scramble.
+    handle.enterAt(0);
+    expect(columnText(second)).toEqual(secondResting);
+
+    handle.dispose();
+  });
+
+  test("a live reduced-motion change settles a mid-flight column decode", () => {
+    const env = setupEnvironment({ hover: true, reducedMotion: false });
+    const row = createRow(env.directory, "Diffgazer");
+    const handle = createWorkDirectory(env.directory as unknown as HTMLElement, env.readout);
+
+    handle.enterAt(0.4);
+    env.runFrame(30);
+    expect(row.columns.some((column) => column.textContent !== `2026 / Diffgazer`
+      && column.textContent !== "01")).toBe(true);
+
+    env.reduced.emit(true);
+    env.runFrame(60);
+    expect(row.columns.map((column) => column.textContent)).toEqual(["01", "2026 / Diffgazer"]);
 
     handle.dispose();
   });

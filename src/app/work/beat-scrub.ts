@@ -18,6 +18,10 @@ type Beat = {
 export function createBeatScrub(
   roots: readonly HTMLElement[],
   reducedMotion: MediaQueryList,
+  // The work controller forwards the intro's beat to the directory's mono
+  // decode (2026-08-18 ink-only reveals) — one scrub, one clock, no second
+  // scroll listener re-deriving this geometry.
+  onBeat?: (root: HTMLElement, value: number) => void,
 ): BeatScrubHandle {
   let beats: Beat[] = [];
   let frame = 0;
@@ -84,7 +88,12 @@ export function createBeatScrub(
       const value = Math.min(1, Math.max(0, (window.scrollY - beat.start) / beat.span));
       if (Math.abs(value - beat.value) < 0.002) continue;
       beat.value = value;
+      // --beat is the work-intro's entrance clock: src/app/journey/work.css
+      // derives --field-enter from it so the directory rows and the heading
+      // characters resolve as a pure function of scroll, with no second writer
+      // against the scene-owned copy opacity. Removing it is a visual change.
       beat.root.style.setProperty("--beat", value.toFixed(3));
+      onBeat?.(beat.root, value);
     }
   };
   const schedule = (): void => {

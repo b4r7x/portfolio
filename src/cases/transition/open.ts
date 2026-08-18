@@ -1,5 +1,6 @@
 import { type BladePhase, coverBlades, hideOnCompleted, holdPoint, releaseBlades } from "./blades";
 import { createShutterWipe, createTitleFlight, LANDING_INK } from "./flight";
+import { printHeroBlocks, revealFold } from "./press";
 import type { CaseTransitionRequest, CaseTransitionResult } from "./request";
 import type { ShutterFieldHandle } from "./shutter";
 
@@ -115,6 +116,16 @@ export function createOpenHandler(
   shutters: ShutterFieldHandle,
 ) {
   return (request: CaseTransitionRequest): Promise<CaseTransitionResult> => {
+    // The fixed route rail's BOX, not just its track/tick children: the box
+    // difference-blends (shell/rail.css), so it owns a composited layer even
+    // while every child is parked invisible — and an EMPTY blended layer is
+    // exactly the state whose top-edge bound real compositors print as a 1px
+    // rule across the gutter beside the eyebrow (the F5 stray-line repro,
+    // 2026-08-17; rail.css's own margin-block note describes the same
+    // artifact). On the no-flight paths the box itself is parked and fades in
+    // with the chrome, so the layer does not exist until it has content. The
+    // flight path keeps the box up — its orient child carries the
+    // "fig. 01 / locking" pre-arm — and only strips a stale park.
     runtime.remember([
       request.sourceTitle,
       request.sourceMeta,
@@ -122,6 +133,7 @@ export function createOpenHandler(
       request.nodes.title,
       request.nodes.meta,
       request.nodes.orient,
+      request.nodes.rail,
       ...request.nodes.heroPrintNodes,
       ...request.nodes.foldRevealNodes,
       ...request.nodes.journeyCopyNodes,
@@ -156,7 +168,7 @@ export function createOpenHandler(
           .set(nodes.foldRevealNodes, { "--press": 0 }, 0)
           .set(nodes.foldRevealNodes, { clearProps: "opacity,visibility,transform,clipPath" }, 0)
           .set(nodes.journeyCopyNodes, { clearProps: "filter,visibility" }, 0)
-          .set(nodes.chromeNodes, { clearProps: "opacity,visibility" }, 0);
+          .set([...nodes.chromeNodes, nodes.rail], { clearProps: "opacity,visibility" }, 0);
         return;
       }
 
@@ -169,17 +181,27 @@ export function createOpenHandler(
       const printAt = duration * 0.58;
       const decodeAt = duration * (request.entry ? 0.92 : 0.84);
       const chromeFade = flight === null
-        ? nodes.chromeNodes
+        ? [...nodes.chromeNodes, nodes.rail]
         : nodes.chromeNodes.filter((node) => node !== nodes.orient);
       const field = shutters.mount(request.darkLanding ? "dark" : "light");
 
-      // Every entrance's start state lands at build time (t 0 sets or
-      // immediateRender), so no element can render at its final place before
-      // its arrival — the no-jump contract is structural, not tuned.
+      // Every entrance's start state lands at build time, in the same task
+      // that flipped the case visible. A timeline .set at t 0 does NOT do
+      // that — it renders on gsap's next tick, one browser paint later — and
+      // that one-frame hole painted the whole settled case naked on a stalled
+      // cold load (F5, 2026-08-17: giant unresolved-container title, chrome
+      // and copy all visible before the choreography's first frame). Hence
+      // immediateRender: true on every t 0 park, and lazy: false wherever a
+      // fromTo carries a park — from-states are lazy by default and a lazy
+      // render is exactly one paint late.
       current
-        .set(nodes.content, { opacity: 0 }, 0)
-        .set(nodes.foldRevealNodes, { autoAlpha: 0, "--press": 1 }, 0)
-        .set([nodes.meta, ...nodes.heroPrintNodes], { autoAlpha: 0, "--press": 1 }, 0);
+        .set(nodes.content, { opacity: 0, immediateRender: true }, 0)
+        .set(nodes.foldRevealNodes, { autoAlpha: 0, "--press": 1, immediateRender: true }, 0)
+        .set(
+          [nodes.meta, ...nodes.heroPrintNodes],
+          { autoAlpha: 0, "--press": 1, immediateRender: true },
+          0,
+        );
 
       if (request.entry) {
         // Deep-link leader: the blades hold closed while the ground runs in
@@ -200,7 +222,7 @@ export function createOpenHandler(
           .call(() => shutters.setReadout("leader 02/02"), [], ground * 0.55)
           .call(() => shutters.setReadout(null), [], duration * 0.46);
         field.panels.forEach(({ node }) => {
-          current.set(node, { [field.axis]: 0 }, 0);
+          current.set(node, { [field.axis]: 0, immediateRender: true }, 0);
         });
         releaseBlades(current, field, { ...SLAM_RELEASE, at: ground });
         current.set(nodes.content, { clearProps: "opacity" }, ground);
@@ -228,7 +250,7 @@ export function createOpenHandler(
         current
           // The landing stays as-is beneath the slam (data-case-open's CSS
           // hides it; the inline grant keeps it painted until covered).
-          .set(nodes.journeyCopyNodes, { visibility: "visible" }, 0)
+          .set(nodes.journeyCopyNodes, { visibility: "visible", immediateRender: true }, 0)
           .set(nodes.content, { clearProps: "opacity" }, CUT)
           .set(nodes.journeyCopyNodes, { clearProps: "visibility" }, CUT);
         releaseBlades(current, field, SLAM_RELEASE);
@@ -240,21 +262,52 @@ export function createOpenHandler(
           duration: duration * 0.3,
           ease: "power2.out",
           immediateRender: true,
+          lazy: false,
         }, chromeAt)
-        .set(nodes.chromeNodes, { clearProps: "opacity,visibility" }, duration);
+        // The orient is cleared here even on the flight path (it fades on its
+        // own tween there); the rail box only ever carries a park on the
+        // no-flight paths, where chromeFade includes it.
+        .set(
+          [...nodes.chromeNodes, ...(flight === null ? [nodes.rail] : [])],
+          { clearProps: "opacity,visibility" },
+          duration,
+        );
+
+      // The stops print top to bottom as the rail column clears — the last
+      // blade is gone at 0.70s of the 1.25s open, the throw starts at 0.75s.
+      // By ink alone (2026-08-18 ink-only reveals: no slide-in text
+      // anywhere): the stops are mono text, so no sideways travel.
+      const railStops = Array.from(nodes.railTicks.children);
+      current
+        .fromTo(railStops, { autoAlpha: 0 }, {
+          autoAlpha: 1,
+          duration: duration * 0.2,
+          ease: "power2.out",
+          stagger: duration * 0.028,
+          immediateRender: true,
+          lazy: false,
+        }, chromeAt + duration * 0.05)
+        .set(railStops, { clearProps: "opacity,visibility" }, duration);
 
       // Title arrival. With a source card: the real FLIP flight above the
       // blades, landing into the CMY register snap. Without one (deep link,
       // orphaned popstate): a short rise into the same snap.
       if (flight === null) {
         // In place, like the content: no rise — the register snap and decode
-        // are the arrival.
+        // are the arrival. Restored to the pre-redesign whole-name fade
+        // (2026-08-17): the per-glyph blur run it replaces held the white ink
+        // back past the CMY bell, so the entry showed three naked ghost plates
+        // of the name with no title under them, then a blur smear. One ink,
+        // materialising under the register snap, is the approved read.
+        current.set(nodes.rail, { autoAlpha: 0, immediateRender: true }, 0);
         current.fromTo(nodes.title, {
           opacity: 0,
         }, {
           opacity: 1,
           duration: duration * 0.45,
           ease: "power2.out",
+          immediateRender: true,
+          lazy: false,
         }, duration * (request.entry ? 0.42 : 0.3));
         if (request.entry) {
           const figLock = createFigLock(nodes.figFrame);
@@ -292,13 +345,18 @@ export function createOpenHandler(
           current.set(flight.element, { color: "#fff" }, holdAt);
         }
         const figLock = createFigLock(nodes.figFrame);
+        // A cancelled no-flight open can leave the rail box parked at alpha 0;
+        // this path never parks it (its orient child carries the pre-arm), so
+        // the stale park is stripped where the no-flight path would re-park.
         current
-          .set(nodes.title, { opacity: 0 }, 0)
+          .set(nodes.rail, { clearProps: "opacity,visibility", immediateRender: true }, 0)
+          .set(nodes.title, { opacity: 0, immediateRender: true }, 0)
           .fromTo(figLock, { autoAlpha: 0 }, {
             autoAlpha: 1,
             duration: 0.2,
             ease: "power2.out",
             immediateRender: true,
+            lazy: false,
             onInterrupt: () => figLock.remove(),
           }, FLIGHT_START)
           .to(figLock, {
@@ -313,6 +371,7 @@ export function createOpenHandler(
             duration: 0.2,
             ease: "power2.out",
             immediateRender: true,
+            lazy: false,
           }, FLIGHT_START)
           .fromTo(flight.element, { ...flight.from }, {
             x: 0,
@@ -339,17 +398,11 @@ export function createOpenHandler(
 
       // Content arrival: in place — the block cuts in whole and its register
       // pass collapses. No positional travel, no sweeping edge.
-      current
-        .set(nodes.foldRevealNodes, {
-          autoAlpha: 1,
-          stagger: (_index: number, target: unknown) => delayOf(emit, target),
-        }, emitAt)
-        .to(nodes.foldRevealNodes, {
-          "--press": 0,
-          duration: EMIT_REGISTER,
-          ease: "power3.out",
-          stagger: (_index: number, target: unknown) => delayOf(emit, target),
-        }, emitAt);
+      revealFold(current, nodes.foldRevealNodes, {
+        at: emitAt,
+        register: EMIT_REGISTER,
+        delayOf: (_index, target) => delayOf(emit, target),
+      });
 
       // One narration line: the meta ticks the plate passes, then decodes to
       // the real case meta after the press reports register.
@@ -375,23 +428,11 @@ export function createOpenHandler(
             nodes.meta.textContent = pass.label;
           }, [], duration * pass.at);
       }
-      nodes.heroPrintNodes.forEach((node, index) => {
-        const at = printAt + index * 0.09;
-        // The register pass rides a proxy: printReadout tweens the node with
-        // overwrite:true, which would kill a --press tween targeting the
-        // node itself.
-        const plate = { misregister: 1 };
-        current
-          .set(node, { autoAlpha: 1 }, at)
-          .call(() => request.onPrint(node), [], at)
-          .to(plate, {
-            misregister: 0,
-            duration: 0.45,
-            ease: "power3.out",
-            onUpdate: () => {
-              node.style.setProperty("--press", plate.misregister.toFixed(3));
-            },
-          }, at);
+      printHeroBlocks(current, nodes.heroPrintNodes, {
+        at: printAt,
+        step: 0.09,
+        register: 0.45,
+        onPrint: request.onPrint,
       });
       current
         .set(nodes.meta, { autoAlpha: 1 }, decodeAt)

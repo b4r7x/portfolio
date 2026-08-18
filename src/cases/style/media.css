@@ -138,6 +138,13 @@
   outline-offset: 2px;
 }
 
+/* 2.5rem is the pointer's target; a finger asks the site's touch floor. */
+@media (pointer: coarse) {
+  .case-view__media-toggle {
+    min-height: var(--touch-target);
+  }
+}
+
 .case-view__mark-frame {
   background:
     radial-gradient(circle at center, rgb(255 255 255 / 8%), transparent 40%),
@@ -151,9 +158,17 @@
   line-height: 0;
 }
 
+/* Sized inside the stage, never past it (2026-08-17): the stage IS its
+   min-height — .case-view__mark-frame is absolutely positioned, so nothing
+   mounted in it can grow the box — and a 44rem square in a 38rem stage lost
+   the mark's bottom arc, ring label included, to the stage's overflow clip
+   (measured 1440x900: 704 tall in 608, 96px cut; 1024: 655 in 573). One step
+   in from the stage on both axes, the same relationship the chart below
+   keeps. The ≤52rem pair (app/responsive/cases.css) already fits and is
+   unchanged. */
 .case-view__mark {
-  width: min(64vw, 44rem);
-  height: min(64vw, 44rem);
+  width: min(52vw, 36rem);
+  height: min(52vw, 36rem);
 }
 
 /* Chart instrument (#9b, agent-skills cluster map): the mark's develop grammar

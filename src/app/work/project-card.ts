@@ -12,18 +12,23 @@ export function renderProjectCard(
   project: Project,
   projectIndex: number,
 ): ProjectCardView {
+  const ordinal = String(projectIndex + 1).padStart(2, "0");
+  const statusLine = `${project.year} / ${project.status}`;
+
   const directoryLink = document.createElement("a");
   directoryLink.href = `#project-${project.slug}`;
   directoryLink.dataset.directoryProject = project.slug;
   directoryLink.dataset.readoutPhrase = project.visual.phrase;
   directoryLink.dataset.readoutCaption = project.description;
+  // The hover/focus scramble rewrites the name's textContent, so the row's
+  // accessible name is pinned here and never flaps mid-decode — the same guard
+  // bindGlyphRoll installs for the chrome's rolled labels.
+  directoryLink.setAttribute("aria-label", `${ordinal} ${project.name}, ${statusLine}`);
 
   const position = document.createElement("span");
   position.className = "work-directory__index";
-  position.textContent = String(projectIndex + 1).padStart(2, "0");
+  position.textContent = ordinal;
 
-  const entry = document.createElement("span");
-  entry.className = "work-directory__entry";
   const name = document.createElement("strong");
   name.className = "work-directory__name";
   name.textContent = project.name;
@@ -32,9 +37,8 @@ export function renderProjectCard(
   leader.setAttribute("aria-hidden", "true");
   const status = document.createElement("span");
   status.className = "work-directory__status";
-  status.textContent = `${project.status} / ${project.year}`;
-  entry.append(name, leader, status);
-  directoryLink.append(position, entry);
+  status.textContent = statusLine;
+  directoryLink.append(position, name, leader, status);
 
   const article = document.createElement("article");
   article.className = "project";

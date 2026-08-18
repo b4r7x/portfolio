@@ -101,6 +101,7 @@ function caseConstructionFixture(constructionError: Error, cleanupError: Error):
   readonly registryNav: CaseTestElement;
   readonly stepList: CaseTestElement;
   readonly stepNav: CaseTestElement;
+  readonly railTicks: CaseTestElement;
 } {
   const view = new CaseTestElement();
   Object.defineProperty(view, CASE_CONTROLLER_OWNER, {
@@ -115,6 +116,7 @@ function caseConstructionFixture(constructionError: Error, cleanupError: Error):
   const registryNav = new CaseTestElement();
   const stepList = new CaseTestElement();
   const stepNav = new CaseTestElement();
+  const railTicks = new CaseTestElement();
   const ids = new Map<string, CaseTestElement>([
     ["case-view", view], ["case-title", new CaseTestHeading()], ["case-meta", new CaseTestElement()],
     ["case-intro", new CaseTestElement()], ["case-why", new CaseTestElement()], ["case-facts", new CaseTestElement()],
@@ -127,16 +129,17 @@ function caseConstructionFixture(constructionError: Error, cleanupError: Error):
   const system = new CaseTestElement();
   if (registry === undefined) throw new Error("Missing registry fixture.");
   for (const [selector, element] of [
-    ["#case-registry-list", registryList], ["#case-registry-detail", new CaseTestElement()], ["#case-registry-locus", new CaseTestElement()],
-    ["#case-registry-fields", new CaseTestElement()], ["#case-registry-position", new CaseTestElement()], ["#case-registry-prev", new CaseTestButton()],
-    ["#case-registry-next", new CaseTestButton()], ["#case-registry-status", new CaseTestElement()], ["#case-registry-eyebrow", new CaseTestElement()],
-    ["#case-registry-title", new CaseTestElement()], ["#case-registry-caption", new CaseTestElement()], ["#case-registry-nav", registryNav],
+    ["#case-registry-list", registryList], ["#case-registry-detail", new CaseTestElement()], ["#case-registry-name", new CaseTestElement()],
+    ["#case-registry-locus", new CaseTestElement()], ["#case-registry-fields", new CaseTestElement()], ["#case-registry-position", new CaseTestElement()],
+    ["#case-registry-prev", new CaseTestButton()], ["#case-registry-next", new CaseTestButton()], ["#case-registry-status", new CaseTestElement()],
+    ["#case-registry-eyebrow", new CaseTestElement()], ["#case-registry-title", new CaseTestElement()], ["#case-registry-caption", new CaseTestElement()],
+    ["#case-registry-nav", registryNav],
   ] as const) registry.query(selector, element);
   for (const [selector, element] of [
     ["#case-steps", stepList], ["#case-step-panel", new CaseTestElement()], ["#case-step-position", new CaseTestElement()],
     ["#case-step-nav", stepNav], ["#case-step-prev", new CaseTestButton()], ["#case-step-next", new CaseTestButton()],
     ["#case-step-status", new CaseTestElement()], ["#case-step-body", new CaseTestElement()], ["#case-step-title", new CaseTestElement()],
-    ["#case-step-detail", new CaseTestElement()],
+    ["#case-step-detail", new CaseTestElement()], ["#case-step-index", new CaseTestElement()],
   ] as const) system.query(selector, element);
   handoffRoot.query("[data-handoff-status]", new CaseTestElement());
   handoffRoot.query("[data-handoff-from]", new CaseTestElement());
@@ -150,6 +153,10 @@ function caseConstructionFixture(constructionError: Error, cleanupError: Error):
     .query(".case-view__content", new CaseTestElement())
     .query("[data-case-close]", new CaseTestButton())
     .query("[data-case-orient]", new CaseTestElement())
+    .query("[data-case-rail]", new CaseTestElement())
+    .query("[data-case-rail-track]", new CaseTestElement())
+    .query("[data-case-rail-ticks]", railTicks)
+    .query("[data-case-rail-bar]", new CaseTestElement())
     .query('[data-case-section="system"]', system)
     .query("[data-case-handoff]", handoffRoot)
     .query("#case-actions", ids.get("case-actions") ?? null)
@@ -165,7 +172,7 @@ function caseConstructionFixture(constructionError: Error, cleanupError: Error):
         [".site-header", new CaseTestElement()], [".skip-link", new CaseTestElement()],
       ]).get(selector) ?? null,
     },
-    handoffRoot, mediaStage, registryList, registryNav, stepList, stepNav,
+    handoffRoot, mediaStage, registryList, registryNav, stepList, stepNav, railTicks,
   };
 }
 
@@ -258,6 +265,9 @@ describe("cross-domain contract ownership", () => {
     expect(fixture.registryNav.listenerCount()).toBe(0);
     expect(fixture.stepList.listenerCount()).toBe(0);
     expect(fixture.stepNav.listenerCount()).toBe(0);
+    // The rail's ResizeObserver is armed in render(), never at construction:
+    // this fixture stubs no such global and the rollback still has to run.
+    expect(fixture.railTicks.listenerCount()).toBe(0);
   });
 
   test("case disposal continues after failure, preserves the first error, and stays idempotent", () => {
@@ -271,7 +281,7 @@ describe("cross-domain contract ownership", () => {
     });
     const view = {
       hidden: false,
-      dataset: { caseScrolled: "true", caseTerminus: "true" },
+      dataset: { caseScrolled: "true" },
       setAttribute: (name: string, value: string) => calls.push(`${name}:${value}`),
     };
     const controller = Object.setPrototypeOf({
@@ -377,7 +387,8 @@ describe("cross-domain contract ownership", () => {
     expect(controller).toContain("this.presentation.dispose()");
     expect(registry).toContain("printTween?.kill()");
     expect(registry).toContain("const stopMotion =");
-    expect(steps).toContain("bodyAnimation?.cancel()");
+    expect(steps).toContain("for (const animation of carriage) animation.cancel();");
+    expect(steps).toContain("if (tick !== null) clearInterval(tick);");
     expect(steps).toContain("const stopMotion =");
   });
 

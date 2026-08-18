@@ -1,39 +1,44 @@
-import { PROJECTS } from "../../../shared/projects";
-import { scrollToPosition } from "../../../shared/page-scroll";
-import { measureWorkStage, workBeatLanding, workBeatStart } from "../../../shared/work-stage";
-import { createScrollRail } from "../scroll-rail";
+import {
+  LANDING_FRACTION,
+  measureWorkStage,
+  workBeatLanding,
+  workBeatStart,
+} from "../../../shared/work-stage";
+import {
+  RAIL_ENTRIES,
+  railReadout,
+  startSectionRail,
+  type SectionRailHandle,
+} from "./section-rail";
 import { completeCleanup, type PrimaryFailure } from "../cleanup";
 import type { MaterialPreviewMode } from "../../../shared/material-preview";
 
 type DisposableHandle = { dispose(): void };
 
-type IndexTarget = "top" | "about" | "work" | "contact";
-
-type ChromeState = {
-  readonly section: string;
-  readonly mode: string;
-  readonly indexTarget: IndexTarget;
-};
-
-const JOURNEY_STATES = [
-  { section: "index", mode: "glyphs", indexTarget: "top" },
-  { section: "about", mode: "solid", indexTarget: "about" },
-  { section: "form", mode: "wire", indexTarget: "about" },
-  { section: "work", mode: "points", indexTarget: "work" },
-  ...PROJECTS.map((project) => ({
-    section: project.name,
-    mode: project.visual.chromeMode,
-    indexTarget: "work" as const,
-  })),
-  { section: "contact", mode: "glyphs", indexTarget: "contact" },
-] satisfies readonly ChromeState[];
+// Mirrors the scene's record page window (its low page engages at travel *
+// 0.74) so a #record deep link arrives on the page it names.
+const RECORD_PAGE_FRACTION = 0.74;
+// The landing clears that split rather than resting on it: a landing on the
+// boundary is one subpixel of layout away from the statement page the scene
+// shows above it, and the scroller settles on whole pixels.
+const RECORD_RELEASE_PX = 24;
+// The app-side twin of the scene's pin selector: the sticky body each chapter
+// composes inside. Contact composes one level deeper, inside its runway. The
+// hero's body is deliberately absent so the hero misses and keeps the document
+// top as its landing — #top is also the site-mark and the footer "Back to
+// top", the same special case the scene makes for it.
+const CHAPTER_PIN_SELECTOR = [
+  ":scope > .chapter-copy--profile",
+  ":scope > .chapter-copy--instrument",
+  ":scope > .contact-runway > .chapter-copy--contact",
+].join(", ");
 
 // A section's DOCUMENT-flow top, summed up the offsetParent chain. offsetTop
 // is transform-immune (journey transforms never shift it) but NOT sticky-
 // immune: Chrome reports a stuck box at its displaced position, so the walk is
-// only safe when nothing on the chain is sticky. The contact section's chain
-// is plain flow; sticky bodies themselves are measured from their non-sticky
-// container instead (scene/journey/controller.ts pinStart).
+// only safe when nothing on the chain is sticky. Chapter sections and their
+// runways are plain flow; the sticky bodies inside them are measured from
+// that non-sticky container instead (scene/journey/controller.ts pinStart).
 function documentOffsetTop(element: HTMLElement): number {
   let top = 0;
   let node: HTMLElement | null = element;
@@ -77,17 +82,71 @@ function closestJourneyIndex(scrollY: number, anchors: readonly number[]): numbe
   return closestIndex;
 }
 
-// Beat sections rest wherever a landing puts them: --beat is a pure scroll
-// scrub, so an edge landing is a stable half-printed composition. Land a
-// third into the beat instead — the same dial the work directory uses
-// (app/work/controller.ts beatLandingFor). #work resolves to the intro, beat 0 of
-// the ONE pinned stage; #project-* articles are stage beats themselves. The
-// private sticky-travel math below only serves the static fallback layout.
-export function beatLanding(destination: HTMLElement): number | null {
+// Where a sticky body rests `fraction` of the way through the travel its
+// plain-flow container gives it: the container's document top, less the
+// body's stuck offset, plus that share of the travel (plus `release`, for a
+// landing that has to clear a split rather than rest on it). The body's own
+// rect is meaningless mid-pin, so the split is derived from the travel — the
+// same shape the scene's page windows use. Null when the body is not
+// actually travelling (static fallback, no-JS).
+function stickyTravelLanding(
+  container: HTMLElement,
+  body: HTMLElement,
+  fraction: number,
+  release = 0,
+): number | null {
+  const travel = container.offsetHeight - body.offsetHeight;
+  if (travel <= 1) return null;
+  const offset = Number.parseFloat(getComputedStyle(body).top) || 0;
+  return documentOffsetTop(container) - offset + travel * fraction + release;
+}
+
+// #record is the only addressable copy page — the statement page carries no
+// id, so hash navigation can never resolve a destination inside it — hence the
+// record fraction is the only one this landing needs. The page is a child of
+// the sticky profile copy inside its section.
+function copyPageLanding(page: HTMLElement): number | null {
+  const body = page.parentElement;
+  const section = body?.parentElement ?? null;
+  if (body === null || section === null) return null;
+  return stickyTravelLanding(section, body, RECORD_PAGE_FRACTION, RECORD_RELEASE_PX);
+}
+
+// Chapter fragments land where the composition is composed, not on the
+// section edge — the edge is pin travel 0, where the copy is still released.
+function pinnedChapterLanding(section: HTMLElement): number | null {
+  const body = section.querySelector<HTMLElement>(CHAPTER_PIN_SELECTOR);
+  if (body === null) return null;
+  if (getComputedStyle(body).position !== "sticky") return null;
+  const container = body.parentElement;
+  if (container === null) return null;
+  return stickyTravelLanding(container, body, LANDING_FRACTION);
+}
+
+// The landing for every addressable fragment; null only where the section
+// edge is the right rest (the hero, an unknown pin, a body that is not
+// travelling), so callers fall back to the destination itself. Four kinds:
+// - #ending: the ending has no in-flow box (viewport-pinned header, fixed
+//   footer), so its landing IS the document end — the same scalar
+//   measureJourney pins the contact anchor to;
+// - #record, the copy page: the record split inside the profile pin;
+// - #about / #form / #contact chapters: a third into their pin travel;
+// - #work and #project-*: a third into the beat — --beat is a pure scroll
+//   scrub, so an edge landing is a stable half-printed composition, and this
+//   is the dial the work directory uses (app/work/controller.ts
+//   beatLandingFor). #work resolves to the intro, beat 0 of the ONE pinned
+//   stage; #project-* articles are stage beats themselves; the sticky-travel
+//   fallback only serves the static layout.
+export function fragmentLanding(destination: HTMLElement): number | null {
+  if (destination.classList.contains("ending-header")) {
+    return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  }
+  const page = destination.closest<HTMLElement>("[data-copy-page]");
+  if (page !== null) return copyPageLanding(page);
   const host = destination.matches(".project, .work-intro")
     ? destination
     : destination.querySelector<HTMLElement>(".work-intro");
-  if (host === null) return null;
+  if (host === null) return pinnedChapterLanding(destination);
   const workStage = measureWorkStage();
   if (workStage !== null) {
     const beat = workStage.articles.indexOf(host);
@@ -95,36 +154,37 @@ export function beatLanding(destination: HTMLElement): number | null {
   }
   const body = host.querySelector<HTMLElement>(".project__body, .work-intro__copy");
   if (body === null) return null;
-  const offset = Number.parseFloat(getComputedStyle(body).top) || 0;
-  const travel = host.offsetHeight - body.offsetHeight;
-  if (travel <= 1) return null;
-  return window.scrollY + host.getBoundingClientRect().top - offset + travel * 0.35;
+  return stickyTravelLanding(host, body, LANDING_FRACTION);
 }
 
 export type JourneyStateTargets = {
   readonly root: HTMLElement;
   readonly section: HTMLElement;
   readonly mode: HTMLElement;
-  readonly contact: HTMLElement;
   readonly indexLinks: readonly HTMLAnchorElement[];
   readonly indexNow: HTMLElement;
   readonly journeyNodes: readonly HTMLElement[];
+  // The document content, and the rail's insertion point: the rail is a
+  // body-level child that lands in front of it.
+  readonly main: HTMLElement;
 };
 
 export type JourneyStateHandle = DisposableHandle & {
   remeasureAnchors(): void;
   updateFromScroll(materialModeOverride: MaterialPreviewMode | null): void;
-  updateRootRail(): void;
 };
 
+// The rail's array index IS the journey index (controller/section-rail.ts), so
+// the two counts are one contract: a node without a stop resolves a label off
+// the end of the table.
 export function validateJourneyNodes(journeyNodes: readonly HTMLElement[]): void {
-  if (journeyNodes.length !== JOURNEY_STATES.length) {
-    throw new Error("Journey state and node counts differ.");
+  if (journeyNodes.length !== RAIL_ENTRIES.length) {
+    throw new Error("Rail and node counts differ.");
   }
 }
 
 export function startJourneyState(targets: JourneyStateTargets): JourneyStateHandle {
-  const { root, section, mode, contact, indexLinks, indexNow, journeyNodes } = targets;
+  const { root, section, mode, indexLinks, indexNow, journeyNodes, main } = targets;
 
   let anchors = measureJourney(journeyNodes);
   let activeIndex = -1;
@@ -132,45 +192,36 @@ export function startJourneyState(targets: JourneyStateTargets): JourneyStateHan
   let lastIndexNow: string | null = null;
   let lastChromeNamed = false;
 
-  const scrollLimit = (): number =>
-    Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-  let rootRail: ReturnType<typeof createScrollRail> | null = null;
+  let sectionRail: SectionRailHandle | null = null;
   let disposed = false;
-  const syncRootTicks = (): void => {
-    const limit = scrollLimit();
-    const ratios = anchors.map((anchor) => anchor / limit);
-    // The contact anchor is pinned to max scroll for the journey math (see
-    // measureJourney); the rail tick instead marks where the contact section
-    // begins in the document, read from transform-immune offset geometry.
-    ratios[ratios.length - 1] = documentOffsetTop(contact) / limit;
-    rootRail?.setTicks(ratios);
-  };
   const remeasureAnchors = (): void => {
     anchors = measureJourney(journeyNodes);
-    syncRootTicks();
   };
 
+  // ONE measurement drives the readout, the rail tick and the overlay's
+  // aria-current — the journey index. That is what keeps the three from
+  // disagreeing about where the reader is.
   const updateFromScroll = (override: MaterialPreviewMode | null): void => {
     const nextIndex = closestJourneyIndex(window.scrollY, anchors);
     if (nextIndex !== activeIndex) {
       activeIndex = nextIndex;
-      const state = JOURNEY_STATES[nextIndex];
-      section.textContent = state.section;
+      section.textContent = railReadout(nextIndex);
+      sectionRail?.setActive(nextIndex);
+      const { indexTarget } = RAIL_ENTRIES[nextIndex];
       indexLinks.forEach((link) => {
-        if (link.dataset.indexTarget === state.indexTarget) {
+        if (link.dataset.indexTarget === indexTarget) {
           link.setAttribute("aria-current", "location");
         } else {
           link.removeAttribute("aria-current");
         }
       });
     }
-    const journeyMode = JOURNEY_STATES[nextIndex].mode;
-    const modeText = override ?? journeyMode;
+    const modeText = override ?? RAIL_ENTRIES[nextIndex].mode;
     if (modeText !== lastModeText) {
       lastModeText = modeText;
       mode.textContent = modeText;
     }
-    const indexNowText = `+ ${JOURNEY_STATES[nextIndex].section} / ${modeText}`;
+    const indexNowText = `+ ${railReadout(activeIndex)} / ${modeText}`;
     if (indexNowText !== lastIndexNow) {
       lastIndexNow = indexNowText;
       indexNow.textContent = indexNowText;
@@ -193,22 +244,15 @@ export function startJourneyState(targets: JourneyStateTargets): JourneyStateHan
       return;
     }
     disposed = true;
-    completeCleanup([() => rootRail?.dispose()], primaryFailure);
+    completeCleanup([() => sectionRail?.dispose()], primaryFailure);
   };
 
   try {
-    rootRail = createScrollRail(document.body, "root", {
-      getScroll: () => window.scrollY,
-      getLimit: scrollLimit,
-      getHeight: () => window.innerHeight,
-      setScroll: (top) => scrollToPosition(top, { immediate: true }),
-    });
-    syncRootTicks();
+    sectionRail = startSectionRail(document.body, main);
 
     return {
       remeasureAnchors,
       updateFromScroll,
-      updateRootRail: () => rootRail?.update(),
       dispose: () => dispose(),
     };
   } catch (error: unknown) {

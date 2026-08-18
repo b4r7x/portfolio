@@ -85,21 +85,38 @@ const RIDE_GUARD_TRAVEL_SHARE = 0.25;
 // Full ink dies within this many px of real sticky displacement.
 const RIDE_FADE_PX = 32;
 const PIN_SELECTOR = ":scope > .work-intro__copy, :scope > .chapter-copy--profile, :scope > .chapter-copy--instrument, :scope > .chapter-copy--hero, :scope > .contact-runway > .chapter-copy--contact";
-// Mobile rows reveal as a masked line stagger: each row rises from behind its
-// own bottom edge on entry and leaves behind its top edge on exit — clip-path
-// plus an eased rise, no wrapper markup. Each row owns CASCADE_SPAN of the
-// gate's progress, the rest staggers across the remaining rows; the gate
-// keeps correctness (latches, guards) while the rows carry the choreography.
-// Desktop keeps the plain block grammar.
+// Mobile rows reveal as a pure-fade line stagger, no wrapper markup. The
+// masked rise this replaces (clip-path plus a 0.6em translate per row) still
+// moved text: its after-probes measured up to 3.3px of residual row travel at
+// 390x844, and under the no-slide law text never travels (2026-08-18). Each
+// row owns CASCADE_SPAN of the gate's progress, the rest staggers across the
+// remaining rows; the gate keeps correctness (latches, guards) while the rows
+// carry the rhythm. Desktop keeps the plain block grammar.
 const CASCADE_SPAN = 0.55;
-const CASCADE_RISE_EM = 0.6;
+// Rows reach solid ink before their own reveal ends, so the block finishes
+// reading as whole while its last line is still landing.
+const CASCADE_INK_GAIN = 1.35;
+// Where the cascade direction may turn (2026-08-17) — see cascadeDirection.
+// HIGH is exact and row-count independent: the deepest-staggered row carries
+// (progress - (1 - CASCADE_SPAN)) / CASCADE_SPAN of the gate's ink, so the
+// whole block paints solid from this value up. 1 is NOT usable in its place —
+// the chase is exponential and the live ride guard trims it a hair below its
+// target, so it approaches full ink without ever arriving. LOW is the gate ink
+// under which nothing prints at all.
+const CASCADE_TURN_HIGH = (1 - CASCADE_SPAN) + CASCADE_SPAN / CASCADE_INK_GAIN;
+const CASCADE_TURN_LOW = 0.02;
 // The 150ms gate latch is a correctness clock, not a reveal tempo — driven
 // raw it popped the whole block in a blink (2026-07-27). On mobile the
 // visible ink chases the latched target on its own wall clock instead:
 // a stately rise, a quicker exit, and the live ride guard stays a hard
 // clamp so the slower exit can never trail into a ride.
 const CASCADE_IN_LAMBDA = 4;
-const CASCADE_OUT_LAMBDA = 9;
+// 9 -> 6 (2026-08-17, mobile exit regression): a row's whole entry/exit is one
+// exponential, so the 111ms constant collapsed the seven-row work-index
+// stagger into ~19ms per row — far below the ~50ms at which a stagger reads as
+// one, and all that survived the blink was the mask cutting through the rows.
+// 6 gives the same cascade ~57ms a row while staying quicker than the rise.
+const CASCADE_OUT_LAMBDA = 6;
 
 export function createJourneyController(options: JourneyControllerOptions): JourneyControllerHandle {
   const copies = options.nodes.map((node) => {
@@ -152,39 +169,59 @@ export function createJourneyController(options: JourneyControllerOptions): Jour
     for (const rows of cascades.values()) {
       for (const row of rows) {
         row.style.removeProperty("opacity");
-        row.style.removeProperty("transform");
-        row.style.removeProperty("clip-path");
       }
     }
   };
   let cascadeStylesLive = false;
+  // A cascade direction selects the row order of the stagger, so it may only
+  // turn where the block reads the same either way — at the ends of the
+  // chase, never across the spread (2026-08-17). Turning it mid-flight swaps
+  // the stagger end for end in one frame, which is exactly what a scroll
+  // reversal caught mid-exit did: the rows that had gone came back and the
+  // ones still printing went.
+  //
+  // The two halves of that test read different signals, and neither works alone.
+  // WHETHER to turn is last frame's visible ink, bounded by CASCADE_TURN_*: the
+  // latch target reaches 0 inside its 150ms settle, long before the ink it drives
+  // has faded, so a target at rest is no evidence the block is. WHICH WAY is the
+  // target across frames: the chase only ever approaches its target, so at the
+  // instant a departure begins the two are still equal and their comparison
+  // cannot name a direction, while the target's own fall is unambiguous.
+  const cascadeDirections = new Map<HTMLElement, number>();
+  const cascadeTargets = new Map<HTMLElement, number>();
+  const cascadeDirection = (gate: HTMLElement, target: number, ink?: number): number => {
+    const last = cascadeTargets.get(gate);
+    cascadeTargets.set(gate, target);
+    const settled = ink === undefined || ink >= CASCADE_TURN_HIGH || ink <= CASCADE_TURN_LOW;
+    if (settled && last !== undefined && last !== target) {
+      const direction = target > last ? 1 : -1;
+      cascadeDirections.set(gate, direction);
+      return direction;
+    }
+    return cascadeDirections.get(gate) ?? 1;
+  };
   const applyCascade = (gate: HTMLElement, progress: number, direction: number): void => {
     const rows = cascades.get(gate);
     if (rows === undefined || rows.length === 0) return;
     cascadeStylesLive = true;
     const stagger = rows.length > 1 ? (1 - CASCADE_SPAN) / (rows.length - 1) : 0;
     rows.forEach((row, index) => {
-      const ink = clamp((progress - index * stagger) / CASCADE_SPAN);
-      // Settled rows carry NO clip: display glyphs overshoot their border
-      // box (large-type descenders), and inset(0) shaved them.
+      // Entry runs down the DOM: the kicker leads and the last line settles
+      // last. The exit is NOT that sequence reversed (2026-08-17) — reusing the
+      // entry order emptied the block from the bottom up, so the four work-index
+      // names were gone while the "index / selected work" kicker was still the
+      // last thing on the page. Leaving in reading order too keeps the names on
+      // screen longest and matches the desktop block, which takes the whole
+      // composition at once.
+      const order = direction >= 0 ? index : rows.length - 1 - index;
+      const ink = clamp((progress - order * stagger) / CASCADE_SPAN);
+      // Settled rows hand their ink back to the stylesheet, so a block at
+      // rest carries no inline residue for a profile crossing to strand.
       if (ink >= 1) {
         row.style.opacity = "";
-        row.style.transform = "";
-        row.style.clipPath = "";
         return;
       }
-      // Ease-out rise: fast start, soft landing — the masked-reveal read.
-      const eased = 1 - (1 - ink) ** 3;
-      const hidden = ((1 - eased) * 100).toFixed(2);
-      // Entering from below: clipped at the bottom edge, rising into it.
-      // Leaving upward: clipped at the top edge, sinking out behind it.
-      // The non-animated edges bleed outward so overshooting glyphs stay
-      // whole mid-reveal.
-      row.style.clipPath = direction >= 0
-        ? `inset(-0.35em -0.35em ${hidden}% -0.35em)`
-        : `inset(${hidden}% -0.35em -0.35em -0.35em)`;
-      row.style.transform = `translate3d(0, ${(direction * (1 - eased) * CASCADE_RISE_EM).toFixed(3)}em, 0)`;
-      row.style.opacity = Math.min(1, ink * 1.35).toFixed(3);
+      row.style.opacity = Math.min(1, ink * CASCADE_INK_GAIN).toFixed(3);
     });
   };
   const profileIndex = profileCopy === undefined ? -1 : copies.indexOf(profileCopy);
@@ -214,6 +251,7 @@ export function createJourneyController(options: JourneyControllerOptions): Jour
   const chase = new Map<HTMLElement, number>();
   let lastChaseNow: number | null = null;
   let pageWindowsActive = false;
+  let pageStylesLive = false;
   let disposed = false;
 
   const positionAt = (scrollY: number, index: number): number => {
@@ -256,6 +294,7 @@ export function createJourneyController(options: JourneyControllerOptions): Jour
     }
     clearCascadeStyles();
     cascadeStylesLive = false;
+    pageStylesLive = false;
   };
 
   return {
@@ -430,6 +469,14 @@ export function createJourneyController(options: JourneyControllerOptions): Jour
         // the mask resolves the same latches later in this frame. The rect
         // includes our own exit-nudge transform; subtract last frame's write
         // so a mid-print nudge does not read as displacement.
+        //
+        // Rebuilt from scratch: a guard is a per-frame reading of a currently
+        // pinned body, never a carried latch (2026-08-17). The hero is pinned
+        // on one profile only (mobile sticky, desktop static), so crossing the
+        // seam drops it from pinnedBodies mid-session — a factor left at 0 by
+        // the mobile pin then had no writer and multiplied the desktop hero to
+        // nothing at every scroll position.
+        liveGuards.clear();
         for (const [index, meta] of pinnedBodies) {
           const drift = Math.abs(
             meta.body.getBoundingClientRect().top - meta.stickyTop - meta.lastOffsetY,
@@ -450,6 +497,8 @@ export function createJourneyController(options: JourneyControllerOptions): Jour
         clearCascadeStyles();
         cascadeStylesLive = false;
         chase.clear();
+        cascadeDirections.clear();
+        cascadeTargets.clear();
       }
       const easeInk = (gate: HTMLElement, target: number, guard: number): number => {
         const previous = chase.get(gate) ?? target;
@@ -471,16 +520,20 @@ export function createJourneyController(options: JourneyControllerOptions): Jour
           ? easeInk(copy, target, liveGuards.get(index) ?? 1)
           : target;
         settling ||= motion.settling || Math.abs(opacity - target) > 0.002;
+        // Mobile copy stands still — the rows carry the ink rhythm and the
+        // block never takes the exit nudge (2026-08-18, no-slide law: the
+        // nudge rode motion.offsetY onto the gates outside the cascade set,
+        // the profile grid container among them, and measured as residual
+        // text travel at 390x844). Desktop keeps the directional nudge. The
+        // live ride guard subtracts lastOffsetY from the body rect, so it
+        // must record the value actually written this frame.
+        const offsetY = input.mobile ? 0 : motion.offsetY;
         const meta = pinnedBodies.get(index);
-        if (meta !== undefined) meta.lastOffsetY = cascaded ? 0 : motion.offsetY;
+        if (meta !== undefined) meta.lastOffsetY = offsetY;
         copy.style.opacity = opacity.toFixed(3);
-        // A cascaded gate stands still — the rows carry all motion; the
-        // block-level exit nudge read as the whole section sliding up.
-        copy.style.transform = cascaded
-          ? "translate3d(0, 0px, 0)"
-          : `translate3d(0, ${motion.offsetY.toFixed(2)}px, 0)`;
+        copy.style.transform = `translate3d(0, ${offsetY.toFixed(2)}px, 0)`;
         if (cascaded) {
-          applyCascade(copy, opacity, previous === undefined || target >= previous ? 1 : -1);
+          applyCascade(copy, opacity, cascadeDirection(copy, target, previous));
         }
         copy.style.willChange = opacity > 0.002 && opacity < 0.998 ? "transform, opacity" : "auto";
         const workOwnsPointer = options.nodes[index]?.matches(".work-intro, .project") === true;
@@ -490,7 +543,18 @@ export function createJourneyController(options: JourneyControllerOptions): Jour
             : "none";
         }
       });
-      if (!input.reducedMotion && pageWindowsActive && statement !== null && record !== null) {
+      // The pages have a writer only while their measured sub-windows exist,
+      // and the windows are a profile, not a constant: the grid overlay that
+      // creates them is mobile-only CSS, so a resize across the 832px seam
+      // re-measures them away. The frames written before the crossing then
+      // stood forever — the statement kept the mobile scroll's inline
+      // opacity 0 on desktop and the about copy never printed again
+      // (2026-08-17). When the writer dies, hand the pages back to the
+      // stylesheet once; the gate above keeps re-deriving either way, so the
+      // crossing itself stays seamless in both directions.
+      const pagesLive = !input.reducedMotion && pageWindowsActive && statement !== null && record !== null;
+      if (pagesLive) {
+        pageStylesLive = true;
         for (const [page, element] of [["statement", statement], ["record", record]] as const) {
           const motion = resolveJourneyPageMotion(copyPosition, profileIndex, page);
           const cascaded = input.mobile && cascades.has(element);
@@ -500,15 +564,25 @@ export function createJourneyController(options: JourneyControllerOptions): Jour
             : motion.opacity;
           settling ||= motion.settling || Math.abs(opacity - motion.opacity) > 0.002;
           element.style.opacity = opacity.toFixed(3);
-          element.style.transform = cascaded
+          // Pages are mobile-only grid overlays: same no-slide rule as the
+          // gates above — no exit nudge, the stagger is ink alone.
+          element.style.transform = input.mobile
             ? "translate3d(0, 0px, 0)"
             : `translate3d(0, ${motion.offsetY.toFixed(2)}px, 0)`;
           if (cascaded) {
-            applyCascade(element, opacity, previous === undefined || motion.opacity >= previous ? 1 : -1);
+            applyCascade(element, opacity, cascadeDirection(element, motion.opacity, previous));
           }
           element.style.willChange = opacity > 0.002 && opacity < 0.998 ? "transform, opacity" : "auto";
           element.style.pointerEvents = opacity < 0.08 ? "none" : "";
         }
+      } else if (pageStylesLive && statement !== null && record !== null) {
+        for (const element of [statement, record]) {
+          element.style.removeProperty("opacity");
+          element.style.removeProperty("transform");
+          element.style.removeProperty("will-change");
+          element.style.removeProperty("pointer-events");
+        }
+        pageStylesLive = false;
       }
       frame.statePosition = position;
       frame.copyPosition = copyPosition;
@@ -536,6 +610,8 @@ export function createJourneyController(options: JourneyControllerOptions): Jour
       pinnedBodies.clear();
       liveGuards.clear();
       chase.clear();
+      cascadeDirections.clear();
+      cascadeTargets.clear();
       lastChaseNow = null;
       pageWindowsActive = false;
       frame.statePosition = 0;

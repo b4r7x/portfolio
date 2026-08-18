@@ -241,7 +241,6 @@ export class CaseController {
       () => { if (ownsView) this.view.hidden = true; },
       () => { if (ownsView) this.view.setAttribute("aria-hidden", "true"); },
       () => { if (ownsView) delete this.view.dataset.caseScrolled; },
-      () => { if (ownsView) delete this.view.dataset.caseTerminus; },
       () => { if (ownsView) delete document.documentElement.dataset.caseOpen; },
       () => { if (ownsView) document.title = this.documentTitleBaseline; },
     ]);
@@ -487,6 +486,7 @@ export class CaseController {
     history.pushState(createCaseEntry({ project: slug, returnY: this.returnY, source: "pushed" }), "", buildProjectUrl(slug));
     void settleCaseHandoff({
       elements: this.shell.elements, transition: this.transition, motion: this.motion,
+      presentation: this.presentation,
       isCurrent: () => token === this.transactionToken && !this.disposed,
       onSwap: () => this.performHandoffSwap(project, slug, token, quietFocus),
     });

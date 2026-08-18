@@ -164,6 +164,15 @@ export function createTitleFlight(
     fontSize: style.fontSize,
     lineHeight: style.lineHeight,
     letterSpacing: style.letterSpacing,
+    // Copied from the heading rather than left on the UA default: if the
+    // clone's kerning or ligature setting drifted from the target's, the
+    // plate would print a different measure from the name it is pinned to and
+    // the handoff from plate to heading would read as a jump on the last
+    // glyphs. Nothing asserts this — flipLandingError measures the heading
+    // against a centre read off the heading — so the clone's measure has to
+    // be right by construction.
+    fontKerning: style.fontKerning,
+    fontVariantLigatures: style.fontVariantLigatures,
     color: "#fff",
     willChange: "transform",
   });

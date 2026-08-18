@@ -14,7 +14,7 @@ import type { MaterialPreviewMode } from "../../shared/material-preview";
 import type { FloatTargetTexture } from "./targets";
 import type { AtomicField } from "./atomic-field";
 import type { DeerField } from "./deer-field";
-import { STATE_COUNT } from "./organism/state-catalog";
+import { MOBILE_CIRCLE_SPREAD, STATE_COUNT } from "./organism/state-catalog";
 import {
   resolveThreadFrame,
   type ResolvedThreadFrame,
@@ -155,9 +155,17 @@ export class ThreadOrganism {
 
   resize(pixelRatio: number, mobile: boolean): void {
     invalidateMobileDocking(this.dockingState);
-    // Mobile glyphs carry the whole machine reading now (W2 band poses), so
-    // they run a touch larger than the old 9px recessed-texture tuning.
-    this.uniforms.uPointSize.value = (mobile ? 10 : 11) * pixelRatio;
+    // gl_PointSize is the GLYPH's budget — how many device pixels one
+    // character gets. It is a CSS-constant size on both breakpoints while the
+    // organism itself draws about a third as wide on a phone, so the sprite
+    // grid crowds and characters print over their neighbours (2026-08-17: the
+    // loom and the work index read as grey noise, the reactor's ring labels
+    // filled in solid). The phone spends a fifth of that budget to buy the
+    // lattice its spacing back; below roughly 8px the atlas cell stops
+    // resolving as a character. The circle mark is sized separately inside
+    // the sprite, so it goes far smaller without dragging the glyph with it.
+    this.uniforms.uPointSize.value = (mobile ? 8 : 11) * pixelRatio;
+    this.uniforms.uCircleSpread.value = mobile ? MOBILE_CIRCLE_SPREAD : 1;
     if (this.deerField !== null) {
       this.deerField.pointMaterial.size = mobile ? 0.026 : 0.032;
       this.deerField.root.scale.setScalar(

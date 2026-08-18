@@ -32,6 +32,7 @@ type ThreadResources = {
     uGlyphTargets: { value: DataArrayTexture };
     uAtlas: { value: CanvasTexture };
     uPointSize: { value: number };
+    uCircleSpread: { value: number };
   };
   readonly surfaceMaterial: ShaderMaterial;
   readonly wireMaterial: ShaderMaterial;
@@ -77,6 +78,7 @@ export function createThreadResources(
       uWire: { value: 0 },
       uPoints: { value: 0 },
       uGlyphs: { value: 1 },
+      uCircleSpread: { value: 1 },
       uDissolve: { value: 0 },
       uForeground: { value: 1 },
       uPointSize: { value: 11 },

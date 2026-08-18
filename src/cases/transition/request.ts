@@ -39,6 +39,12 @@ export type CaseTransitionNodes = {
   readonly title: HTMLHeadingElement;
   readonly meta: HTMLElement;
   readonly orient: HTMLElement;
+  // The rail's box, parked and faded as a whole on the no-flight open (its
+  // blended layer prints a stray rule while empty — transition/open.ts).
+  readonly rail: HTMLElement;
+  // The rail's stop list is a child collection rebuilt per render; the open
+  // staggers it in after the blades clear the rail column.
+  readonly railTicks: HTMLElement;
   readonly figFrame: HTMLElement;
   readonly heroPrintNodes: readonly HTMLElement[];
   readonly foldRevealNodes: readonly HTMLElement[];
@@ -65,6 +71,10 @@ export type CaseArrivalTransitionRequest = {
   // DOM, machine, scroll, focus — may only exist behind the closed blades.
   readonly onSwap: () => void;
   readonly onBodyScroll: (value: number) => void;
+  // The hero blocks print on arrival exactly as they do on the open — the one
+  // reveal decomposition (controller/view.ts splitCaseRevealNodes) exists so
+  // both cuts print the same way.
+  readonly onPrint: (node: HTMLElement) => void;
 };
 
 export type CaseTransitionInspection = {

@@ -13,12 +13,18 @@
 
   .site-footer {
     grid-template-columns: 1fr;
-    /* One bottom-anchored colophon: trailer / note / links on a 3rem lattice.
-       The leftover footer height collects into the 1fr row behind the animal's
-       ending stage, which is measured down to 1.5rem above the trailer
-       (main.ts layoutGlyphDeer) — no dead spacer between stage and colophon. */
+    /* One bottom-anchored colophon: trailer / note / links. The lattice is
+       1.75rem, not 3rem, and that number is load-bearing rather than taste:
+       the animal's ending stage is measured down to the trailer
+       (scene/experience/layout.ts measureGlyphDeerLayout, the colophon
+       stageBottom read), so the stage's lower seam is a pure function of the
+       colophon cluster's depth. Trading 2 x 1.25rem of lattice
+       for the taller full-width link list (94px -> 133px) keeps that cluster at
+       exactly 256px — identity offsetTop 208 @390x844, 109 @390x664 — so the
+       band, its presence and its seam are byte-identical to the chip-cluster
+       layout. Re-measure before changing any row height here. */
     grid-template-rows: 1fr auto auto auto;
-    gap: 3rem;
+    gap: 1.75rem;
     min-height: var(--footer-floor);
     padding-top: 1.5rem;
     padding-bottom: 1.5rem;
@@ -48,20 +54,9 @@
     transform: none;
   }
 
-  html[data-experience-ready="true"]:not([data-ending-visible="true"])
-    .site-footer__note {
-    transform: translateY(1.1rem);
-  }
-
-  html[data-experience-ready="true"][data-ending-visible="true"]
-    .site-footer__note {
-    transform: none;
-  }
-
   .site-footer__actions {
     grid-row: 4;
     grid-column: 1;
-    justify-content: flex-start;
   }
 
   /* The diff header stays viewport-pinned on mobile too (top-left, above the
@@ -83,16 +78,5 @@
 
   .ending-header__meter {
     display: none;
-  }
-}
-
-@media (max-width: 27rem) {
-  .site-footer__actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .site-footer__actions a:last-child {
-    grid-column: 1 / -1;
   }
 }

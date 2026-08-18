@@ -41,7 +41,7 @@ export const diffgazerProject = {
         tag: "DET",
         head: "Detective",
         title: "Case close restores a hardcoded page title.",
-        locus: "src/cases/controller.ts:475",
+        locus: "src/cases/controller.ts:474",
         status: "current",
         asOf: "2026-08-06",
         sourceMarker: "document.title = \"b4r7x — Bartek Wojtczak\"",

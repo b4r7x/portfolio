@@ -1,13 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  centerProjectBeat,
   clickCaseTrigger,
   pinScrollY,
+  readBeatLanding,
   settleIntroForRootScroll,
   waitForExperience,
   waitForSettledCase,
 } from "./helpers/experience";
 
-// Root-rail interaction followed by case loading can exceed the global 20-second budget.
+// Rail interaction followed by case loading can exceed the global 20-second budget.
 test.describe.configure({ timeout: 45_000 });
 
 async function dragRailThumb(
@@ -50,19 +52,14 @@ async function clickIndexBackdrop(page: Page): Promise<void> {
   await page.mouse.click(point.x, point.y);
 }
 
-test("dragging root and case rails scrolls their ports", async ({ page }) => {
+test("dragging the case rail scrolls its port", async ({ page }) => {
   await page.setViewportSize({ width: 1_440, height: 900 });
   await page.goto("/");
   await waitForExperience(page);
-  const rootBefore = await page.evaluate(() => Math.round(scrollY));
-  await dragRailThumb(page, ".scroll-rail--root", 140);
-  await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { timeout: 5_000 })
-    .not.toBe(rootBefore);
-
   await clickCaseTrigger(page, "diffgazer");
   await waitForSettledCase(page);
   const caseBefore = await page.evaluate(() => document.getElementById("case-view")?.scrollTop ?? 0);
-  await dragRailThumb(page, ".scroll-rail--case", 160);
+  await dragRailThumb(page, ".scroll-rail", 160);
   await expect.poll(() => page.evaluate(() => document.getElementById("case-view")?.scrollTop ?? 0), {
     timeout: 5_000,
   }).toBeGreaterThan(caseBefore + 40);
@@ -335,6 +332,100 @@ test("an index link closes the overlay", async ({ page }) => {
   await page.locator('.site-index__nav a[href="#about"]').click();
   await expect(page.locator("#site-index")).not.toHaveAttribute("open");
   await expect(page.locator("html")).not.toHaveAttribute("data-index-open", "true");
+});
+
+test("the section rail marks the station the readout names", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/");
+  await waitForExperience(page);
+  await settleIntroForRootScroll(page);
+  await centerProjectBeat(page, "splitbrief");
+
+  const current = page.locator('.section-rail [aria-current="location"]');
+  await expect(current).toHaveCount(1);
+  const readout = (await page.locator("[data-chrome-section]").textContent())?.trim() ?? "";
+  await expect(current.locator("span[aria-hidden]")).toHaveText(readout.split(" ")[0] ?? "");
+  // The plate under the ordinal fades, it never travels (2026-08-17, the wipe
+  // became a fade): across nine stops a wiping edge read as a second cursor, so it
+  // has to cover the whole ordinal for the whole window.
+  const plate = await current.locator("span[aria-hidden]").evaluate((ordinal) => {
+    const style = getComputedStyle(ordinal, "::before");
+    return { opacity: Number(style.opacity), transform: style.transform };
+  });
+  expect(plate.opacity).toBeGreaterThan(0.9);
+  expect(plate.transform).toBe("none");
+  // Where the tick lands, not the arithmetic it lands by: the reader sees the
+  // mark sitting on the stop the readout names, and the row pitch is free to be
+  // written any way that keeps it there.
+  const tick = page.locator(".section-rail__tick");
+  await expect
+    .poll(async () => {
+      const stop = await current.boundingBox();
+      const mark = await tick.boundingBox();
+      if (stop === null || mark === null) return Number.NaN;
+      return Math.abs(stop.y + stop.height / 2 - (mark.y + mark.height / 2));
+    })
+    .toBeLessThanOrEqual(2);
+});
+
+test("a rail entry lands on its work beat and records history", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/");
+  await waitForExperience(page);
+  await settleIntroForRootScroll(page);
+
+  const landing = await readBeatLanding(page, "splitbrief");
+
+  await page.locator('.section-rail a[href="#project-splitbrief"]').click();
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { timeout: 8_000 })
+    .toBeGreaterThanOrEqual(landing - 4);
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { timeout: 8_000 })
+    .toBeLessThanOrEqual(landing + 4);
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#project-splitbrief");
+
+  // One history entry, not two: the rail rides the delegated hash handler and
+  // adds no click handler of its own.
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("");
+});
+
+test("a cold deep link lands on the beat it names", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/#project-nuke-skills");
+  await waitForExperience(page);
+
+  // The pinned work stage only lays out with the live experience, five viewport
+  // heights below where the browser's fragment jump parked: a landing measured
+  // before that growth leaves the reader beats short of an un-inked article.
+  await expect
+    .poll(
+      () => page.locator("#project-nuke-skills .project__body")
+        .evaluate((body) => Number(getComputedStyle(body).opacity)),
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThan(0.9);
+  await expect(page.locator("[data-chrome-section]")).toHaveText("07 / 08 nuke-skills");
+});
+
+test("the rail yields to the case cut and the index overlay", async ({ page }) => {
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  await page.goto("/");
+  await waitForExperience(page);
+  await settleIntroForRootScroll(page);
+
+  const rail = page.locator("nav.section-rail");
+  await expect(rail).toBeVisible();
+
+  await page.locator("#site-index > summary").click();
+  await expect(page.locator("html")).toHaveAttribute("data-index-open", "true");
+  await expect(rail).toBeHidden();
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator("html")).not.toHaveAttribute("data-index-open", "true");
+  await expect(rail).toBeVisible();
+
+  await clickCaseTrigger(page, "diffgazer");
+  await expect(rail).toBeHidden();
 });
 
 test("a material-preview event overrides the chrome mode readout", async ({ page }) => {

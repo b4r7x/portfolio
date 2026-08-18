@@ -1,10 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import type { ProjectSlug } from "../../../src/shared/projects";
 import {
   centerProjectBeat,
   clickCaseTrigger,
   clickPreparedCaseTrigger,
   waitForExperience,
+  waitForSettledCase,
 } from "../helpers/experience";
+import { readScreenshotPixels } from "../helpers/screenshot";
 
 // 2026-08-06 (the cut cover replaces the glyph drain): the open transition is
 // regression-gated through window.__caseTransition
@@ -217,4 +220,138 @@ test("leaving reduced motion preserves user media pause", async ({ page }) => {
   await expect.poll(() => page.locator("#case-view video").evaluate((node) =>
     node instanceof HTMLVideoElement && node.paused,
   )).toBe(true);
+});
+
+type FigFrameReading = {
+  /** Fraction of the frame the scene paints. */
+  readonly ink: number;
+  /** Ink centroid in frame-relative units — 0.5, 0.5 is the frame's middle. */
+  readonly x: number;
+  readonly y: number;
+};
+
+/**
+ * What the fig. 01 frame prints, read from a css-scale screenshot clipped to
+ * the frame — the empty frame prints only its four corner marks, a docked
+ * machine prints strands over the whole window. The clip
+ * IS the frame, so the centroid is already frame-relative: it says where the
+ * machine sits in its seat, independent of where the layout put the seat.
+ */
+async function figFrameInk(page: Page): Promise<FigFrameReading> {
+  const clip = await page.locator(".case-view__fig-frame").boundingBox();
+  if (clip === null) throw new Error("The fig. 01 frame is unavailable.");
+  const { width, height, rgba } = await readScreenshotPixels(page, clip);
+  let ink = 0;
+  let sumX = 0;
+  let sumY = 0;
+  for (let index = 0; index < rgba.length; index += 4) {
+    const channel = Math.max(rgba[index], rgba[index + 1], rgba[index + 2]);
+    if (channel <= 40) continue;
+    const pixel = index / 4;
+    ink += 1;
+    sumX += (pixel % width) / width;
+    sumY += Math.floor(pixel / width) / height;
+  }
+  return {
+    ink: ink / (width * height),
+    x: ink === 0 ? 0.5 : sumX / ink,
+    y: ink === 0 ? 0.5 : sumY / ink,
+  };
+}
+
+/**
+ * The same reading, taken once the arrival surge has decayed. The machine runs
+ * brighter mid-flight and eases back to its docked level
+ * (`thread/organism/presentation.ts`, `caseFlight`), while `waitForSettledCase`
+ * gates only on the title and the frame's geometry — so a first frame can land
+ * on the ramp while its later comparison lands after it, eating the margin.
+ * Two consecutive reads within 5% put both on the same phase.
+ */
+async function settledFigFrameInk(page: Page): Promise<FigFrameReading> {
+  let reading = await figFrameInk(page);
+  await expect.poll(async () => {
+    const next = await figFrameInk(page);
+    const agrees = Math.abs(next.ink - reading.ink) <= Math.max(reading.ink, next.ink) * 0.05;
+    reading = next;
+    return agrees;
+  }, { timeout: 8_000 }).toBe(true);
+  return reading;
+}
+
+// 2026-08-17: the landing behind an open case is inert, and reloading a
+// ?project= URL parks it by scroll anchoring — the deferred work-stage layout
+// grows under the restored offset and the browser re-anchors it to the
+// document end, where the late project beats sit. The scene still ran the
+// landing's contact resolve over the machine the case had just docked, so
+// agent-skills and nuke-skills reloaded onto an empty fig. 01 frame for the
+// whole visit. The parked landing is scripted here because the anchoring that
+// produces it is the browser's; the gate is the measurement the user made on
+// every project — cold, then with the landing at the ending, the frame prints.
+test("the docked machine survives an inert landing parked at the ending", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1_440, height: 900 });
+  const slugs: readonly ProjectSlug[] = ["diffgazer", "splitbrief", "agent-skills", "nuke-skills"];
+  for (const slug of slugs) {
+    await page.goto(`/?project=${slug}&diagnostics=glyph-contour`);
+    await waitForSettledCase(page);
+    const docked = await settledFigFrameInk(page);
+    expect(docked.ink).toBeGreaterThan(0.004);
+
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    // The damped journey position is the settle gate, not the assertion: past
+    // the ending state start (7, `journeyNodes.length - 2`) plus its 0.62
+    // resolve window the dissolve that erased the machine was fully charged,
+    // so the ink below is read on the frame the regression owned outright.
+    await expect.poll(
+      () => page.evaluate(() => window.__portfolioDiagnostics?.readOrganismPose().statePosition ?? 0),
+      { timeout: 10_000 },
+    ).toBeGreaterThan(7.7);
+    // An empty frame reads 0.0005 — its four corner marks alone — against every
+    // project's docked ink, so this separates the two by orders of magnitude.
+    expect((await figFrameInk(page)).ink).toBeGreaterThan(docked.ink * 0.6);
+  }
+});
+
+// 2026-08-17: every resize reseats the camera fov to ExperienceViewport's
+// 28/33 base, and the thread presentation used to gate its own state fov on a
+// private mirror — so from the first resize on, the base stuck. Dock poses map
+// world to pixels through the state fov, so the machine rendered ~18% oversized
+// and drifted radially off the frame it was seated in, and reloading the same
+// width cured it. That is the shape this gate reads: where the machine sits
+// inside fig. 01 may not depend on how the viewport reached its width.
+test("the docked machine holds its seat when the viewport width changes", async ({ page }) => {
+  test.setTimeout(60_000);
+  // Reduced motion parks the sculpture, so the two readings of a width differ
+  // only by the path that reached it, never by the breathing clock's phase.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // Both profiles, each resized inside itself: they seat the machine through
+  // different poses (caseDockPose vs caseMobilePose plus its +4 fov) but share
+  // the one camera, so mobile lost its 37 to the viewport's 33 exactly as
+  // desktop lost 33 to 28 — a 1.13× swell there against desktop's 1.19×.
+  for (const { height, widths } of [
+    { height: 900, widths: [1_440, 900] },
+    { height: 844, widths: [390, 430] },
+  ]) {
+    const loaded: FigFrameReading[] = [];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/?project=agent-skills");
+      await waitForSettledCase(page);
+      loaded.push(await settledFigFrameInk(page));
+    }
+
+    await page.setViewportSize({ width: widths[0], height });
+    await page.goto("/?project=agent-skills");
+    await waitForSettledCase(page);
+    // Away from the loaded width and back: the seat must match the same-width
+    // reload at both ends, so neither direction of the change is exempt.
+    for (const index of [1, 0]) {
+      await page.setViewportSize({ width: widths[index], height });
+      const resized = await settledFigFrameInk(page);
+      // A tenth of the frame is what the stale fov moved the cluster; a
+      // twentieth is well inside the seat's own sampling noise.
+      expect(Math.abs(resized.x - loaded[index].x)).toBeLessThan(0.05);
+      expect(Math.abs(resized.y - loaded[index].y)).toBeLessThan(0.05);
+    }
+  }
 });

@@ -42,7 +42,15 @@ export function createCaseRuntime(options: CaseRuntimeOptions): CaseRuntimeHandl
       else if (options.isCaseActive()) options.media.start();
     },
     handleViewScroll(): void {
-      options.motion.handleScroll(options.view.scrollTop, options.hero.offsetHeight);
+      // Both layout reads first, then both writes: the rail transforms the bar
+      // inside content.handleScroll, so reading the hero after it would force a
+      // synchronous relayout on every scroll event. The rail's write still
+      // lands before the scene publish, so the chrome tracks in the frame the
+      // scroll event was delivered in.
+      const scrollTop = options.view.scrollTop;
+      const heroHeight = options.hero.offsetHeight;
+      options.content.handleScroll(scrollTop);
+      options.motion.handleScroll(scrollTop, heroHeight);
     },
     handleTransitionUpdate(): void {
       options.motion.publish();

@@ -1,5 +1,20 @@
 
+/* PATCHBAY chassis tokens live on the view, not the content: the route rail is
+   a SIBLING of .case-view__content and sizes its column from --case-rail /
+   --case-gap. Every other consumer is a descendant of the view, so inheritance
+   leaves them identical. */
 .case-view {
+  /* Sized off what the rail prints, not off the viewport (2026-08-17): the
+     column has to hold the longest unfolded stop (`end of file`, ≈6.4rem past
+     the track and its 0.5rem seam) and still leave the text field ~1.5rem of
+     clearance, the same air the landing's --section-rail-gutter keeps over its
+     own rail. At 5.5rem the lit plate landed flush against the copy. */
+  --case-rail: 7.25rem;
+  --case-gap: clamp(1rem, 1.6vw, 1.5rem);
+  --case-slot: 9rem;
+  --case-hair: rgb(255 255 255 / 16%);
+  --case-rule: rgb(255 255 255 / 24%);
+
   position: fixed;
   inset: 0;
   z-index: 14;
@@ -51,20 +66,11 @@
 }
 
 /* PATCHBAY chassis (awwwards pass, 2026-07-16): one master grid for the whole
-   case file — a 5.5rem punched-margin rail (col 1, hunk numbers live there)
-   plus 11 field columns, with THE ONE SEAM between the text field (c2–8) and
-   the instrument bay (c9–12). Every section repeats the identical template, so
-   nested tracks coincide without subgrid. */
+   case file — a punched-margin rail (col 1, --case-rail wide, the fixed route
+   rail's — shell/rail.css) plus 11 field columns, with THE ONE SEAM between
+   the text field (c2–8) and the instrument bay (c9–12). Every section repeats
+   the identical template, so nested tracks coincide without subgrid. */
 .case-view__content {
-  --case-rail: 5.5rem;
-  --case-gap: clamp(1rem, 1.6vw, 1.5rem);
-  --case-slot: 9rem;
-  --case-hair: rgb(255 255 255 / 16%);
-  --case-rule: rgb(255 255 255 / 24%);
-  /* One shared rule width for the footer's underline seams (source link,
-     handoff meter) wherever they cannot sit on the chassis columns. */
-  --case-seam: min(100%, 22rem);
-
   position: relative;
   z-index: 1;
   display: grid;
@@ -78,23 +84,6 @@
   grid-column: 1 / -1;
 }
 
-/* Rail ticks: 1px marks every 6rem down the punched margin — a ruler, not
-   copy. Pre-agreed fallback: delete if screenshots read it as texture. */
-.case-view__content::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--edge);
-  width: 0.9rem;
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0 5.94rem,
-    rgb(255 255 255 / 20%) 5.94rem 6rem
-  );
-  pointer-events: none;
-}
-
 .case-view__close {
   position: fixed;
   top: 1.2rem;
@@ -103,7 +92,13 @@
   display: inline-flex;
   gap: 0.5rem;
   align-items: center;
-  min-height: 2.75rem;
+  /* Square 44px floor, not just the height one: collapsed the button is a
+     single mono mark and the horizontal padding alone left it 37px wide — the
+     only sub-44 target on the case at 390px. min-width, so the expanded pill
+     (its own content is far wider) is untouched. */
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
   padding: 0.7rem 0.95rem;
   color: #fff;
   border: 1px solid rgb(255 255 255 / 16%);
@@ -211,9 +206,9 @@
    hairline running to the edge, one per present section. Replaces the giant
    floating section headings that used to half-cut at the viewport edges. */
 .case-view__hunk {
-  /* Full chassis width: the number starts in the rail (col 1) while all field
-     content starts at col 2 — the rail-stop read. */
-  grid-column: 1 / -1;
+  /* Field width: column 1 belongs to the fixed route rail (shell/rail.css),
+     which paints over anything left in it. */
+  grid-column: 2 / -1;
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -232,17 +227,22 @@
 }
 
 /* Hunk typeset (#7): until the one-shot IO stamps data-hunk-live the hairline
-   waits at zero width; on stamp it draws out to meet its decoding label.
+   is unprinted; on stamp it inks in beside its decoding label. Ink, not travel
+   (2026-08-17, the wipe became a fade): the scaleX draw-out it replaces sent
+   an edge racing the full width of the field every time a section scrolled in
+   — a second cursor crossing copy the reader is already crossing, which is the
+   same complaint that took the wipe off the registry plate, the system lane
+   underline and the landing rail plate. Opacity is an ink change, so it rides
+   --motion-ink like every other ink swap on the site (app/document.css).
    Reduced motion never enters the 0-state — dividers are simply static. */
 @media (prefers-reduced-motion: no-preference) {
   .case-view__hunk::after {
-    transform: scaleX(0);
-    transform-origin: 0 50%;
-    transition: transform var(--motion-structural);
+    opacity: 0;
+    transition: opacity var(--motion-ink);
   }
 
   .case-view__hunk[data-hunk-live]::after {
-    transform: scaleX(1);
+    opacity: 1;
   }
 }
 

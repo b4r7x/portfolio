@@ -84,6 +84,20 @@ export function bindGlyphRoll(
 }
 
 export const DECODE_GLYPHS = "+-=/|:#<>~";
+// Every glyph in flight flips through the set on this period.
+const DECODE_FLIP_MS = 48;
+
+// The house scramble: what an unsettled glyph shows at `elapsedMs`. `phase`
+// spreads the flips so no two positions flip in unison — a glyph's index in
+// its line, plus any per-line seed. Spaces never scramble. ONE formula for
+// every decode on the site, including the callers whose per-span layouts
+// (the contact glyph title, the site-index reveal) cannot go through
+// createDecode.
+export function decodeGlyphAt(character: string, phase: number, elapsedMs: number): string {
+  if (character === " ") return character;
+  const glyphIndex = phase * 7 + Math.floor(elapsedMs / DECODE_FLIP_MS) * 3;
+  return DECODE_GLYPHS[glyphIndex % DECODE_GLYPHS.length] ?? character;
+}
 
 type DecodeOptions = {
   // Char i settles at baseMs + i * charMs — the footer-status formula. Pass
@@ -140,10 +154,8 @@ export function createDecode(
       }
       const elapsed = timestamp - started;
       element.textContent = Array.from(text, (character, position) => {
-        if (character === " ") return character;
         if (elapsed >= baseMs + position * charMs) return character;
-        const glyphIndex = position * 7 + Math.floor(elapsed / 48) * 3;
-        return DECODE_GLYPHS[glyphIndex % DECODE_GLYPHS.length] ?? character;
+        return decodeGlyphAt(character, position, elapsed);
       }).join("");
       if (elapsed < baseMs + (text.length - 1) * charMs) frame = requestAnimationFrame(draw);
       else {

@@ -1,4 +1,5 @@
 import type { PortfolioProject } from "../../shared/projects";
+import { ORIENT_BAND, type CaseRailHandle } from "./rail";
 import type { CaseRegistryHandle } from "./registry";
 import type { CaseSystemStepsHandle } from "./system-steps";
 import { createDecode, type DecodeHandle } from "../../shared/text-motion";
@@ -6,6 +7,7 @@ import { createDecode, type DecodeHandle } from "../../shared/text-motion";
 export type CaseContentHandle = {
   render(project: PortfolioProject): void;
   setReduced(value: boolean): void;
+  handleScroll(scrollTop: number): void;
   // The orient readout is this controller's: the open's title flight borrows
   // it for the "fig. 01 · locking" pre-arm and hands it back at the landing.
   holdOrient(index: string, label: string): void;
@@ -19,6 +21,7 @@ export type CaseContentOptions = {
   readonly reducedMotion: MediaQueryList;
   readonly registry: CaseRegistryHandle;
   readonly systemSteps: CaseSystemStepsHandle;
+  readonly rail: CaseRailHandle;
 };
 
 export function createCaseContent(options: CaseContentOptions): CaseContentHandle {
@@ -32,7 +35,6 @@ export function createCaseContent(options: CaseContentOptions): CaseContentHandl
   let active = false;
   let renderedSlug: PortfolioProject["slug"] | null = null;
   let orientObserver: IntersectionObserver | null = null;
-  let terminusObserver: IntersectionObserver | null = null;
   let hunkObserver: IntersectionObserver | null = null;
   let hunkDecodes: DecodeHandle[] = [];
   const stopHunkMotion = (): void => {
@@ -45,8 +47,6 @@ export function createCaseContent(options: CaseContentOptions): CaseContentHandl
   const stopSemanticObservers = (): void => {
     orientObserver?.disconnect();
     orientObserver = null;
-    terminusObserver?.disconnect();
-    terminusObserver = null;
   };
   const stopObservers = (): void => {
     stopSemanticObservers();
@@ -58,9 +58,17 @@ export function createCaseContent(options: CaseContentOptions): CaseContentHandl
   let orientHeld = false;
   let restIndex = "";
   let restLabel = "";
+  // The band below cannot reach the end of the file — at maximum scroll the
+  // actions block sits inside the margin the band excludes — so the rail
+  // resolves that one stop from its cached anchors, and while it is parked
+  // there the band's last reachable section is stale.
+  let atTerminus = false;
   const setOrient = (section: string): void => {
     const target = options.root.querySelector<HTMLElement>(`[data-case-section="${section}"]`);
     if (target === null) return;
+    // The rail's lit stop is never borrowed by the hold — only the readout's
+    // two nodes are — so the stop is written before the hold branch.
+    options.rail.setActive(section);
     const index = target.dataset.orientIndex ?? "";
     const label = target.dataset.orientLabel ?? "";
     if (orientHeld) {
@@ -95,6 +103,12 @@ export function createCaseContent(options: CaseContentOptions): CaseContentHandl
     const hero = options.root.querySelector<HTMLElement>('[data-case-section="hero"]');
     hero?.setAttribute("data-orient-index", `00 / ${String(total).padStart(2, "0")}`);
     hero?.setAttribute("data-orient-label", "case file");
+    // The footer carries no hunk, so it is stamped here rather than in the
+    // loop: `@@ end of file` is the string its own trailer already prints, so
+    // readout, rail stop and footer say the same thing.
+    const footer = options.root.querySelector<HTMLElement>('[data-case-section="footer"]');
+    footer?.setAttribute("data-orient-index", "@@");
+    footer?.setAttribute("data-orient-label", "end of file");
     setOrient("hero");
   };
   const armSemanticObservers = (): void => {
@@ -102,17 +116,17 @@ export function createCaseContent(options: CaseContentOptions): CaseContentHandl
     if (!active) return;
     const sections = Array.from(options.root.querySelectorAll<HTMLElement>("[data-case-section]"))
       .filter((section) => !section.hidden);
+    // The band's bottom inset is the rail's own coefficient: a section lights
+    // once its top crosses ORIENT_BAND × the scroller height, which is the
+    // arithmetic the rail's stop anchors cache (content/rail.ts) — one number,
+    // so the bar lands on a stop in the same frame that stop lights.
     orientObserver = new IntersectionObserver((entries) => {
       for (const entry of entries) if (entry.isIntersecting) {
         const key = (entry.target as HTMLElement).dataset.caseSection;
-        if (key !== undefined) setOrient(key);
+        if (key !== undefined && !atTerminus) setOrient(key);
       }
-    }, { root: options.root, rootMargin: "-30% 0px -60% 0px", threshold: 0 });
+    }, { root: options.root, rootMargin: `-30% 0px -${Math.round((1 - ORIENT_BAND) * 100)}% 0px`, threshold: 0 });
     for (const section of sections) orientObserver.observe(section);
-    terminusObserver = new IntersectionObserver((entries) => {
-      for (const entry of entries) options.root.dataset.caseTerminus = entry.isIntersecting ? "true" : "false";
-    }, { root: options.root, threshold: 0 });
-    terminusObserver.observe(actions);
   };
   const armHunkMotion = (): void => {
     stopHunkMotion();
@@ -144,14 +158,32 @@ export function createCaseContent(options: CaseContentOptions): CaseContentHandl
         renderHunks(project);
         renderedSlug = project.slug;
       }
+      // After the hunk stamp, never before: the rail reads the labels
+      // renderHunks writes, and renderHunks has already banked `hero` as the
+      // active key for the rail's first paint. Outside the slug guard because
+      // the hover prefetch renders behind a hidden view, where nothing can be
+      // measured — the open has to re-measure even when the markup is already
+      // the right project's.
+      options.rail.render();
       armObservers();
     },
     setReduced(value): void {
       reduced = value;
       options.registry.setReduced(value);
       options.systemSteps.setReduced(value);
+      options.rail.setReduced(value);
       if (value) stopHunkMotion();
       else armHunkMotion();
+    },
+    handleScroll(scrollTop): void {
+      // The rail's anchors are the band's arithmetic cached, so an arrival it
+      // reports and an intersection the observer delivers are the same event
+      // resolved twice — except at the end of the file, which the band cannot
+      // reach at all (content/rail.ts handleScroll).
+      const arrived = options.rail.handleScroll(scrollTop);
+      if (arrived === null) return;
+      atTerminus = arrived === actions.dataset.caseSection;
+      setOrient(arrived);
     },
     holdOrient(index, label): void {
       if (!orientHeld) {
@@ -171,8 +203,10 @@ export function createCaseContent(options: CaseContentOptions): CaseContentHandl
     reset(): void {
       active = false;
       renderedSlug = null;
+      atTerminus = false;
       options.systemSteps.reset();
       options.registry.reset();
+      options.rail.reset();
       stopObservers();
     },
     dispose(): void {
@@ -181,6 +215,7 @@ export function createCaseContent(options: CaseContentOptions): CaseContentHandl
       stopObservers();
       options.systemSteps.dispose();
       options.registry.dispose();
+      options.rail.dispose();
     },
   };
 }

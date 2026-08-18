@@ -19,6 +19,17 @@ export class WebGLCopyPreparation {
   private controller: AbortController | null = null;
   private deadline: number | null = null;
   private readonly markerBaselines = new Map<HTMLElement, string | null>();
+  // The copy's rendered element set is a profile — responsive/work.css hides
+  // the work readout under 52rem — so a copy built on one side of the seam
+  // masks the wrong set on the other (2026-08-18). Rebuild on the live
+  // crossing instead of carrying the stale build; the same restart is the
+  // re-arm path for a session whose first attempt failed on the other
+  // profile. 52rem mirrors the stylesheet breakpoint, as in copy-motion.ts.
+  private readonly mobileProfile = window.matchMedia("(max-width: 52rem)");
+  private readonly restart = (): void => {
+    this.abandon();
+    this.start();
+  };
 
   constructor(private readonly options: WebGLCopyPreparationOptions) {}
 
@@ -27,10 +38,16 @@ export class WebGLCopyPreparation {
   }
 
   start(): void {
+    // Re-registering an identical listener is a spec-level no-op, so every
+    // start (first arm and seam restarts alike) may bind unconditionally.
+    this.mobileProfile.addEventListener("change", this.restart);
     const attempt = ++this.attempt;
     const controller = new AbortController();
     this.controller = controller;
-    this.deadline = window.setTimeout(() => controller.abort(), WEBGL_COPY_SYNC_BUDGET_MS);
+    this.deadline = window.setTimeout(
+      () => controller.abort(new Error(`WebGL copy sync budget (${WEBGL_COPY_SYNC_BUDGET_MS}ms) elapsed`)),
+      WEBGL_COPY_SYNC_BUDGET_MS,
+    );
     try {
       const elements = stampWebGLCopyMarkers(this.markerBaselines, this.options.owner);
       void WebGLCopy.create({
@@ -40,13 +57,14 @@ export class WebGLCopyPreparation {
         signal: controller.signal,
       })
         .then((copy) => this.attach(attempt, copy))
-        .catch(() => this.fail(attempt));
-    } catch {
-      this.fail(attempt);
+        .catch((reason: unknown) => this.fail(attempt, reason));
+    } catch (reason: unknown) {
+      this.fail(attempt, reason);
     }
   }
 
   dispose(): void {
+    this.mobileProfile.removeEventListener("change", this.restart);
     this.invalidate();
     this.copy?.dispose();
     this.copy = null;
@@ -80,16 +98,31 @@ export class WebGLCopyPreparation {
       Reflect.set(document.documentElement, WEBGL_COPY_READY_OWNER, this.options.owner);
       document.documentElement.dataset.webglCopyReady = "true";
       this.options.requestRender();
-    } catch {
+    } catch (reason: unknown) {
       if (this.copy === copy) this.copy = null;
       copy.dispose();
-      this.fail(attempt);
+      this.fail(attempt, reason);
     }
   }
 
-  private fail(attempt: number): void {
+  private fail(attempt: number, reason: unknown): void {
     if (!this.owns(attempt)) return;
-    this.dispose();
+    this.abandon();
+    // Never silent (2026-08-18): the abort used to eat every failed build,
+    // which hid a session-long unblended state behind a green load. The DOM
+    // copy stays authoritative, so the degradation is graceful — but it must
+    // be attributable. The seam listener stays bound: a profile crossing
+    // re-arms a failed session instead of stranding it.
+    console.warn("WebGL copy layer unavailable — DOM copy stays authoritative.", reason);
+  }
+
+  // Retire the current build without touching the seam listener: the DOM goes
+  // back to its pre-stamp state and the ready flag drops, so the stylesheet
+  // owns the copy again until (unless) a later attempt re-arms.
+  private abandon(): void {
+    this.invalidate();
+    this.copy?.dispose();
+    this.copy = null;
     this.restoreMarkers();
     this.clearReady();
   }

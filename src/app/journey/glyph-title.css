@@ -20,8 +20,6 @@
   position: absolute;
   display: block;
   color: inherit;
-  transform-origin: 50% 82%;
-  will-change: transform, opacity;
 }
 
 .visually-hidden {

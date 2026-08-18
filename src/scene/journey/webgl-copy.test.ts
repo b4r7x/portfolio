@@ -75,6 +75,7 @@ function prepareCopy(): {
     matches: () => false,
     closest: () => null,
     getBoundingClientRect: () => BOUNDS,
+    getClientRects: () => [BOUNDS],
   };
   vi.stubGlobal("HTMLElement", class {});
   vi.stubGlobal("document", {
@@ -113,6 +114,7 @@ function journeyBoundary(journeyNode: object, page: JourneyPage | null): HTMLEle
       return null;
     },
     getBoundingClientRect: () => BOUNDS,
+    getClientRects: () => [BOUNDS],
   } as unknown as HTMLElement;
 }
 
@@ -152,6 +154,21 @@ describe("WebGLCopy", () => {
 
     expect(text.dispose).toHaveBeenCalledTimes(1);
     expect(text.parent).toBeNull();
+  });
+
+  test("skips elements the current profile does not render", async () => {
+    const { element, scene, camera } = prepareCopy();
+    // A display:none element (the mobile-hidden work readout) has no boxes;
+    // its raw textContent must never reach the fallback font resolver.
+    const hidden = {
+      ...element,
+      innerText: "\n        raw source formatting",
+      getClientRects: () => [],
+    } as unknown as HTMLElement;
+
+    await WebGLCopy.create({ scene, camera, elements: [element, hidden] });
+
+    expect(scene.children.filter((child) => child instanceof Text)).toHaveLength(1);
   });
 
   test("refreshes live mirrored text through update", async () => {

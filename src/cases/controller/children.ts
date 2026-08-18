@@ -1,6 +1,7 @@
 import type { CaseMotion } from "../../shared/case-motion";
 import { PROJECTS, type ProjectSlug } from "../../shared/projects";
 import { createCaseContent, type CaseContentHandle } from "../content/controller";
+import { createCaseRail, type CaseRailHandle } from "../content/rail";
 import { createCaseRegistry } from "../content/registry";
 import { createSystemSteps } from "../content/system-steps";
 import { createCaseHandoff, type CaseHandoffHandle } from "../handoff";
@@ -37,6 +38,7 @@ export function createCaseChildren(options: CaseChildrenOptions): CaseChildren {
   let transition: CaseTransitionHandle | null = null;
   let registry: ReturnType<typeof createCaseRegistry> | null = null;
   let systemSteps: ReturnType<typeof createSystemSteps> | null = null;
+  let rail: CaseRailHandle | null = null;
   let content: CaseContentHandle | null = null;
   let media: CaseMediaHandle | null = null;
   let handoff: CaseHandoffHandle | null = null;
@@ -76,11 +78,20 @@ export function createCaseChildren(options: CaseChildrenOptions): CaseChildren {
         options.presentation.activateMediaStep(index, project.system.length);
       },
     });
+    rail = createCaseRail({
+      view: elements.view,
+      content: elements.content,
+      ticks: elements.railTicks,
+      track: elements.railTrack,
+      bar: elements.railBar,
+      reducedMotion: options.reducedMotion,
+    });
     content = createCaseContent({
       root: elements.view,
       reducedMotion: options.reducedMotion,
       registry,
       systemSteps,
+      rail,
     });
     handoff = createCaseHandoff({
       view: elements.view,
@@ -103,7 +114,7 @@ export function createCaseChildren(options: CaseChildrenOptions): CaseChildren {
   } catch (error: unknown) {
     const ownedContent = content;
     const contentCleanups: Array<() => void> = ownedContent === null
-      ? [() => registry?.dispose(), () => systemSteps?.dispose()]
+      ? [() => registry?.dispose(), () => systemSteps?.dispose(), () => rail?.dispose()]
       : [() => ownedContent.dispose()];
     rollbackCaseConstruction(error, [
       () => options.presentation.dispose(),

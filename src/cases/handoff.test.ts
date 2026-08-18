@@ -47,6 +47,7 @@ function createHarness(commitIntent = vi.fn()) {
   const fromLine = { textContent: "" };
   const toLine = { textContent: "" };
   const view = {
+    style: styleStub(),
     scrollTop: 0,
     clientHeight: 0,
     scrollHeight: 0,

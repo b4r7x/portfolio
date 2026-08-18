@@ -109,7 +109,7 @@ const lifecycleClasses = [
 const cleanupOwners = [
   ["bootstrap", "Pagehide/pageshow/fallback listeners, watchdog, two startup RAFs, then page-scroll, work, chrome, cases and resolved-scene aggregates."],
   ["CaseController", "Route/focus/open-close transaction; transition, content, media, handoff, enhancement and input; both token-guarded restoration RAFs."],
-  ["case content", "Hunk/orientation/terminus observers and decodes; transferred system-steps then registry, exactly once."],
+  ["case content", "Hunk/orientation observers, the rail-arrival terminus latch, and decodes; transferred system-steps then registry, exactly once."],
   ["case transition", "The single open/close/handoff-arrival GSAP timeline and operation token."],
   ["optional case enhancement", "Media observer, paper-edge listeners, ambient, drain, and exclusive media-develop handle with its ResizeObserver and pointer listeners."],
   ["case media", "Native video/audio listeners, playback, timers, RAF and system-map DOM only; no media-develop or fine-pointer-policy ownership."],

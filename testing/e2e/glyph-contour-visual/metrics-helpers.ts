@@ -1,4 +1,5 @@
 import { type Page } from "@playwright/test";
+import { decodeScreenshot } from "../helpers/screenshot";
 
 type ScrollDirection = "down" | "up";
 type ThemePreview = "dark" | "paper";
@@ -159,59 +160,50 @@ export async function readScreenshotChroma(
   page: Page,
   screenshot: Buffer,
 ): Promise<ScreenshotChromaMetrics> {
-  return page.evaluate(async (encoded) => {
-    const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
-    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-    const canvas = document.createElement("canvas");
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (context === null) throw new Error("Screenshot canvas is unavailable.");
-    context.drawImage(bitmap, 0, 0);
-    bitmap.close();
-    // Attribute chroma to the glyph prism: scan only the experience-canvas
-    // region so unrelated page colour outside the rendered surface cannot
-    // satisfy the assertion. The css-scale screenshot shares the canvas'
-    // CSS-pixel coordinate space.
+  const { width, height, rgba } = await decodeScreenshot(page, screenshot);
+  // Attribute chroma to the glyph prism: scan only the experience-canvas
+  // region so unrelated page colour outside the rendered surface cannot
+  // satisfy the assertion. The css-scale screenshot shares the canvas'
+  // CSS-pixel coordinate space.
+  const region = await page.evaluate(() => {
     const experienceCanvas = document.querySelector("#experience-canvas");
-    const region = experienceCanvas instanceof HTMLElement
-      ? experienceCanvas.getBoundingClientRect()
-      : null;
-    const left = region === null ? 0 : Math.max(0, Math.floor(region.left));
-    const top = region === null ? 0 : Math.max(0, Math.floor(region.top));
-    const right = region === null ? canvas.width : Math.min(canvas.width, Math.ceil(region.right));
-    const bottom = region === null ? canvas.height : Math.min(canvas.height, Math.ceil(region.bottom));
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-    let maximumChroma = 0;
-    let strongPixels = 0;
-    let vividPixels = 0;
-    let cyanPixels = 0;
-    let magentaPixels = 0;
-    let yellowPixels = 0;
-    for (let y = top; y < bottom; y += 1) {
-      for (let x = left; x < right; x += 1) {
-        const offset = (y * canvas.width + x) * 4;
-        const red = pixels[offset];
-        const green = pixels[offset + 1];
-        const blue = pixels[offset + 2];
-        const chroma = Math.max(red, green, blue) - Math.min(red, green, blue);
-        maximumChroma = Math.max(maximumChroma, chroma);
-        if (chroma > 18) strongPixels += 1;
-        if (chroma > 96) vividPixels += 1;
-        if (Math.min(green, blue) - red > 18) cyanPixels += 1;
-        if (Math.min(red, blue) - green > 18) magentaPixels += 1;
-        if (Math.min(red, green) - blue > 18) yellowPixels += 1;
-      }
+    if (!(experienceCanvas instanceof HTMLElement)) return null;
+    const bounds = experienceCanvas.getBoundingClientRect();
+    return { left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom };
+  });
+  const left = region === null ? 0 : Math.max(0, Math.floor(region.left));
+  const top = region === null ? 0 : Math.max(0, Math.floor(region.top));
+  const right = region === null ? width : Math.min(width, Math.ceil(region.right));
+  const bottom = region === null ? height : Math.min(height, Math.ceil(region.bottom));
+  let maximumChroma = 0;
+  let strongPixels = 0;
+  let vividPixels = 0;
+  let cyanPixels = 0;
+  let magentaPixels = 0;
+  let yellowPixels = 0;
+  for (let y = top; y < bottom; y += 1) {
+    for (let x = left; x < right; x += 1) {
+      const offset = (y * width + x) * 4;
+      const red = rgba[offset];
+      const green = rgba[offset + 1];
+      const blue = rgba[offset + 2];
+      const chroma = Math.max(red, green, blue) - Math.min(red, green, blue);
+      maximumChroma = Math.max(maximumChroma, chroma);
+      if (chroma > 18) strongPixels += 1;
+      if (chroma > 96) vividPixels += 1;
+      if (Math.min(green, blue) - red > 18) cyanPixels += 1;
+      if (Math.min(red, blue) - green > 18) magentaPixels += 1;
+      if (Math.min(red, green) - blue > 18) yellowPixels += 1;
     }
-    return {
-      cyanPixels,
-      magentaPixels,
-      maximumChroma,
-      strongPixels,
-      vividPixels,
-      yellowPixels,
-    };
-  }, screenshot.toString("base64"));
+  }
+  return {
+    cyanPixels,
+    magentaPixels,
+    maximumChroma,
+    strongPixels,
+    vividPixels,
+    yellowPixels,
+  };
 }
 
 export async function readVisualMetrics(page: Page, measureTarget: number): Promise<VisualMetrics> {

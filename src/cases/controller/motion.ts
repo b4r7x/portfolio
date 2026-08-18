@@ -42,7 +42,6 @@ export function createCaseMotion(options: CaseMotionOptions): CaseMotionHandle {
       scrolled = false;
       bodyScroll = value;
       options.view.dataset.caseScrolled = "false";
-      options.view.dataset.caseTerminus = "false";
     },
     publish(): void {
       const project = options.readProject();

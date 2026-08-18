@@ -255,6 +255,19 @@ legible and intentional rather than continuously noisy.
 - GSAP is appropriate for scroll choreography, route transitions, staged copy,
   and reversible project navigation. Three.js owns the scene and materials.
 
+> Addendum 2026-08-18 (reveal grammar — ink-only reveals). Everything that
+> ENTERS arrives by ink, never by travel: paragraphs and headings fade in
+> place; mono/chrome text (readouts, labels, ordinals, the contact glyph
+> title) resolves through the house decode (`shared/text-motion.ts`); rules
+> and plates fade whole. No slide-in text, no rising blocks, no drawn or
+> travelling lines, no entrance wipes — the earlier per-line rises, the
+> section rail's drawing-down line and the index plate's scaleX wipe are all
+> deleted, their delays and windows kept as the timing of the fade. The hover
+> grammar (index bar slide, plate glide between rows) may still move: it is a
+> response, not an arrival. Exits are not entrances: the desktop copy exit
+> nudge (`scene/journey/controller.ts` motion.offsetY) stays. Code comments
+> dated 2026-08-18 "ink-only reveals" refer to this rule.
+
 ## Text and geometry: non-negotiable compositing contract
 
 This is the most important unresolved visual rule.
@@ -650,6 +663,14 @@ if every mode is polished and the section earns its duration.
 > no-JS and reduced motion keep the intro's old in-flow presentation.
 > Gate: mobile-machine.spec.ts "the intro dissolves in place at the
 > intro→stage seam" (390x844 + 1440x900); evidence `.nuke/shots-introseam/`.
+
+> Addendum 2026-08-17 (section-rail runway; supersedes the budget quoted
+> above): the axis is one number for both profiles — 100svh + 5x215svh =
+> 1175svh — and the mobile `grid-template-rows: 750svh` override is retired,
+> so there is one slice length to tune instead of two that drift. The
+> five-layer structure, the disjoint beat windows and the beat ownership are
+> unchanged; only the slice grew, to give each beat a fully-inked hold between
+> its copy-free transits now that the section rail marks the stops.
 
 > Addendum 2026-07-18 (SE pass, hold-weight grammar — see "### 2. About"). The
 > state-3 orbit's measured directory alignment now REVEALS into view before it

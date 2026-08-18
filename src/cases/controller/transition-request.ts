@@ -44,7 +44,19 @@ export function createCaseTransitionRequest(
       heroPrintNodes,
       foldRevealNodes,
       journeyCopyNodes,
-      chromeNodes: [elements.closeButton, elements.orient],
+      // The readout stays its own node so the open can exclude it from the
+      // chrome fade during a title flight — it has to stay legible for the
+      // "fig. 01 / locking" pre-arm — while the track and the stop list arrive
+      // late with the rest of the chrome rather than materialising over the
+      // still-visible landing mid-slam.
+      chromeNodes: [
+        elements.closeButton,
+        elements.orient,
+        elements.railTrack,
+        elements.railTicks,
+      ],
+      rail: elements.rail,
+      railTicks: elements.railTicks,
     },
     onPrint: (node) => options.presentation.printReadout(node),
     onDecodeMeta: () => options.presentation.decodeMeta(),

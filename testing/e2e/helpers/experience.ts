@@ -58,24 +58,42 @@ export async function pinScrollY(page: Page, top: number): Promise<void> {
   }, { timeout: 10_000 }).toBe(target);
 }
 
+/**
+ * Document scrollY where the pinned time axis rests `fraction` into a beat's
+ * slice — the project's beat, or beat 0 (the work intro) for a null slug.
+ * Directory clicks, rail entries and the case close all land 0.35 in.
+ */
+export async function readBeatLanding(
+  page: Page,
+  slug: ProjectSlug | null,
+  fraction = 0.35,
+): Promise<number> {
+  return page.evaluate(([value, portion]) => {
+    const container = document.querySelector(".project-index");
+    if (!(container instanceof HTMLElement)) throw new Error("Missing work stage");
+    const layers = Array.from(container.querySelectorAll(".work-intro, .project"));
+    const article = value === null ? layers[0] : document.getElementById(`project-${value}`);
+    const beat = article === null ? -1 : layers.indexOf(article);
+    if (beat === -1) throw new Error(`Missing beat: ${value ?? "work intro"}`);
+    const travel = container.offsetHeight - innerHeight;
+    const start = scrollY + container.getBoundingClientRect().top;
+    return Math.round(start + (travel / layers.length) * (beat + portion));
+  }, [slug, fraction] as const);
+}
+
 /** Land mid-slice on the pinned work-stage time axis for `project-${slug}`. */
 export async function centerProjectBeat(page: Page, slug: ProjectSlug): Promise<void> {
-  const target = await page.evaluate((value) => {
+  const staticTarget = await page.evaluate((value) => {
     const article = document.getElementById(`project-${value}`);
     const container = document.querySelector(".project-index");
     if (article === null || !(container instanceof HTMLElement)) {
       throw new Error(`Missing section: project-${value}`);
     }
-    if (article.offsetHeight >= container.offsetHeight - 1) {
-      const layers = Array.from(container.querySelectorAll(".work-intro, .project"));
-      const beat = layers.indexOf(article);
-      const travel = container.offsetHeight - innerHeight;
-      const start = scrollY + container.getBoundingClientRect().top;
-      return Math.round(start + (travel / layers.length) * (beat + 0.5));
-    }
+    if (article.offsetHeight >= container.offsetHeight - 1) return null;
     const rect = article.getBoundingClientRect();
     return Math.round(scrollY + rect.top + rect.height / 2 - innerHeight / 2);
   }, slug);
+  const target = staticTarget ?? await readBeatLanding(page, slug, 0.5);
   await expect.poll(async () => {
     await pinScrollY(page, target);
     return page.evaluate(() => Math.round(scrollY));

@@ -24,78 +24,169 @@
   row-gap: 0;
 }
 
+/* The ledger frames nothing (2026-08-17 redesign, comp4-c mock :249-256): the
+   section heading's rule is the one opening line, the first run label sits
+   flush at the top and the column ends on its last row. The run underlines are
+   the ledger's only horizontal strokes — a top or bottom rule returning would
+   box them back into the state the redesign rejected. */
 .case-view__registry-list {
   grid-column: 2 / 9;
   align-self: start;
-  border-top: 1px solid var(--case-rule);
 }
 
+/* Group header: the registry's taxonomy printed once per run, count derived
+   from the data (never a literal). Decorative for AT — the group is announced
+   with the selected entry, in the detail panel's meta chip. */
+.case-view__registry-group {
+  margin: 0;
+  /* Label and rule are ONE mark (2026-08-17). Air ABOVE the label, ink below:
+     bound at 0.4rem the hairline is the label's own underline, and the three
+     gaps come out ordered — a header sits closer to the run it opens
+     (0.4rem + the rule + the row's 0.34rem) than that run's rows sit to each
+     other (the 2.1rem pitch), and the 1.1rem that closes the previous run is
+     the largest of the three. Loosen the bottom figure and the rule falls
+     equidistant, at which point it reads as the first ROW's rule and the label
+     floats between two runs owning neither. The mock's figures:
+     comp4-c-project.html:255 `.reg-group{padding:1.1rem 0 .4rem}`. */
+  padding: 1.1rem 0 0.4rem;
+  /* Two tiers of hairline, as the mock draws them (--hair for frames, --hair-2
+     for this one; :43 and :255): the run underline is the weaker, so a
+     boundary reads as one label-plus-mark instead of a third stroke standing
+     at the frame's weight. With the ledger frame gone (2026-08-17) the frame
+     tier is the bay's seat — the one vertical --case-hair the panel sits on —
+     and the underline has to stay under it, which is the relation
+     content.spec.ts pins. */
+  border-bottom: 1px solid rgb(255 255 255 / 9%);
+  color: rgb(255 255 255 / 62%);
+  /* 1.4 is ours, not the mock's — it leaves this label at `normal` (~1.18).
+     The ledger sets leading on every line it prints (rows 1.3, small labels
+     1.4); one label falling back to the font's own would be the only type here
+     whose air is metric rather than authored. The cost is bounded and measured:
+     the extra half-leading puts header→run at 0.83× of the row pitch against
+     the mock's 0.69×, still the smallest of the three gaps, which is all the
+     law asks. Tightening this line alone buys 1.9px (0.73×) — the remainder of
+     that difference is the ROW text's 1.3, not this one. */
+  font: 0.58rem / 1.4 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* The first label sits flush at the ledger's top (mock :256): the section
+   heading above supplies the opening air, and the bay across the gutter opens
+   flush too, so the two columns start their content on one line. */
+.case-view__registry-group:first-child {
+  padding-top: 0;
+}
+
+/* One printed line per entry: name, leader, tag. The one-liner moved into the
+   detail panel — two-line rows made the sticky bay pin for two viewports. */
 .case-view__registry-row {
-  display: grid;
-  grid-template-columns: 3.2rem 8rem 1fr;
-  grid-template-areas:
-    "tag head loc"
-    "tag title title";
-  gap: 0.35rem 1rem;
+  position: relative;
+  display: flex;
   align-items: baseline;
+  gap: 0.55rem;
   width: 100%;
-  padding: 1.05rem 0.4rem 1.05rem 0;
-  color: rgb(255 255 255 / 66%);
+  min-height: 2.1rem;
+  padding: 0.34rem 0.55rem;
+  overflow: hidden;
   border: 0;
-  border-bottom: 1px solid var(--case-hair);
   background: transparent;
+  color: rgb(255 255 255 / 66%);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition:
-    color var(--motion-ink),
-    background var(--motion-ink),
-    padding-left var(--motion-structural);
+}
+
+/* The selection plate: an inked slab under the row's glyphs. It arrives by
+   opacity alone (2026-08-17) — a travelling edge reads as a second cursor
+   racing the one the reader just moved, and on a 31-row ledger the eye lands
+   on the wipe instead of on the row it chose. Ink, not structure: the plate
+   changes no geometry, so it rides --motion-ink like every other paint. */
+.case-view__registry-plate {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: #fff;
+  pointer-events: none;
+  transition: opacity var(--motion-ink);
+}
+
+/* No transition on the glyphs: the inversion is the selection itself, and a
+   crossfade would carry white ink through mid-grey while the plate crosses it
+   the other way — the one moment the row is least legible. */
+.case-view__registry-tag,
+.case-view__registry-head,
+.case-view__registry-leader,
+.case-view__registry-loc {
+  position: relative; /* above the plate */
 }
 
 .case-view__registry-tag {
-  grid-area: tag;
+  flex: 0 0 3.2rem;
+  color: rgb(255 255 255 / 78%);
   font: 0.6rem / 1.3 var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  opacity: 0.85;
 }
 
 .case-view__registry-head {
-  grid-area: head;
-  font: 0.74rem / 1.2 var(--mono);
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font: 0.76rem / 1.3 var(--mono);
   letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.case-view__registry-title-line {
-  grid-area: title;
-  max-width: 68ch;
-  font-size: 0.94rem;
-  line-height: 1.32;
-  letter-spacing: -0.01em;
+/* Dots live in a 1px background — the same dot engine as the work directory's
+   and the footer's leaders (journey/work.css, footer.css) — so a 31-row ledger
+   carries no glyph run per row and the plate flips --leader-ink instead of a
+   colour. Zero basis: the leader only ever fills what the row has left over,
+   never sizing the track against the head. align-self:baseline seats the
+   empty box on the row's shared baseline (a box with no baseline synthesizes
+   one from its bottom edge); the lift is the optical seat at the middot height
+   of the 0.76rem head beside it. */
+.case-view__registry-leader {
+  --leader-ink: rgb(255 255 255 / 22%);
+  flex: 1 1 0;
+  align-self: baseline;
+  min-width: 0;
+  height: 1px;
+  background-image: linear-gradient(90deg, var(--leader-ink) 0 1px, transparent 1px);
+  background-size: 5px 1px;
+  transform: translateY(-0.19rem);
 }
 
 .case-view__registry-loc {
-  grid-area: loc;
+  flex: none;
+  max-width: 45%;
   overflow: hidden;
+  color: rgb(255 255 255 / 62%);
   font: 0.6rem / 1.3 var(--mono);
-  letter-spacing: 0.01em;
+  letter-spacing: 0.06em;
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
-  opacity: 0.62;
 }
 
-.case-view__registry-row:hover,
-.case-view__registry-row:focus-visible,
-.case-view__registry-row[aria-selected="true"] {
+.case-view__registry-row:hover .case-view__registry-head,
+.case-view__registry-row:focus-visible .case-view__registry-head {
   color: #fff;
 }
 
-.case-view__registry-row[aria-selected="true"] {
-  padding-left: 0.85rem;
-  background: rgb(255 255 255 / 4%);
-  box-shadow: inset 2px 0 #fff;
+.case-view__registry-row[aria-selected="true"] .case-view__registry-plate {
+  opacity: 1;
+}
+
+.case-view__registry-row[aria-selected="true"] .case-view__registry-tag,
+.case-view__registry-row[aria-selected="true"] .case-view__registry-head,
+.case-view__registry-row[aria-selected="true"] .case-view__registry-loc {
+  color: #000;
+}
+
+.case-view__registry-row[aria-selected="true"] .case-view__registry-leader {
+  --leader-ink: rgb(0 0 0 / 30%);
 }
 
 .case-view__registry-row:focus-visible {
@@ -103,28 +194,60 @@
   outline-offset: -1px;
 }
 
-/* The skills registry's mono heads (react-hook-authoring-fix) wrap to three
-   lines in the findings kind's 8rem column — give them a wider one. */
-#case-registry[data-registry-kind="skills"] .case-view__registry-row {
-  grid-template-columns: 3.2rem 12rem 1fr;
+/* White outline on a white plate is no outline. */
+.case-view__registry-row[aria-selected="true"]:focus-visible {
+  outline-color: #000;
+}
+
+/* Touch floor at any width: the printed row is 2.1rem, a finger is not. */
+@media (pointer: coarse) {
+  .case-view__registry-row {
+    min-height: var(--touch-target);
+    /* A tap answers with the plate (wide) or seam (strip) alone (2026-08-17):
+       the UA's default tap flash paints the whole chip solid for its first
+       frames — a competing selection voice, muted as on the handoff trailer
+       (closing/footer.css). */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* The floor's extra 0.65rem lands in each row's trailing space, so it widens
+     every gap INSIDE a run and leaves the air that opens a group where it was:
+     held at 1.1rem the run boundary sinks to 1.43× the row gap where a fine
+     pointer prints 1.68×, and the grouping reads weakest exactly where the rows
+     are largest. 1.55rem puts the boundary back at 1.69×, so the ordering law
+     above holds at either density instead of only on a mouse. The first header
+     is deliberately not scaled: :first-child outranks this rule, and its flush
+     top answers to the section's own opening, not to the rows. */
+  .case-view__registry-group {
+    padding-top: 1.55rem;
+  }
 }
 
 /* Pinned against the .case-view scrollport while the long list column scrolls:
    the containing grid row ends with the list, so the panel parks at the body's
-   bottom edge and can never intrude into the system section. The bay opens on
-   one bright top rule, level with the list's opening rule (the ring box was
-   removed 2026-07-17 line-subtraction); the scroll lives on the inner fields
-   block — the sticky offset and max-height budget are unchanged. */
+   bottom edge and can never intrude into the system section. The bay seats on
+   ONE vertical hairline off the ledger (2026-08-17 redesign, mock .reg-panel
+   :271-285 — the bright top rule went with the ledger frame), so both columns
+   open their content flush on the same first line; align-self: start on the
+   shared grid row is what holds the two level, so neither column may take a
+   margin-top or opening padding. The scroll lives on the inner fields block —
+   the sticky offset and max-height budget are unchanged. */
 .case-view__registry-detail {
+  /* The pin offset IS .case-view's chrome exclusion (shell/frame.css
+     scroll-padding-top); the budget is that offset plus the bottom air. Two
+     literals that had to sum correctly became one pair that cannot drift. */
+  --bay-top: 4.5rem;
+  --bay-floor: 2rem;
+
   grid-column: 9 / -1;
   position: sticky;
-  top: 4.5rem; /* = .case-view scroll-padding-top chrome exclusion */
+  top: var(--bay-top);
   display: flex;
   flex-direction: column;
   align-self: start;
-  max-height: calc(100svh - 6.5rem); /* 4.5rem offset + 2rem bottom air */
-  padding: 1.2rem 0 1.6rem;
-  border-top: 1px solid rgb(255 255 255 / 58%);
+  max-height: calc(100svh - var(--bay-top) - var(--bay-floor));
+  padding: 0 0 1.6rem 1.5rem;
+  border-left: 1px solid var(--case-hair);
 }
 
 .case-view__registry-fields {
@@ -153,36 +276,6 @@
   }
 }
 
-/* Readout print (#4): the controller tweens --print-y 0→1 on activation; the
-   body reveals top-to-bottom behind a 1px sweep rule riding the clip edge. At
-   rest the var falls back to 1, so the panel is whole without any tween. The
-   hero's intro/why/facts join the grammar for the open transition (W4b). */
-.case-view__intro,
-.case-view__why,
-#case-facts,
-.case-view__registry-fields,
-.case-view__step-body {
-  position: relative;
-  clip-path: inset(0 0 calc((1 - var(--print-y, 1)) * 100%) 0);
-}
-
-.case-view__intro::after,
-.case-view__why::after,
-#case-facts::after,
-.case-view__registry-fields::after,
-.case-view__step-body::after {
-  content: "";
-  position: absolute;
-  top: calc(var(--print-y, 1) * 100% - 1px);
-  left: 0;
-  width: 100%;
-  height: 1px;
-  background: rgb(255 255 255 / 58%);
-  /* Clamped on: visible while printing, exactly 0 at settle. */
-  opacity: calc((1 - var(--print-y, 1)) * 60);
-  pointer-events: none;
-}
-
 /* The locus is the device's title bar; the full path lives here while the
    row's copy of it truncates. */
 .case-view__registry-locus {
@@ -208,11 +301,6 @@
   color: rgb(255 255 255 / 92%);
 }
 
-.case-view__registry-locus-head {
-  color: rgb(255 255 255 / 92%);
-  letter-spacing: 0.04em;
-}
-
 .case-view__registry-locus-path {
   margin-left: auto;
   text-align: right;
@@ -221,12 +309,47 @@
   word-break: break-word;
 }
 
+/* The entry name is the panel's one display line. At the strip card's scale
+   (≤48rem) it keeps Fragment Mono, which holds the 160ms decode width-stable;
+   the wide bay trades that stability for the display face's hierarchy (end of
+   file) — the judged trade of the 2026-08-17 redesign. */
+.case-view__registry-name {
+  margin: 0 0 0.9rem;
+  color: #fff;
+  font: 400 clamp(1.15rem, 1.7vw, 1.6rem) / 1.1 var(--mono);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+/* Provenance drops to its own line under the meta row and disappears when the
+   registry kind carries none (skills entries have no status/asOf). */
+.case-view__registry-provenance {
+  flex-basis: 100%;
+  opacity: 0.58;
+}
+
+.case-view__registry-provenance:empty {
+  display: none;
+}
+
+/* The one-liner: the panel's lead, above the labelled contract blocks. */
+.case-view__registry-summary {
+  max-width: 44ch;
+  margin: 0 0 1.6rem;
+  color: rgb(255 255 255 / 92%);
+  font-size: 1rem;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
 .case-view__registry-field + .case-view__registry-field {
   margin-top: 1.8rem;
 }
 
 .case-view__registry-field-label {
   margin: 0 0 0.6rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--case-hair);
   font: 0.62rem / 1.5 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -257,8 +380,7 @@
 
   /* Chip strip: registry rows reflow into the steps-strip grammar (same width,
      seam and snap), so selection and the detail bay coexist in one viewport
-     even at 31 rows. The skills-kind selector above carries ID specificity,
-     so the reflow must name it too. */
+     even at 31 rows. */
   .case-view__registry-list {
     /* Back onto the explicit single column: the inherited 2 / -1 span would
        land in an implicit auto track sized to the 31-chip strip and drag the
@@ -266,9 +388,8 @@
     grid-column: 1 / -1;
     display: flex;
     overflow-x: auto;
-    border-top: 0;
-    /* ONE track hairline under the strip (= steps strip); chips drop their
-       per-chip bottom borders and the white seam marks the active segment. */
+    /* ONE track hairline under the strip (= steps strip); the white seam
+       marks the active segment. */
     border-bottom: 1px solid var(--case-hair);
     scroll-snap-type: x proximity;
     /* = steps strip: snap and recenter clear the edge fade. */
@@ -292,17 +413,66 @@
     --strip-fade-end: 2.25rem;
   }
 
-  .case-view__registry-row,
-  #case-registry[data-registry-kind="skills"] .case-view__registry-row {
+  /* Group headers become inline dividers in the strip: one left hairline and
+     the same `TAG · NN` string, so the mobile rail keeps the taxonomy the
+     desktop ledger prints. None of them is focusable, and only the leading one
+     is a snap target, so recenter()'s chip offset arithmetic is unaffected. */
+  .case-view__registry-group {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 0 0.9rem 0 0.35rem;
+    border: 0;
+    border-left: 1px solid var(--case-hair);
+    font-size: 0.5rem;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+
+  /* The strip's resting origin. Without a snap target of its own the proximity
+     snap parks on chip 0, which leaves the leading divider scrolled out behind
+     the left edge fade before anyone has touched the strip. */
+  .case-view__registry-group:first-child {
+    padding-left: 0;
+    border-left: 0;
+    scroll-snap-align: start;
+  }
+
+  .case-view__registry-row {
     flex: 0 0 min(72vw, 15rem); /* = .case-view__step mobile width */
     display: block;
-    /* Containing block for the chip's absolutely-positioned visually-hidden
-       locus twin: unanchored it sits at the chip's strip offset, escapes the
-       list's scroll clip and drags the page scroller 7000px wide. */
-    position: relative;
+    min-height: var(--touch-target);
     padding: 1rem 1rem 1rem 0;
-    border-bottom: 0;
     scroll-snap-align: start;
+  }
+
+  /* Plate is desktop grammar: the strip's active segment is the white seam,
+     identical to #case-steps one section below. */
+  .case-view__registry-plate {
+    display: none;
+  }
+
+  .case-view__registry-row[aria-selected="true"] {
+    box-shadow: inset 0 -2px #fff; /* = steps strip active seam */
+  }
+
+  /* The plate's inked flip goes with the plate: on the strip the active chip
+     brightens instead of inverting, because black glyphs and a black focus
+     ring both vanish against the section ground. */
+  .case-view__registry-row[aria-selected="true"] .case-view__registry-tag,
+  .case-view__registry-row[aria-selected="true"] .case-view__registry-head,
+  .case-view__registry-row[aria-selected="true"] .case-view__registry-loc {
+    color: #fff;
+  }
+
+  .case-view__registry-row[aria-selected="true"]:focus-visible {
+    outline-color: #fff;
+  }
+
+  /* The strip's chip is a block, not a row: there is no run to lead. */
+  .case-view__registry-leader {
+    display: none;
   }
 
   .case-view__registry-tag {
@@ -311,33 +481,22 @@
 
   .case-view__registry-head {
     display: inline-block;
-    max-width: calc(100% - 3.6rem);
-    margin-left: 0.5rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    max-width: 100%;
     vertical-align: bottom; /* keeps TAG + long heads on one clean line */
   }
 
-  .case-view__registry-title-line {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-    margin-top: 0.65rem;
-    font-size: 0.9rem;
-    line-height: 1.35;
+  .case-view__registry-tag + .case-view__registry-head {
+    max-width: calc(100% - 3.6rem);
+    margin-left: 0.5rem;
   }
 
-  /* The full path lives in the detail title bar. */
+  /* Second chip line: the capability tag (skills) or the truncated path
+     (findings); the full value stays in the detail meta row. */
   .case-view__registry-loc {
-    display: none;
-  }
-
-  .case-view__registry-row[aria-selected="true"] {
-    padding-left: 0;
-    background: transparent;
-    box-shadow: inset 0 -2px #fff; /* = steps strip active seam */
+    display: block;
+    max-width: 100%;
+    margin-top: 0.5rem;
+    text-align: left;
   }
 
   .case-view__registry-detail {
@@ -361,3 +520,76 @@
   }
 }
 
+
+/* The wide ledger's voice (2026-08-17 registry redesign — the comp4-c mock,
+   comp4-c-project.html:249-285, judged against the two-column kit and the
+   art-directed shipped structure). Gated on the same 48rem seam the chip strip
+   collapses at: ≤48rem the strip and its card keep the compact mono grammar
+   the chips share, so nothing here reaches the mobile grammar. Selection is
+   untouched — the white plate still arrives by opacity alone. */
+@media (min-width: 48.001rem) {
+  /* Row text on the mock's --tier-mid (:262); hover resolves at 92%, and
+     never on the plate — full white belongs to the selected row alone. The
+     :not() guard is load-bearing: this rule postdates the selected-glyph
+     rules above, so without it a hover would repaint the plate's black
+     glyphs white. */
+  .case-view__registry-row {
+    color: rgb(255 255 255 / 70%);
+  }
+
+  .case-view__registry-row:not([aria-selected="true"]):hover .case-view__registry-head,
+  .case-view__registry-row:not([aria-selected="true"]):focus-visible .case-view__registry-head {
+    color: rgb(255 255 255 / 92%);
+  }
+
+  /* The bay's display-face name at the mock's scale (:277): the one deliberate
+     trade of the redesign — the mono decode's width-stability goes, the mock's
+     hierarchy arrives. Name on the display face, meta and labels on the
+     0.58-0.6rem hairline tier, bodies at 0.9rem/46ch. */
+  .case-view__registry-name {
+    margin: 0 0 0.35rem;
+    font: 440 clamp(1.5rem, 2.6vw, 2.15rem) / 1 "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+    letter-spacing: -0.03em;
+  }
+
+  /* The meta row loses its underline: the first field label's rule is the
+     panel's only horizontal stroke. */
+  .case-view__registry-locus {
+    margin: 0 0 1.5rem;
+    padding-bottom: 0;
+    border-bottom: 0;
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+  }
+
+  .case-view__registry-locus-tag,
+  .case-view__registry-locus-path {
+    color: rgb(255 255 255 / 62%);
+  }
+
+  .case-view__registry-locus-path {
+    opacity: 1;
+  }
+
+  .case-view__registry-field + .case-view__registry-field {
+    margin-top: 1.4rem;
+  }
+
+  /* Field labels on the run-underline tier (9%), so CONTRACT and a run label
+     read as the same rank of mark across the gutter. */
+  .case-view__registry-field-label {
+    margin: 0 0 0.5rem;
+    padding-top: 0.8rem;
+    border-top-color: rgb(255 255 255 / 9%);
+    color: rgb(255 255 255 / 62%);
+    font-size: 0.58rem;
+    letter-spacing: 0.14em;
+    opacity: 1;
+  }
+
+  .case-view__registry-field-body {
+    max-width: 46ch;
+    color: rgb(255 255 255 / 70%);
+    font-size: 0.9rem;
+  }
+}

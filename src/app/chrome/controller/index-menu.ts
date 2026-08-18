@@ -214,10 +214,10 @@ export function startIndexMenu(targets: IndexMenuTargets): IndexMenuHandle {
   try {
     menuField = startMenuField(indexOverlay);
     indexReveal = createIndexReveal(index, reducedMotion);
-    for (const label of [
-      ...document.querySelectorAll<HTMLElement>(".site-index__nav a > span:last-child"),
-      ...document.querySelectorAll<HTMLElement>(".site-footer__actions a > span:first-child"),
-    ]) {
+    // The footer action labels roll too, but ending-footer owns that binding:
+    // their reveal decode writes the same textContent, and one owner sequences
+    // the two draws (2026-08-18).
+    for (const label of document.querySelectorAll<HTMLElement>(".site-index__nav a > span:last-child")) {
       glyphRolls.push(bindGlyphRoll(label, reducedMotion));
     }
     indexToggle.addEventListener("click", onIndexToggleClick);

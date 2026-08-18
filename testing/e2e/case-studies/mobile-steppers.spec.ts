@@ -97,7 +97,18 @@ test.describe("mobile bay steppers", () => {
       }
     });
     const next = page.locator("#case-registry-next");
-    for (let entry = 2; entry <= 7; entry += 1) {
+    // The switch is ink alone (2026-08-17, the wipe became a fade): sampled
+    // right off the dispatch — inside the 300ms fade — the panel may carry
+    // neither a clip nor a transform, the two mechanisms every travelling
+    // reveal here ever rode. Post-fade both stay `none`, so the sample cannot
+    // race the clock; pre-fix the --print-y clip made it an inset either way.
+    await next.click();
+    expect(await page.locator("#case-registry-fields").evaluate((panel) => {
+      const style = getComputedStyle(panel);
+      return `${style.clipPath} ${style.transform}`;
+    })).toBe("none none");
+    await expect(page.locator("#case-registry-position")).toHaveText("02 / 31");
+    for (let entry = 3; entry <= 7; entry += 1) {
       await next.click();
       await expect(page.locator("#case-registry-position")).toHaveText(
         `${String(entry).padStart(2, "0")} / 31`,
@@ -105,7 +116,7 @@ test.describe("mobile bay steppers", () => {
     }
     const chips = page.locator("#case-registry-list [data-registry-row]");
     await expect(chips.nth(6)).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator("#case-registry-locus")).toContainText("react-design-patterns");
+    await expect(page.locator("#case-registry-name")).toHaveText("react-design-patterns");
     await expect(page.locator("#case-registry-status")).toHaveText(
       "Entry 7 of 31: react-design-patterns",
     );
@@ -138,12 +149,43 @@ test.describe("mobile bay steppers", () => {
     expect(layout.sw).toBe(layout.cw);
   });
 
+  test("selecting a chip by touch never scrambles the label under the finger", async ({ page }) => {
+    await page.goto("/?project=agent-skills");
+    await waitForExperience(page);
+    const chip = page.locator("#case-registry-list [data-registry-row]").nth(2);
+    // Sampling is armed by the touch itself and outlives it: the label settles
+    // back on its resting text ~220ms after a scramble starts, so any read
+    // taken once the gesture has returned finds a clean chip either way.
+    await chip.evaluate((row) => {
+      const label = row.querySelector(".case-view__registry-loc");
+      const resting = label?.textContent ?? "";
+      row.dataset.drift = "";
+      row.addEventListener("pointerenter", () => {
+        const started = performance.now();
+        row.dataset.sampling = "true";
+        const sample = (): void => {
+          const text = label?.textContent ?? "";
+          if (text !== resting && row.dataset.drift === "") row.dataset.drift = text;
+          if (performance.now() - started < 600) requestAnimationFrame(sample);
+          else row.dataset.sampling = "false";
+        };
+        requestAnimationFrame(sample);
+      });
+    });
+
+    await chip.tap();
+    await expect(chip).toHaveAttribute("aria-selected", "true");
+    await expect(chip).toHaveAttribute("data-sampling", "false");
+    await expect(chip).toHaveAttribute("data-drift", "");
+  });
+
   test("reduced motion first frame is stable", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/?project=diffgazer");
     await waitForExperience(page);
 
     const readRegistry = () => page.evaluate(() => ({
+      name: document.getElementById("case-registry-name")?.textContent ?? "",
       locus: document.getElementById("case-registry-locus")?.textContent ?? "",
       fields: document.getElementById("case-registry-fields")?.textContent ?? "",
     }));
@@ -151,7 +193,7 @@ test.describe("mobile bay steppers", () => {
     await page.locator("#case-registry-list [data-registry-row]").nth(1).click();
     const registryEarly = await readRegistry();
     await expect.poll(readRegistry, { timeout: 500 }).toEqual(registryEarly);
-    expect(registryEarly.locus).toContain("Guardian");
+    expect(registryEarly.name).toBe("Guardian");
 
     await page.goto("/?project=splitbrief");
     await waitForExperience(page);

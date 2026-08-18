@@ -10,7 +10,7 @@
   display: flex;
   gap: 0.7rem;
   align-items: center;
-  min-height: 2.75rem;
+  min-height: var(--touch-target);
   list-style: none;
   cursor: pointer;
 }
@@ -192,10 +192,11 @@ html[data-index-open="true"] #experience-canvas {
   --row: 3;
 }
 
-/* Each row's hairline is drawn by that row's decode: it starts with the
-   label, grows linearly at the decode's per-character pace (schedule
-   published by createIndexReveal), and completes as the last character
-   resolves. */
+/* Each row's hairline develops with that row's decode: it starts with the
+   label, fades up over the decode's full run (schedule published by
+   createIndexReveal), and is fully present as the last character resolves.
+   A fade, not a draw — entrance lines never travel (2026-08-18 ink-only
+   reveals: no travelling lines; only the hover grammar below may slide). */
 .site-index__nav a::after {
   content: "";
   position: absolute;
@@ -204,7 +205,6 @@ html[data-index-open="true"] #experience-canvas {
   left: 0;
   height: 1px;
   background: rgb(255 255 255 / 0.22);
-  transform-origin: left;
   animation: index-rule-in var(--decode-run, 240ms) linear both;
   animation-delay: var(--decode-start, calc(360ms + var(--row) * 70ms));
 }
@@ -228,8 +228,10 @@ html[data-index-open="true"] #experience-canvas {
   transform: scaleX(1);
 }
 
-/* On open the bar must not precede its row: it sweeps in only once the row's
-   decode has resolved (hairline complete), same grammar as the hover slide. */
+/* On open the bar must not precede its row: it surfaces only once the row's
+   decode has resolved (hairline complete). The entrance is a fade covering the
+   whole row at once (2026-08-18 ink-only reveals: no wipes on entrances)
+   — the slide stays the hover grammar's alone. */
 .site-index__nav a[aria-current="location"]::before {
   animation: index-bar-in 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   animation-delay: calc(var(--decode-start, 360ms) + var(--decode-run, 240ms));
@@ -344,15 +346,12 @@ html[data-index-open="true"] #experience-canvas {
 
 @keyframes index-rule-in {
   from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
+    opacity: 0;
   }
 }
 
 @keyframes index-bar-in {
   from {
-    transform: scaleX(0);
+    opacity: 0;
   }
 }

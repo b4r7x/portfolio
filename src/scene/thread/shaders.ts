@@ -251,6 +251,7 @@ const legacyPointFragmentShader = /* glsl */ `
   uniform sampler2D uAtlas;
   uniform float uPoints;
   uniform float uGlyphs;
+  uniform float uCircleSpread;
   uniform float uForeground;
   uniform float uDissolve;
   in float vRank;
@@ -274,7 +275,17 @@ const legacyPointFragmentShader = /* glsl */ `
   void main() {
     if (vRank > uPoints || vRank < uDissolve) discard;
     vec2 pointUv = vec2(gl_PointCoord.x, gl_PointCoord.y);
-    float circle = 1.0 - smoothstep(0.28, 0.5, length(pointUv - 0.5));
+    // The MARK is sized inside the sprite, never by gl_PointSize (2026-08-17):
+    // a glyph sprite has to stay large enough to read its character, while the
+    // circle sprite only has to read as one dot among many. Scaling the sprite
+    // would move both together; scaling the disc's radii moves only the dot,
+    // so the two marks can carry different sizes off one point cloud.
+    // uCircleSpread is 1 everywhere the object is drawn at full footprint.
+    float circle = 1.0 - smoothstep(
+      0.28 * uCircleSpread,
+      0.5 * uCircleSpread,
+      length(pointUv - 0.5)
+    );
     float glyph = mix(
       glyphAlpha(vGlyphFrom, pointUv),
       glyphAlpha(vGlyphTo, pointUv),

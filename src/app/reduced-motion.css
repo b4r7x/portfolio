@@ -45,6 +45,14 @@
     opacity: 1;
   }
 
+  /* The pin above holds the cue at rest instead of fading it out on scroll,
+     which also held it over the ending's now-transparent footer rows. Both
+     attributes, so the hide outranks that pin (same shape as the case-open
+     rule in chrome/header.css). */
+  html[data-experience-ready="true"][data-ending-visible="true"] .scroll-cue {
+    opacity: 0;
+  }
+
   .loader i,
   .scroll-cue i,
   .hero-instrument__status::after,
@@ -56,11 +64,6 @@
      data-intro-state="settled"), so the mobile staged entrance never runs. */
   .hero-copy > * {
     transition: none;
-  }
-
-  .glyph-title__glyph {
-    transform: none !important;
-    will-change: auto;
   }
 
   #experience-canvas,
@@ -75,10 +78,18 @@
   .case-view__map-node-ring,
   .case-view__map-node-index,
   .case-view__map-node-name,
-  .case-view__registry-row,
+  .case-view__step,
+  .case-view__step::after,
+  .case-view__step-num,
+  .case-view__step-key,
+  .case-view__registry-plate,
+  .case-view__rail-tick,
+  .case-view__rail-tick::after,
   .case-view__next-link,
   .case-view__next-mark,
-  .site-footer__actions a {
+  .site-footer__actions a,
+  .site-footer__actions a::before,
+  .site-footer__actions a > span:last-child {
     transition: none;
   }
 
@@ -88,9 +99,13 @@
     transition: none;
   }
 
-  /* No leader march; the "+" staged marker still appears, instantly. */
-  .work-directory a.is-active .work-directory__leader {
-    animation: none;
+  /* The row and character entrances are pure functions of --beat, and the
+     scrub is stopped under reduce (app/work/beat-scrub.ts), so the var fallback
+     already resolves every one of them to 1. Only the blur has a cost that
+     survives a resolved value — a non-none filter keeps its render surface —
+     so it is dropped outright. */
+  .work-heading__char {
+    filter: none;
   }
 
   .work-directory__index::before {
@@ -102,19 +117,38 @@
     transition: none;
   }
 
-  /* The root rail's case-open fade becomes an instant yield — the rail leaves
-     with the same hard cut the rest of the reduced-motion case open uses
-     (2026-08-06). The selector mirrors document.css's owner exactly so the
-     override is an order win, not a specificity bump. */
-  html[data-case-open="true"] .scroll-rail--root {
+  /* The station tick teleports and the rail arrives composed. Both entry ink
+     swaps join it here — the row's own and the active ordinal's inversion, and
+     this file already stops the equivalent hover swaps on
+     .site-footer__actions a and .site-index__nav a::before — and so do the two
+     marks the compact rest state animates: the label's wipe and the active
+     stop's plate both land at their end state on the first frame. */
+  .section-rail,
+  .section-rail__tick,
+  .section-rail__entry,
+  .section-rail__entry > span:first-child,
+  .section-rail__entry > span:first-child::before,
+  .section-rail__entry > span:last-child {
     transition: none;
   }
 
-  .case-view__step:hover,
-  .case-view__step:focus-visible,
-  .case-view__step[aria-selected="true"],
-  .case-view__registry-row[aria-selected="true"] {
-    padding-left: 0;
+  /* The rail's modal yield becomes an instant one — it leaves with the same
+     hard cut the rest of the reduced-motion case open uses (2026-08-06). The
+     selector mirrors section-rail.css's owner exactly so the override is an
+     order win, not a specificity bump. */
+  html[data-case-open="true"] .section-rail,
+  html[data-index-open="true"] .section-rail {
+    transition: none;
+  }
+
+  /* Under reduced motion a press is a colour swap, never a structural nudge.
+     These rows rest at 0.2rem, so the indent is pinned to that rest value
+     rather than zeroed. The plate still arrives — it is the state, not the
+     motion — but it lands whole on the first frame (transition pinned above). */
+  .site-footer__actions a:hover,
+  .site-footer__actions a:focus-visible,
+  .site-footer__actions a:active {
+    padding-left: 0.2rem;
   }
 
   .site-index__overlay,

@@ -235,7 +235,16 @@ export class WebGLCopy {
     const journeyNodes = Array.from(
       document.querySelectorAll<HTMLElement>("[data-journey]"),
     );
-    const uniqueElements = new Set(elements);
+    // Only rendered elements become entries (2026-08-18). An element the
+    // current profile display:nones (the work readout under 52rem) has no box
+    // to mask, and its innerText falls back to raw textContent — the leading
+    // source-formatting newline walked troika's fallback resolver into the
+    // vendored latin bucket, whose woff is not on disk, and a font that fails
+    // to parse never completes sync: every 390-wide load hung until the sync
+    // budget aborted it. The rendered set is a profile, so the preparation
+    // rebuilds this copy when the viewport crosses the 52rem seam.
+    const uniqueElements = Array.from(new Set(elements))
+      .filter((element) => element.getClientRects().length > 0);
     this.entries = Array.from(uniqueElements, (element) =>
       createEntry(scene, element, journeyNodes),
     );

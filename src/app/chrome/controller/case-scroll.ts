@@ -74,7 +74,7 @@ export function startCaseScroll(targets: CaseScrollTargets): CaseScrollHandle {
   };
   const syncStripRails = (): void => stripOwners.forEach(({ sync }) => sync());
   try {
-    caseRail = createScrollRail(caseView, "case", {
+    caseRail = createScrollRail(caseView, {
       getScroll: () => caseView.scrollTop,
       getLimit: () => caseView.scrollHeight - caseView.clientHeight,
       getHeight: () => caseView.clientHeight,

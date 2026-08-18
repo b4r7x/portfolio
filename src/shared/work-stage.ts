@@ -33,8 +33,10 @@ type WorkStageGeometry = {
 // container is barely taller than one viewport per article).
 const MIN_TRAVEL_PX = 96;
 // Directory rows and case close/handoff land a third into the beat's slice:
-// title and lede resolved, facts still arriving under the scrub.
-const LANDING_FRACTION = 0.35;
+// title and lede resolved, facts still arriving under the scrub. The chrome's
+// chapter-pin and static-fallback landings (app/chrome/controller/
+// journey-state.ts) rest on the same dial, a third into their sticky travel.
+export const LANDING_FRACTION = 0.35;
 // Breathing seam between the tallest copy stack and the mobile band (1.5rem).
 const BAND_SEAM_PX = 24;
 

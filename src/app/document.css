@@ -2,6 +2,12 @@
   --page-bg: rgb(0 0 0);
   --page-fg: rgb(255 255 255);
   --edge: clamp(1.25rem, 4vw, 4rem);
+  /* The section rail's own box and the column the page reserves for it. The
+     gutter is wider than the rail so the right-anchored work cards clear the
+     labels instead of running under them; ≤52rem collapses both (the ladder
+     fits inside --edge and reserves nothing). */
+  --section-rail-width: 8rem;
+  --section-rail-gutter: 9.5rem;
   /* --footer-floor is the design minimum; --footer-reveal is overwritten at
      runtime with the footer's measured height so the reserved margin under
      main and the fixed footer can never disagree (no clipped footer top). */
@@ -24,6 +30,9 @@
      --motion-structural. Interactive elements must not invent other timings. */
   --motion-ink: 160ms ease;
   --motion-structural: 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  /* The 44px floor every coarse-pointer target keeps, site-wide: one number,
+     so no owner has to cite another's rule to keep it. */
+  --touch-target: 2.75rem;
   color: var(--page-fg);
   background: var(--page-bg);
   font-family: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
@@ -66,9 +75,14 @@ html.lenis.lenis-smooth [data-lenis-prevent] {
   overscroll-behavior: contain;
 }
 
-/* The diff gutter rail (site-chrome.ts) replaces the native scrollbars; the
-   class lands synchronously in bootstrap so the swap never reflows. No-JS
-   keeps the native bars styled by the standard properties above. */
+/* Native scrollbars go wherever the chrome carries its own position voice:
+   the diff gutter rail on the case surfaces, and on the root document the
+   section rail's nine stops plus the header readout. The root therefore
+   carries no continuous thumb at all — the quantised stops are the whole
+   affordance, which is the cost of keeping one voice in the right gutter
+   instead of two. The class lands synchronously in bootstrap so the swap
+   never reflows; no-JS keeps the native bars styled by the standard
+   properties above. */
 html.has-rail {
   scrollbar-width: none;
 }
@@ -106,8 +120,8 @@ html.has-rail .case-view__registry-list::-webkit-scrollbar {
   --rail-inset: 2px;
 
   position: fixed;
+  z-index: 4;
   inset: 0 0 0 auto;
-  z-index: 12;
   width: 14px;
   color: #fff;
   mix-blend-mode: difference;
@@ -182,24 +196,8 @@ html.has-rail .case-view__registry-list::-webkit-scrollbar {
   }
 }
 
-/* The root rail yields to the case variant (white on #050505 — difference is
-   a no-op there) while a case is open. Layered exit (2026-08-06): a 0.3s fade
-   with the rest of the page chrome instead of a display hard cut; the delayed
-   visibility flip keeps the faded rail out of hit testing. */
-html[data-case-open="true"] .scroll-rail--root {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.3s cubic-bezier(0.45, 0, 0.55, 1), visibility 0s 0.3s;
-}
-
-.scroll-rail--case {
-  z-index: 4;
-}
-
-/* Every rail thumb is the same pure-white difference ink (N2): on the case
-   rails' near-black ground the blend is a near no-op, on the root document it
-   inverts per-pixel through the paper scenes. No color on rails. */
+/* The rail thumb is pure-white difference ink (N2): on the case view's
+   near-black ground the blend is a near no-op. No color on rails. */
 
 a {
   color: inherit;

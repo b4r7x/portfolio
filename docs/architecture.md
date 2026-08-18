@@ -43,11 +43,14 @@ src/app/chrome/controller.test.ts
 src/app/chrome/controller.ts
 src/app/chrome/controller/atomicity.test.ts
 src/app/chrome/controller/case-scroll.ts
+src/app/chrome/controller/ending-footer.test.ts
 src/app/chrome/controller/ending-footer.ts
 src/app/chrome/controller/hash-navigation.ts
 src/app/chrome/controller/index-menu.ts
 src/app/chrome/controller/journey-state.ts
 src/app/chrome/controller/progress.ts
+src/app/chrome/controller/section-rail.test.ts
+src/app/chrome/controller/section-rail.ts
 src/app/chrome/header.css
 src/app/chrome/index-reveal.test.ts
 src/app/chrome/index-reveal.ts
@@ -55,6 +58,7 @@ src/app/chrome/index.css
 src/app/chrome/menu-field.test.ts
 src/app/chrome/menu-field.ts
 src/app/chrome/scroll-rail.ts
+src/app/chrome/section-rail.css
 src/app/chrome/status-decode.ts
 src/app/chrome/style.css
 src/app/document.css
@@ -79,12 +83,16 @@ src/app/work/beat-scrub.ts
 src/app/work/controller.ts
 src/app/work/directory.test.ts
 src/app/work/directory.ts
+src/app/work/heading.ts
 src/app/work/project-card.ts
 src/bootstrap.ts
 src/bootstrap/baseline.ts
 src/bootstrap/case-loader.ts
 src/bootstrap/fallback.ts
 src/cases/content/controller.ts
+src/cases/content/rail.test.ts
+src/cases/content/rail.ts
+src/cases/content/registry.test.ts
 src/cases/content/registry.ts
 src/cases/content/system-steps.ts
 src/cases/controller.ts
@@ -144,6 +152,7 @@ src/cases/style/responsive.css
 src/cases/style/shell.css
 src/cases/style/shell/frame.css
 src/cases/style/shell/hero.css
+src/cases/style/shell/rail.css
 src/cases/style/shutter.css
 src/cases/style/system.css
 src/cases/transition.ts
@@ -152,6 +161,7 @@ src/cases/transition/blades.ts
 src/cases/transition/close.ts
 src/cases/transition/flight.ts
 src/cases/transition/open.ts
+src/cases/transition/press.ts
 src/cases/transition/request.ts
 src/cases/transition/shutter.ts
 src/scene/ambient-field.test.ts
@@ -238,6 +248,7 @@ src/scene/thread/organism/geometry-bounds.ts
 src/scene/thread/organism/material-transition.ts
 src/scene/thread/organism/mobile-docking.test.ts
 src/scene/thread/organism/mobile-docking.ts
+src/scene/thread/organism/placement.test.ts
 src/scene/thread/organism/placement.ts
 src/scene/thread/organism/pose-resolver.ts
 src/scene/thread/organism/presentation.ts
@@ -288,6 +299,7 @@ testing/e2e/case-studies/handoff.spec.ts
 testing/e2e/case-studies/media-history.spec.ts
 testing/e2e/case-studies/mobile-steppers.spec.ts
 testing/e2e/case-studies/navigation.spec.ts
+testing/e2e/case-studies/rail.spec.ts
 testing/e2e/case-studies/scene-motion.spec.ts
 testing/e2e/chrome-interactions.spec.ts
 testing/e2e/ending/footer-accessibility.spec.ts
@@ -311,6 +323,7 @@ testing/e2e/glyph-contour/pixels.spec.ts
 testing/e2e/glyph-contour/resources.spec.ts
 testing/e2e/helpers/experience.ts
 testing/e2e/helpers/glyph-contour.ts
+testing/e2e/helpers/screenshot.ts
 testing/e2e/hero-intro.spec.ts
 testing/e2e/index-closing-frame.png
 testing/e2e/mobile-machine/canvas-ink.ts
@@ -409,7 +422,7 @@ This is a closed application-local allowlist, not a reusable library promise. A 
 | --- | --- |
 | bootstrap | Pagehide/pageshow/fallback listeners, watchdog, two startup RAFs, then page-scroll, work, chrome, cases and resolved-scene aggregates. |
 | CaseController | Route/focus/open-close transaction; transition, content, media, handoff, enhancement and input; both token-guarded restoration RAFs. |
-| case content | Hunk/orientation/terminus observers and decodes; transferred system-steps then registry, exactly once. |
+| case content | Hunk/orientation observers, the rail-arrival terminus latch, and decodes; transferred system-steps then registry, exactly once. |
 | case transition | The single open/close/handoff-arrival GSAP timeline and operation token. |
 | optional case enhancement | Media observer, paper-edge listeners, ambient, drain, and exclusive media-develop handle with its ResizeObserver and pointer listeners. |
 | case media | Native video/audio listeners, playback, timers, RAF and system-map DOM only; no media-develop or fine-pointer-policy ownership. |

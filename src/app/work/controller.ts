@@ -9,6 +9,7 @@ import {
 } from "../../shared/work-stage";
 import { createBeatScrub } from "./beat-scrub";
 import { createWorkDirectory, type WorkReadout } from "./directory";
+import { splitWorkHeading } from "./heading";
 import { renderProjectCard } from "./project-card";
 
 type ElementBaseline = {
@@ -68,11 +69,15 @@ export function startWorkIndex(): { dispose(): void } {
   const index = requiredElement("project-index");
   const directory = requiredElement("work-directory");
   const intro = index.querySelector<HTMLElement>(".work-intro");
+  // Presentational: the heading split is skipped rather than fatal when the
+  // markup lacks the title, so it never becomes a new boot dependency.
+  const title = index.querySelector<HTMLElement>("h2#work-title");
   const indexChildren = Array.from(index.childNodes);
   const directoryChildren = Array.from(directory.childNodes);
   const readout = findReadout();
   const ownedBaselines = [
     ...(intro === null ? [] : [captureElement(intro)]),
+    ...(title === null ? [] : [captureElement(title, true)]),
     ...(readout === null ? [] : [
       captureElement(readout.root),
       ...readout.glyphs.map((glyphs) => captureElement(glyphs, true)),
@@ -88,6 +93,7 @@ export function startWorkIndex(): { dispose(): void } {
   const layers = intro === null ? articles : [intro, ...articles];
   directory.replaceChildren(bar, ...cards.map(({ directoryLink }) => directoryLink));
   index.replaceChildren(...layers);
+  if (title !== null) splitWorkHeading(title);
 
   const onDirectoryClick = (event: MouseEvent): void => {
     if (!isUnmodifiedPrimaryClick(event)) return;
@@ -137,6 +143,12 @@ export function startWorkIndex(): { dispose(): void } {
   const beatScrub = createBeatScrub(
     layers,
     window.matchMedia("(prefers-reduced-motion: reduce)"),
+    // The intro's beat is the directory's entrance clock: the rows' mono
+    // columns decode on the same scroll thresholds their opacity ramp rides
+    // (2026-08-18 ink-only reveals — decode over translate).
+    (root, value) => {
+      if (root === intro) workDirectory.enterAt(value);
+    },
   );
   // A live WebGL context loss switches the root to "fallback" and drops the
   // pinned-stage grid without emitting a resize. Remeasuring reads the now
