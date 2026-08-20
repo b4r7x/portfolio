@@ -15,6 +15,8 @@ const MACHINE_REFERENCE_STATES: ReadonlyMap<number, { kind: MachineKind; focused
     // labels) — the fig.01 case instrument.
     [11, { kind: "constellation", focused: false }],
     [12, { kind: "constellation", focused: true }],
+    [13, { kind: "sedno", focused: false }],
+    [14, { kind: "sedno", focused: true }],
   ]);
 
 export function machineForState(state: number): { kind: MachineKind; focused: boolean } | undefined {

@@ -114,7 +114,7 @@ test("the work directory reads as a four-column index", async ({ page }) => {
   await landOnWorkIntro(page);
 
   const rows = page.locator("[data-directory-project]");
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(5);
 
   // The mono columns arrive through the entrance decode (directory.ts
   // enterAt), so right after landing a status can still be mid-scramble.
@@ -125,6 +125,7 @@ test("the work directory reads as a four-column index", async ({ page }) => {
     "ongoing / work in progress",
     "2026 / open source",
     "2026 / open source",
+    "2026 / open source, v0.1",
   ]);
 
   const composition = await page.evaluate(() => {
@@ -159,6 +160,7 @@ test("the work directory reads as a four-column index", async ({ page }) => {
   });
 
   expect(composition.map((row) => row.columns)).toEqual([
+    [1, 1, 1, 1],
     [1, 1, 1, 1],
     [1, 1, 1, 1],
     [1, 1, 1, 1],
@@ -199,7 +201,7 @@ test("every directory row keeps a leader at the narrow desktop widths", async ({
         };
       },
     ));
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(5);
     for (const row of rows) {
       expect(row.leaderWidth, `leader at ${width}px`).toBeGreaterThanOrEqual(8);
       expect(row.statusHeight, `status lines at ${width}px`).toBeLessThan(row.statusLine * 1.5);
@@ -302,7 +304,7 @@ test("mobile rows clear the touch floor and leave the machine its seat", async (
   await landOnWorkIntro(page);
 
   const rows = page.locator("[data-directory-project]");
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(5);
   for (const row of await rows.all()) {
     const box = await row.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);

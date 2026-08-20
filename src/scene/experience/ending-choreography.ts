@@ -43,7 +43,7 @@ export function resolveEndingChoreography(
   // inert, parked wherever the entry left it. Reloading a ?project= URL parks
   // it by scroll anchoring: the deferred work-stage layout grows under the
   // restored offset and the browser re-anchors it to the document end, which
-  // is where the late project beats sit (agent-skills, nuke-skills). The case
+  // is where the late project beats sit (agent-skills, nuke-skills, sedno). The case
   // then docked its machine into a page whose journey read the contact beat
   // and the resolve erased it — fig. 01 stayed empty for the whole visit
   // (2026-08-17). The deer ending is already excluded from a docked case

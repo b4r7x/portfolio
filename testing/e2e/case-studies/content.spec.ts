@@ -281,19 +281,19 @@ test("splitbrief renders a live system map and hides the findings registry", asy
   await expect(page.locator("#case-registry")).toBeHidden();
 });
 
-// 2026-08-10 (data refresh): nuke-skills 4.2 is 26 skills plus the
-// constitution — 27 registry rows, grouped into six runs.
+// 2026-08-20 (data refresh): nuke-skills 4.4 is 27 skills plus the
+// constitution — 28 registry rows, grouped into six runs.
 test("nuke-skills shows the skill registry and the install line", async ({ page }) => {
   await page.goto("/?project=nuke-skills");
   await waitForExperience(page);
 
-  await expect(page.locator("#case-registry-list [data-registry-row]")).toHaveCount(27);
+  await expect(page.locator("#case-registry-list [data-registry-row]")).toHaveCount(28);
   await expect(page.locator("#case-registry-list [data-registry-group]")).toHaveText([
-    "PIPELINE · 06", "LOOP · 09", "DOCTRINE · 06", "DAILY · 03", "HELPER · 02", "CORE · 01",
+    "PIPELINE · 07", "LOOP · 09", "DOCTRINE · 06", "DAILY · 03", "HELPER · 02", "CORE · 01",
   ]);
   await expect(page.locator(".case-view__install-code")).toHaveText("npx skills add b4r7x/nuke-skills");
 
-  // Selection is ink, not structure: the plate fades in place, so on a 27-row
+  // Selection is ink, not structure: the plate fades in place, so on a 28-row
   // ledger the eye lands on the row the reader chose instead of on a travelling
   // edge. The untransformed plate is that claim — a wipe would rest the dark
   // plates at a scaled matrix, so reading transform beside opacity on both a
@@ -415,14 +415,14 @@ test.describe("registry rhythm on a coarse pointer", () => {
 });
 
 // 2026-07-15 (constellation integration): agent-skills joined as project 03.
-// The work directory grows to four rows and its case carries the full
+// The work directory grows to four rows (five since sedno, 2026-08-20) and its case carries the full
 // skill registry with its own install line.
 // 2026-07-16 (data refresh): the repo is 31 skills — nuke-audit/nuke-fix
 // moved out to nuke-skills, so the registry count drops from 33 to 31.
 test("agent-skills is project 03 with the 31-skill registry", async ({ page }) => {
   await page.goto("/");
   await waitForExperience(page);
-  await expect(page.locator("[data-directory-project]")).toHaveCount(4);
+  await expect(page.locator("[data-directory-project]")).toHaveCount(5);
   await expect(page.locator("[data-directory-project]").nth(2)).toHaveAttribute(
     "data-directory-project",
     "agent-skills",

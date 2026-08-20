@@ -191,6 +191,30 @@ const REFERENCE_STATES = [
     inverted: false,
     material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
   },
+  {
+    x: 2.2,
+    y: 0.05,
+    scale: 0.9,
+    rotationX: -0.05,
+    rotationY: 0.1,
+    rotationZ: 0,
+    cameraZ: 10.6,
+    cameraFov: 33,
+    inverted: true,
+    material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
+  },
+  {
+    x: 2.72,
+    y: 1.55,
+    scale: 0.42,
+    rotationX: -0.04,
+    rotationY: 0.05,
+    rotationZ: 0,
+    cameraZ: 13,
+    cameraFov: 33,
+    inverted: false,
+    material: { surface: 0, wire: 0, points: 1, glyphs: 1, dissolve: 0 },
+  },
 ] as const satisfies readonly ThreadState[];
 
 export const STATES = expandVisualStateValues(
@@ -245,6 +269,7 @@ export const VISUAL_KIND_STATES = {
   relay: VISUAL_MANIFEST.statesForKind("relay"),
   reactor: VISUAL_MANIFEST.statesForKind("reactor"),
   constellation: VISUAL_MANIFEST.statesForKind("constellation"),
+  sedno: VISUAL_MANIFEST.statesForKind("sedno"),
 } satisfies Readonly<Record<ProjectVisualKind, readonly number[]>>;
 
 export const REACTOR_JOURNEY_STATES = PROJECTS.flatMap((project, projectIndex) => (

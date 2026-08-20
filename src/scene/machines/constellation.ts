@@ -10,7 +10,7 @@ import {
 
 const TAU = Math.PI * 2;
 
-// The four project machines, sampled as pure functions on the organism's
+// The five project machines, sampled as pure functions on the organism's
 // 48-strand x 128-sample grid. Each sample is one screen-aligned glyph quad:
 // position, point-size class, ink shade, a flow lane for scroll/time drift,
 // and the character itself. The same function feeds the position texture and

@@ -53,7 +53,7 @@ test("handoff swaps destination content", async ({ page }) => {
   await page.locator(".case-view__next-link").click();
   await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe("nuke-skills");
   await expect(page.locator("#case-title")).toHaveText("nuke-skills");
-  await expect(page.locator("#case-registry-list [data-registry-row]")).toHaveCount(27);
+  await expect(page.locator("#case-registry-list [data-registry-row]")).toHaveCount(28);
   await expect(page.locator(".case-view__install-code")).toHaveText("npx skills add b4r7x/nuke-skills");
 });
 

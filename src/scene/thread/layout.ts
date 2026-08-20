@@ -15,6 +15,7 @@ const JOURNEY_REFERENCE_STATE = {
   relay: 5,
   reactor: 6,
   constellation: 11,
+  sedno: 13,
 } as const satisfies Readonly<Record<ProjectVisualKind, number>>;
 
 const CASE_REFERENCE_STATE = {
@@ -22,25 +23,27 @@ const CASE_REFERENCE_STATE = {
   relay: 9,
   reactor: 10,
   constellation: 12,
+  sedno: 14,
 } as const satisfies Readonly<Record<ProjectVisualKind, number>>;
 
 const CONTACT_REFERENCE_STATE = 7;
 // REFERENCE_MOBILE_SCALES/Y_OFFSETS are indexed by visual state and act only as
 // the no-DOM fallback used while a section's reserved band is unmeasurable (SSR
 // or mid-boot). On mobile the live organism measures each band and seats the
-// machine against it: journey machine rows (4/5/6/11) are supplied by
-// journeyMobilePose, case rows (8/9/10/12) by caseMobilePose, and work index
+// machine against it: journey machine rows (4/5/6/11/13) are supplied by
+// journeyMobilePose, case rows (8/9/10/12/14) by caseMobilePose, and work index
 // (state 3) is seated a measured gap (WORK_INDEX_BAND_GAP_PX) under the live
 // directory rect. Keep every row: the indices are shared across the journey,
 // contact, and case states.
-const REFERENCE_MOBILE_SCALES = [0.84, 0.52, 0.52, 1.15, 0.44, 0.36, 0.48, 0.8, 0.52, 0.4, 0.5, 0.38, 0.42] as const;
-const REFERENCE_MOBILE_Y_OFFSETS = [0, -1.55, -1.82, -3.32, -1.72, -2, -2.1, 0, 0, 0, 0, -2, 0] as const;
+const REFERENCE_MOBILE_SCALES = [0.84, 0.52, 0.52, 1.15, 0.44, 0.36, 0.48, 0.8, 0.52, 0.4, 0.5, 0.38, 0.42, 0.38, 0.42] as const;
+const REFERENCE_MOBILE_Y_OFFSETS = [0, -1.55, -1.82, -3.32, -1.72, -2, -2.1, 0, 0, 0, 0, -2, 0, -2, 0] as const;
 const BASE_TRANSITION_STRENGTHS = [0.34, 1, 0.72] as const;
-// The two reactor-adjacent segments -- arrival at the reactor (4th project
-// entry) and the closing reactor -> contact segment -- run their wire/point
-// bridge at reduced strength so the metamorphosis stays legible while the
-// section's copy and actions are on screen.
-const PROJECT_TRANSITION_STRENGTHS = [0.82, 0.9, 0.76, 0.62] as const;
+// The reactor-adjacent segments -- arrival at the reactor (4th project
+// entry), the reactor -> spine hand-off, and the closing spine -> contact
+// segment -- run their wire/point bridge at reduced strength so the
+// metamorphosis stays legible while the section's copy and actions are on
+// screen.
+const PROJECT_TRANSITION_STRENGTHS = [0.82, 0.9, 0.76, 0.62, 0.68] as const;
 const CONTACT_TRANSITION_STRENGTH = 0.62;
 
 type VisualStateLayout = {
@@ -143,6 +146,7 @@ export function createVisualStateManifest(
     relay: [],
     reactor: [],
     constellation: [],
+    sedno: [],
   };
 
   projects.forEach((project, projectIndex) => {

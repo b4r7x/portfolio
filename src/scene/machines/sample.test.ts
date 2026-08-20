@@ -13,6 +13,7 @@ const MACHINE_KINDS = [
   "relay",
   "reactor",
   "constellation",
+  "sedno",
 ] as const satisfies readonly MachineKind[];
 
 const RECORDS_BY_KIND = {
@@ -47,6 +48,14 @@ const RECORDS_BY_KIND = {
     [true, 0, 0, { x: -2.55, y: 0.35, z: 0.06, size: 1.56, shade: 1, flow: 0, glyph: "#" }],
     [true, 23, 63, { x: 2.766223995955339, y: -0.9255879029294547, z: 0, size: 0.4, shade: 0, flow: 0, glyph: "." }],
     [true, 47, 127, { x: 2.942199622058728, y: 0.49291548975827687, z: 0, size: 0.4, shade: 0, flow: 0, glyph: "." }],
+  ],
+  sedno: [
+    [false, 0, 0, { x: 0, y: 2.7, z: 0, size: 0.78, shade: 0.62, flow: 0, glyph: "|" }],
+    [false, 23, 63, { x: 0.9, y: -1.55, z: 0, size: 0.4, shade: 0, flow: 0, glyph: "." }],
+    [false, 47, 127, { x: 1.43813072796911, y: 1.4995794504182411, z: 0, size: 0.4, shade: 0, flow: 0, glyph: "." }],
+    [true, 0, 0, { x: 0, y: 2.7, z: 0, size: 0.78, shade: 0.62, flow: 0, glyph: "|" }],
+    [true, 23, 63, { x: 0.9, y: -1.55, z: 0, size: 0.4, shade: 0, flow: 0, glyph: "." }],
+    [true, 47, 127, { x: 1.43813072796911, y: 1.4995794504182411, z: 0, size: 0.4, shade: 0, flow: 0, glyph: "." }],
   ],
 } as const satisfies Readonly<Record<MachineKind, readonly SampleCase[]>>;
 

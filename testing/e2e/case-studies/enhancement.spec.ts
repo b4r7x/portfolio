@@ -290,7 +290,7 @@ async function settledFigFrameInk(page: Page): Promise<FigFrameReading> {
 test("the docked machine survives an inert landing parked at the ending", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1_440, height: 900 });
-  const slugs: readonly ProjectSlug[] = ["diffgazer", "splitbrief", "agent-skills", "nuke-skills"];
+  const slugs: readonly ProjectSlug[] = ["diffgazer", "splitbrief", "agent-skills", "nuke-skills", "sedno"];
   for (const slug of slugs) {
     await page.goto(`/?project=${slug}&diagnostics=glyph-contour`);
     await waitForSettledCase(page);
@@ -299,13 +299,13 @@ test("the docked machine survives an inert landing parked at the ending", async 
 
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     // The damped journey position is the settle gate, not the assertion: past
-    // the ending state start (7, `journeyNodes.length - 2`) plus its 0.62
+    // the ending state start (8, `journeyNodes.length - 2`) plus its 0.62
     // resolve window the dissolve that erased the machine was fully charged,
     // so the ink below is read on the frame the regression owned outright.
     await expect.poll(
       () => page.evaluate(() => window.__portfolioDiagnostics?.readOrganismPose().statePosition ?? 0),
       { timeout: 10_000 },
-    ).toBeGreaterThan(7.7);
+    ).toBeGreaterThan(8.7);
     // An empty frame reads 0.0005 — its four corner marks alone — against every
     // project's docked ink, so this separates the two by orders of magnitude.
     expect((await figFrameInk(page)).ink).toBeGreaterThan(docked.ink * 0.6);

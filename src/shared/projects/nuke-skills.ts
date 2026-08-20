@@ -14,10 +14,10 @@ export const nukeSkillsProject = {
       chromeMode: "ascii mark",
     },
     href: "https://github.com/b4r7x/nuke-skills",
-    intro: "Twenty-six agent skills and one constitution: a spec → exec → verify pipeline, self-contained loops for debugging, tests, prompts and performance, six disciplines that change how a session thinks and talks, and an everyday layer for the work nobody explicitly invokes. Every finding needs evidence and has to survive a skeptic pass.",
+    intro: "Twenty-seven agent skills and one constitution: a spec → exec → verify pipeline, self-contained loops for debugging, tests, prompts and performance, six disciplines that change how a session thinks and talks, and an everyday layer for the work nobody explicitly invokes. Every finding needs evidence and has to survive a skeptic pass.",
     why: "+ why: the bet — a cheap model following a strict protocol beats an expensive model working from intuition",
     facts: [
-      ["System", "26 skills plus an always-on constitution"],
+      ["System", "27 skills plus an always-on constitution"],
       ["Rule", "No confidence without traceable evidence"],
       ["Install", "npx skills add b4r7x/nuke-skills"],
     ],
@@ -29,7 +29,7 @@ export const nukeSkillsProject = {
     },
     registry: {
       kind: "skills",
-      eyebrow: "Registry / 26 skills, one constitution",
+      eyebrow: "Registry / 27 skills, one constitution",
       heading: "The kit.",
       caption: "Repository skills / one-line contracts",
       note: "npx skills add b4r7x/nuke-skills",
@@ -46,14 +46,14 @@ export const nukeSkillsProject = {
           head: "nuke-audit",
           title: "Convergent multi-round audit of a codebase or scope; emits a findings ledger and a phased fix spec, then stops.",
           locus: "read-only",
-          fields: [{ label: "Contract", body: "Inspects the scope across parallel auditors and returns a findings ledger plus a self-contained fix spec. Never edits source." }],
+          fields: [{ label: "Contract", body: "Four modes from micro to unlimited; charter auditors hunt, locality-batched skeptics refute, survivors enter the ledger and a self-contained fix spec. Never edits source." }],
         },
         {
           tag: "PIPELINE",
           head: "nuke-review",
-          title: "Reviews a diff, branch or PR plus its blast radius: charter auditors and a skeptic, verdict first.",
+          title: "Reviews a diff, branch or PR plus its blast radius: four charter auditors, skeptics batched by locality, verdict first.",
           locus: "read-only",
-          fields: [{ label: "Contract", body: "One-to-two waves produce a verdict-first report; when findings pile up they become a mini fix-spec. Never edits source." }],
+          fields: [{ label: "Contract", body: "One-to-two waves; skeptics take ≤20 candidates each and verdict every one separately; when findings pile up they become a mini fix-spec. Never edits source." }],
         },
         {
           tag: "PIPELINE",
@@ -74,7 +74,14 @@ export const nukeSkillsProject = {
           head: "nuke-verify",
           title: "Confirms a cheaper model's work against its stated intent, then repairs it.",
           locus: "writes",
-          fields: [{ label: "Contract", body: "Not just a review: it checks an implementation matches its intent and quality bar, and fixes it until clean." }],
+          fields: [{ label: "Contract", body: "Not just a review: intent may be a spec, a task or a plan folder's REQ list and Done-when lines; it checks the implementation against it and fixes until clean." }],
+        },
+        {
+          tag: "PIPELINE",
+          head: "nuke-plan",
+          title: "The human-led lane: interview, human-readable plan folder, second-vendor critique by hand, tickets you run yourself on cheap models.",
+          locus: "read-only",
+          fields: [{ label: "Contract", body: "Never executed by agents: 0–1 agents, never chains into nuke-exec. Closes by hand at VERIFIED, or nuke-verify takes the run_dir as intent." }],
         },
         {
           tag: "LOOP",
@@ -214,7 +221,7 @@ export const nukeSkillsProject = {
           head: "nuke-pilot",
           title: "Interactive conductor for multi-stage campaigns: interview, itinerary, staged execution.",
           locus: "router",
-          fields: [{ label: "Contract", body: "Interviews one decision at a time and drives the stage transitions. Composes ceremonies, never replaces them." }],
+          fields: [{ label: "Contract", body: "Interviews one decision at a time and drives the stage transitions — delegated waves or a hand-built plan → verify route. Composes ceremonies, never replaces them." }],
         },
         {
           tag: "CORE",
@@ -241,7 +248,7 @@ export const nukeSkillsProject = {
       {
         label: "03 / challenge",
         title: "Try to disprove each finding",
-        detail: "A skeptic checks every candidate independently. Rejected findings are recorded so later passes do not rediscover them.",
+        detail: "Skeptics, batched by file locality, try to refute each candidate separately. Rejected findings are recorded so later passes do not rediscover them.",
       },
       {
         label: "04 / verify",

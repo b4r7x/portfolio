@@ -128,10 +128,10 @@ describe("case registry rendering", () => {
     harness.handle.render(project("nuke-skills"));
 
     expect(shape(harness.list)).toEqual([
-      "PIPELINE · 06", 6, "LOOP · 09", 9, "DOCTRINE · 06", 6,
+      "PIPELINE · 07", 7, "LOOP · 09", 9, "DOCTRINE · 06", 6,
       "DAILY · 03", 3, "HELPER · 02", 2, "CORE · 01", 1,
     ]);
-    expect(rows(harness.list)).toHaveLength(27);
+    expect(rows(harness.list)).toHaveLength(28);
     harness.handle.dispose();
   });
 

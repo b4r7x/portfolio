@@ -211,7 +211,7 @@ describe("startSiteChrome", () => {
       ["#case-registry-list", registry],
     ]);
     const failure = new Error("journey measurement failed");
-    const journeyNodes = Array.from({ length: 9 }, (_, index) =>
+    const journeyNodes = Array.from({ length: 10 }, (_, index) =>
       new TestElement(undefined, index === 1 ? () => { throw failure; } : undefined));
     const observers: Array<{ disconnected: boolean }> = [];
     class TestObserver {
@@ -736,7 +736,7 @@ describe("startJourneyState", () => {
       scrollWindow.scrollY = Math.floor(landing ?? 0);
       expect(scrollWindow.scrollY).toBeGreaterThan(1_000 + 3_101 * 0.74);
       handle.updateFromScroll(null);
-      expect(section.textContent).toBe("01 / 08 about");
+      expect(section.textContent).toBe("01 / 09 about");
 
       handle.dispose();
     } finally {

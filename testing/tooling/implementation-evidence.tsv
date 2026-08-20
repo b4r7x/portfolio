@@ -2,7 +2,7 @@ id	status	evidence
 T-001	pass	test:testing/tooling/typescript-programs.test.ts > all maintained TypeScript programs participate in check
 T-002	pass	test:testing/tooling/suite-inventory.test.ts > keeps every phase-five baseline suite discoverable
 T-003	pass	test:testing/e2e/regressions/fallback.spec.ts > pre-split fallback baseline: index
-T-004	pass	test:testing/e2e/case-studies/enhancement-loading.spec.ts > all four case routes work when enhancement import rejects
+T-004	pass	test:testing/e2e/case-studies/enhancement-loading.spec.ts > all five case routes work when enhancement import rejects
 T-005	pass	test:src/app/chrome/controller.test.ts > does not retain case-scroll ownership when journey cardinality is invalid
 T-006	pass	test:testing/e2e/ending/resilience.spec.ts > wolf load failure keeps deer and publishes failure
 T-007	pass	test:testing/e2e/regressions/a11y-routing.spec.ts > concepts compatibility URL preserves search and hash
@@ -28,7 +28,7 @@ T-026	pass	test:testing/tooling/lifecycle-ownership/graphics.test.ts > owned Thr
 T-027	pass	test:testing/tooling/source-anchor-integrity.test.ts > every current registry source anchor resolves to its marker
 T-028	pass	test:testing/tooling/architecture-document.test.ts > architecture document enumerates exact target paths
 T-029	pass	test:testing/tooling/spec-coverage.test.ts > evidence ledger covers every task requirement and non-goal exactly once
-REQ-001	pass	test:testing/e2e/case-studies/enhancement-loading.spec.ts > all four case routes work when enhancement import rejects
+REQ-001	pass	test:testing/e2e/case-studies/enhancement-loading.spec.ts > all five case routes work when enhancement import rejects
 REQ-002	pass	test:testing/e2e/regressions/a11y-routing.spec.ts > case view receives focus immediately and restores the trigger on close
 REQ-003	pass	test:testing/e2e/case-studies/enhancement-loading.spec.ts > back and forward work after enhancement rejection
 REQ-004	pass	test:testing/e2e/regressions/fallback.spec.ts > WebGL context loss restores readable DOM copy and the fallback form

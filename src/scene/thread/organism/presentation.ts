@@ -221,6 +221,7 @@ export class ThreadPresentation {
     const relayWeight = stateWeight(VISUAL_KIND_STATES.relay, fromIndex, toIndex, mix);
     const nukeWeight = stateWeight(VISUAL_KIND_STATES.reactor, fromIndex, toIndex, mix);
     const constellationWeight = stateWeight(VISUAL_KIND_STATES.constellation, fromIndex, toIndex, mix);
+    const sednoWeight = stateWeight(VISUAL_KIND_STATES.sedno, fromIndex, toIndex, mix);
     const instrumentWeight = (fromIndex === 2 ? 1 - mix : 0) + (toIndex === 2 ? mix : 0);
     const enteringReactor = !REACTOR_JOURNEY_STATES.includes(fromIndex)
       && REACTOR_JOURNEY_STATES.includes(toIndex);
@@ -390,6 +391,7 @@ export class ThreadPresentation {
           || diffWeight > 0.04
           || relayWeight > 0.04
           || constellationWeight > 0.04
+          || sednoWeight > 0.04
           || nukePresence > 0.04
         )
       ),

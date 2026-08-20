@@ -2,7 +2,7 @@
 
 A monochrome, scroll-directed portfolio for Bartek Wojtczak. The site combines semantic HTML with a persistent Three.js scene that moves from a fragmented deer into solid, wire, point, glyph, project-specific, and contact states before applying a timed deer-to-wolf ending.
 
-The current work index contains [Diffgazer](https://github.com/b4r7x/diffgazer), [tiny-spec](https://github.com/b4r7x/tiny-spec), [agent-skills](https://github.com/b4r7x/agent-skills), and [nuke-skills](https://github.com/b4r7x/nuke-skills).
+The current work index contains [Diffgazer](https://github.com/b4r7x/diffgazer), [SPLITBRIEF](https://github.com/b4r7x/tiny-spec), [agent-skills](https://github.com/b4r7x/agent-skills), [nuke-skills](https://github.com/b4r7x/nuke-skills), and [sedno](https://github.com/b4r7x/sedno).
 
 ## Run locally
 
@@ -45,7 +45,7 @@ and the evidence required before any future structural change.
 - WebGL context loss restores readable DOM copy and a static ASCII fallback.
 - Project routes remain usable if the deer asset or the Three.js chunk fails to load.
 - Project media loads only when its case study opens and is released on close.
-- Case routes use `?project=diffgazer`, `?project=tiny-spec`, `?project=agent-skills`, and `?project=nuke-skills`.
+- Case routes use `?project=diffgazer`, `?project=splitbrief`, `?project=agent-skills`, `?project=nuke-skills`, and `?project=sedno`.
 - Reaching the document bottom resolves the deer, waits briefly, and applies the deer-to-wolf patch automatically on fine-pointer desktop. Leaving the bottom reverses the morph; touch, reduced motion, hidden documents, and open case studies keep the ending deterministic and quiet.
 
 ## Evidence

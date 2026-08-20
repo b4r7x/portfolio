@@ -1,4 +1,4 @@
-/* Right-edge section rail: nine journey stops on a dotted 1px rail with a
+/* Right-edge section rail: ten journey stops on a dotted 1px rail with a
    sliding tick. It REPLACES .scroll-rail--root — one voice in the right
    gutter, never two — and is now the site's only persistent position
    indicator.
@@ -38,7 +38,7 @@
 
    --section-rail-row is the entries' only target height AND the tick's only
    arithmetic (controller/section-rail.ts), so capping it moves the whole
-   instrument together. Nine 2.75rem stops want 396px, and what a centred
+   instrument together. Ten 2.75rem stops want 440px, and what a centred
    column of that height runs into is the revealed footer's action rows: three
    2.75rem rows plus the footer's own bottom padding stand 9.75rem off the
    viewport floor under a 1px rule, and the rail's WORDS are inside their box on
@@ -48,14 +48,14 @@
    crossing prints a stop word over EMAIL and buries the row it lands on. The
    crossing starts at ~708px of viewport height, so the pitch is capped against
    that band rather than allowed over it: 10rem a side (the band, its rule, a
-   hair of air), doubled because the column is centred. Nothing moves from 716px
+   hair of air), doubled because the column is centred. Nothing moves from 760px
    of viewport height up; below it the column gives ground rather than printing
-   across the footer's own 44px rows, reaching 33px stops at 1440×620 — well
+   across the footer's own 44px rows, reaching 30px stops at 1440×620 — well
    over the 24px target floor, and the same cap holds the box top at 10rem, so
    the header band is never crossed either. The ≤52rem ladder is not
    interactive and carries its own pitch in responsive/chrome.css. */
 .section-rail {
-  --section-rail-row: min(var(--touch-target), (100svh - 20rem) / 9);
+  --section-rail-row: min(var(--touch-target), (100svh - 20rem) / 10);
   --section-rail-tick: 0.85rem;
   --section-rail-line: 0.42rem;
 
@@ -110,7 +110,7 @@
    The bleed BELOW the column is the clearance the pitch cap leaves, spent down
    to the 5rem the dissolve wants: half the viewport, less the footer band the
    cap is written against, less half the column. A fixed 5rem only cleared that
-   band while the cap was idle — once (100svh - 20rem) / 9 starts capping the
+   band while the cap was idle — once (100svh - 20rem) / 10 starts capping the
    row the column stops descending and the bleed did not, so the ramp printed
    over the revealed footer's first action row (measured 2026-08-17 at 1440×620:
    box bottom y 540 against an action row at y 465-509, whose arrow peaked at
@@ -125,7 +125,7 @@
    The rail's bottom layer at -2: a wash of the ground painted OVER the active
    stop's plate would dilute the one mark that has to read as solid ink. */
 .section-rail::after {
-  --section-rail-scrim-bleed: min(5rem, 50svh - 9.75rem - var(--section-rail-row) * 4.5);
+  --section-rail-scrim-bleed: min(5rem, 50svh - 9.75rem - var(--section-rail-row) * 5);
 
   content: "";
   position: absolute;
@@ -251,7 +251,7 @@
    by opacity alone, on the site's ink window, exactly as the registry's
    selection slab does (cases/style/registry.css). The scaleX wipe it replaces
    travelled in from the gutter edge and read as a second cursor racing the one
-   the reader had just moved — on nine stops the eye followed the edge instead
+   the reader had just moved — on ten stops the eye followed the edge instead
    of landing on the stop. The tick keeps its own 220ms hop: that mark MOVES
    between stops, and this one does not. */
 .section-rail__entry > span:first-child::before {
@@ -291,9 +291,9 @@
   outline-offset: 0.2rem;
 }
 
-/* Compact until read (user note 2026-08-17): nine standing words are a lot of
+/* Compact until read (user note 2026-08-17): ten standing words are a lot of
    permanent ink in the gutter the organism runs through, so at rest the rail is
-   its two marks plus the nine numbers — the header readout already names the
+   its two marks plus the ten numbers — the header readout already names the
    active stop — and the words wipe open only while a STOP is pointed at (the
    column's own air belongs to whatever is under it, see the pointer rule at the
    top) or the column is tabbed into. Gated on a hover-capable fine pointer,
@@ -329,7 +329,7 @@
      :focus-visible, not :focus-within (the case rail's own note,
      cases/style/shell/rail.css): clicking a stop is the rail's primary
      interaction and leaves plain DOM focus on that anchor, so :focus-within
-     pinned all nine words open for the rest of the session — the compact rest
+     pinned all ten words open for the rest of the session — the compact rest
      state undone by its first use. Tabbing in still opens the column. */
   .section-rail:hover .section-rail__entry > span:last-child,
   .section-rail:has(.section-rail__entry:focus-visible)
@@ -357,7 +357,7 @@ html[data-intro-state="printing"] .section-rail {
 
 /* Yields to both modal surfaces in the page-chrome grammar: the case cut and
    the site-index overlay, which owns the same four destinations. visibility
-   (not pointer-events) so the nine links leave the tab order while a modal
+   (not pointer-events) so the ten links leave the tab order while a modal
    surface is up.
 
    The departure is the entrance's fade run backwards (2026-08-18 reveal

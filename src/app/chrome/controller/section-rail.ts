@@ -15,14 +15,14 @@ type RailEntry = {
 // THE table. Entry numbers, rail labels, the header readout, the mode word,
 // the overlay's aria-current and the index-now line all derive from this
 // array — a second literal list, even one holding only the chrome-state
-// half, is exactly how a chrome/state desync ships. NINE entries against the
-// nine [data-journey] sections, position for position: the array index IS the
+// half, is exactly how a chrome/state desync ships. TEN entries against the
+// ten [data-journey] sections, position for position: the array index IS the
 // journey index, which is what validateJourneyNodes asserts and what lets the
 // readout, the tick and the overlay's aria-current all read one number.
 //
 // The rail used to carry two sub-stops on top of that, `record` inside about
 // and `ending` inside contact, so an eleven-stop instrument numbered eleven
-// places in a journey that has nine (user decision 2026-08-17). #record and
+// places in a journey that then had nine (user decision 2026-08-17). #record and
 // #ending keep their ids and stay addressable as deep links; neither is a
 // stop.
 export const RAIL_ENTRIES: readonly RailEntry[] = [
@@ -39,13 +39,13 @@ export const RAIL_ENTRIES: readonly RailEntry[] = [
   { label: "contact", href: "#contact", mode: "glyphs", indexTarget: "contact" },
 ];
 
-// Both numbers carry two glyphs — "05 / 08 splitbrief" — so the stop and the
+// Both numbers carry two glyphs — "05 / 09 splitbrief" — so the stop and the
 // count read as one pair of ordinals rather than a number over a total (user
 // decision 2026-08-17). The denominator is the LAST ORDINAL, never the entry
-// count: stops are zero-based, so against a count of nine the final station
-// read "08 / 09 contact" — an arrival that never arrives. "08 / 08" says done
-// in the same convention the case pages already stamp, "00 / 05" over a
-// five-section file (user decision 2026-08-17).
+// count: stops are zero-based, so against a count of ten the final station
+// would read "09 / 10 contact" — an arrival that never arrives. "09 / 09"
+// says done in the same convention the case pages already stamp, "00 / 05"
+// over a five-section file (user decision 2026-08-17).
 export function railReadout(entry: number): string {
   const last = String(RAIL_ENTRIES.length - 1).padStart(2, "0");
   return `${String(entry).padStart(2, "0")} / ${last} ${RAIL_ENTRIES[entry].label}`;
@@ -82,7 +82,7 @@ export function startSectionRail(host: HTMLElement, before: HTMLElement): Sectio
   tick.setAttribute("aria-hidden", "true");
   let active = -1;
   let disposed = false;
-  // <=52rem collapses the rail to a label-less ladder, so its nine links
+  // <=52rem collapses the rail to a label-less ladder, so its ten links
   // leave the tab order and the a11y tree there. Read LIVE off the media
   // query — a boot-time constant never recovers from a resize or an emulation
   // change.
