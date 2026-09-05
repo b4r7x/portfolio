@@ -5,7 +5,7 @@ Node.js systems, and open-source developer tools.
 
 ## Selected work
 
-- [Diffgazer](https://github.com/b4r7x/diffgazer): local AI code review with five independent review lenses.
+- [Diffgazer](https://diffgazer.b4r7.dev): local AI code review with five independent review lenses. npm `diffgazer`; source at https://github.com/b4r7x/diffgazer, docs at https://docs.diffgazer.b4r7.dev. Released and maintained, not in active development.
 - [tiny-spec](https://github.com/b4r7x/tiny-spec): a cost-aware planner, implementer, and validation loop for coding tasks.
 - [agent-skills](https://github.com/b4r7x/agent-skills): thirty-one skills for coding agents in six categories — one repo, one install.
 - [nuke-skills](https://github.com/b4r7x/nuke-skills): evidence-driven workflows for coding agents.

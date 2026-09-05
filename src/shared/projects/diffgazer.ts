@@ -5,7 +5,7 @@ export const diffgazerProject = {
   slug: "diffgazer",
   name: "Diffgazer",
   year: "2026",
-  status: "early release",
+  status: "released, maintained",
   description: "Five focused reviewers for one Git diff.",
   visual: {
     kind: "diffraction",
@@ -18,7 +18,7 @@ export const diffgazerProject = {
   why: "+ why: solo devs rarely get their code reviewed — privacy, fear of judgment, or nobody around",
   facts: [
     ["Lenses", "Correctness, security, performance, simplicity, tests"],
-    ["Shape", "CLI with an embedded React interface"],
+    ["Install", "npm install -g diffgazer"],
     ["Built with", "TypeScript, Hono, React, Ink"],
   ],
   media: {
@@ -29,7 +29,7 @@ export const diffgazerProject = {
       { src: publicAsset("media/diffgazer-demo.mp4"), type: "video/mp4" },
     ],
     alt: "Diffgazer reviewing a Git diff and opening a finding in its local interface.",
-    caption: "Current build / real review session / 18 seconds",
+    caption: "v0.1 build / real review session / 18 seconds",
   },
   registry: {
     kind: "findings",
@@ -131,7 +131,7 @@ export const diffgazerProject = {
       },
     ],
   },
-  systemHeading: "One diff, five passes.",
+  systemHeading: "One diff, four passes.",
   decisionsHeading: "Why five lenses.",
   system: [
     {
@@ -150,14 +150,9 @@ export const diffgazerProject = {
       detail: "Correctness, security, performance, simplicity and tests use independent prompts. They can run in parallel or one after another.",
     },
     {
-      label: "04 / enrich",
-      title: "Add evidence",
-      detail: "Enrich issues with Git blame and surrounding source, then keep root cause, impact, a suggested fix and patch together.",
-    },
-    {
-      label: "05 / report",
+      label: "04 / report",
       title: "Inspect, do not skim",
-      detail: "Stream findings into the local React interface. Open any issue for the full drilldown instead of reading one long terminal dump.",
+      detail: "Fold every lens's answer into one report and stream it into the local React interface. Each finding keeps its file, severity, rationale, surrounding source and a suggested fix together; open any issue for the full drilldown instead of reading one long terminal dump.",
     },
   ],
   decisions: [
@@ -174,5 +169,5 @@ export const diffgazerProject = {
       detail: "A warning without the code, impact and fix next to it gets skimmed; each finding carries all three.",
     },
   ],
-  limits: "Early release. The review pipeline works; the interface is still rough in places. Review quality depends on the chosen model and on how much context the diff carries.",
+  limits: "Released and maintained, not in active development. If issues or pull requests come in, they get read and answered, and bugs and security problems get fixed; new features are not planned. Review quality depends on the chosen model and on how much context the diff carries. The terminal UI (--tui) is a beta and stays one.",
 } as const satisfies PortfolioProject;

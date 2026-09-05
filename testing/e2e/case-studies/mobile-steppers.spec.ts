@@ -43,25 +43,25 @@ test.describe("mobile bay steppers", () => {
     expect(hit.height).toBeGreaterThanOrEqual(44);
 
     await next.click();
-    await expect(page.locator("#case-step-position")).toHaveText("02 / 05");
+    await expect(page.locator("#case-step-position")).toHaveText("02 / 04");
     await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#case-step-status")).toHaveText(
-      "Stage 2 of 5: Attach nearby source",
+      "Stage 2 of 4: Attach nearby source",
     );
     await expect(prev).toHaveAttribute("aria-disabled", "false");
 
-    for (let stage = 3; stage <= 5; stage += 1) {
+    for (let stage = 3; stage <= 4; stage += 1) {
       await next.click();
-      await expect(page.locator("#case-step-position")).toHaveText(`0${stage} / 05`);
+      await expect(page.locator("#case-step-position")).toHaveText(`0${stage} / 04`);
     }
     await expect(next).toHaveAttribute("aria-disabled", "true");
     // Clamped, no wrap — dispatch directly: a click() would wait forever for
     // the aria-disabled arrow to become actionable.
     await next.dispatchEvent("click");
-    await expect(page.locator("#case-step-position")).toHaveText("05 / 05");
+    await expect(page.locator("#case-step-position")).toHaveText("04 / 04");
     // Active tab auto-scrolled into view (smooth — poll), clear of the
     // 2.25rem edge-fade masks (which only exist away from the hard ends).
-    await expect.poll(() => tabs.nth(4).evaluate((tab) => {
+    await expect.poll(() => tabs.nth(3).evaluate((tab) => {
       const strip = tab.closest<HTMLElement>("#case-steps");
       if (strip === null) return false;
       const fade = 36;
@@ -233,11 +233,11 @@ test.describe("mobile bay steppers at 500px", () => {
       }
     });
     const next = page.locator("#case-step-next");
-    for (let stage = 2; stage <= 4; stage += 1) {
+    for (let stage = 2; stage <= 3; stage += 1) {
       await next.click();
-      await expect(page.locator("#case-step-position")).toHaveText(`0${stage} / 05`);
+      await expect(page.locator("#case-step-position")).toHaveText(`0${stage} / 04`);
     }
-    await expect.poll(() => page.locator("#case-steps [role='tab']").nth(3).evaluate(async (tab) => {
+    await expect.poll(() => page.locator("#case-steps [role='tab']").nth(2).evaluate(async (tab) => {
       const strip = tab.closest("#case-steps");
       if (strip === null) return false;
       const before = strip.scrollLeft;

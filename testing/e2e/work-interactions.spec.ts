@@ -121,7 +121,7 @@ test("the work directory reads as a four-column index", async ({ page }) => {
   // The retrying assertion IS the reveal contract — the columns settle on
   // their resting text — and it gates the one-shot geometry snapshot below.
   await expect(rows.locator(".work-directory__status")).toHaveText([
-    "2026 / early release",
+    "2026 / released, maintained",
     "ongoing / work in progress",
     "2026 / open source",
     "2026 / open source",

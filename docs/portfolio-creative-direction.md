@@ -761,7 +761,7 @@ organism.
 #### Diffgazer
 
 - Current description: five focused reviewers for one Git diff.
-- Facts should explain the five lenses, CLI + embedded React interface, and
+- Facts should explain the five lenses, the npm install, and the
   TypeScript/Hono/React/Ink shape.
 - The visual cannot be “four worms” or a generic ball. It should communicate
   diffraction, parallel review lenses, multiple readings of one change, or
