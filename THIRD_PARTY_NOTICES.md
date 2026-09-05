@@ -51,3 +51,26 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## 3D models
+
+### Low-Poly Grey Wolf Head
+
+The wolf in the persistent scene, `public/3d/wolf_head.glb`, is
+[Low-Poly Grey Wolf Head](https://www.printables.com/model/22547-low-poly-grey-wolf-head)
+by [Shadowcraft Designs](https://www.printables.com/@ShadowcraftDes_48872), used under the
+[Creative Commons Attribution 4.0 International License (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+
+Modifications: converted to glTF and re-exported through the three.js GLTFExporter
+(node `lower_poly_solid`).
+
+### Low poly Deer Head
+
+The deer in the persistent scene, `public/3d/deer-particles.glb`, is
+[Low poly Deer Head](https://www.cgtrader.com/free-3d-models/animal/mammal/deer-head-no-material)
+by [sviestinsh](https://www.cgtrader.com/designers/sviestinsh), published on CGTrader under the
+[CGTrader Royalty Free License](https://www.cgtrader.com/pages/terms-and-conditions)
+(section 21A). That license does not require attribution; it is given anyway.
+
+Modifications: cell-fractured in Blender 4.1 (nodes `DEER_cell.*`) and exported to glTF as a
+particle source.
