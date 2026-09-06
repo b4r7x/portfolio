@@ -196,7 +196,7 @@ describe("chrome construction atomicity", () => {
     const created = [rail];
     const root = new HTMLElement();
     setReadonlyProperty(root, "scrollHeight", 2_000);
-    const nodes = Array.from({ length: 10 }, () => new HTMLElement());
+    const nodes = Array.from({ length: 9 }, () => new HTMLElement());
     const documentOwner = new EventOwner();
 
     vi.stubGlobal("document", Object.assign(documentOwner, {
@@ -353,7 +353,7 @@ describe("chrome construction atomicity", () => {
       ["#case-steps", new FakeElement()],
       ["#case-registry-list", new FakeElement()],
     ]);
-    const journeyNodes = Array.from({ length: 10 }, (_, index) => new FakeElement(
+    const journeyNodes = Array.from({ length: 9 }, (_, index) => new FakeElement(
       undefined,
       index === 1 ? () => { throw startupFailure; } : undefined,
     ));

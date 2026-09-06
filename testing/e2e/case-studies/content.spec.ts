@@ -415,14 +415,14 @@ test.describe("registry rhythm on a coarse pointer", () => {
 });
 
 // 2026-07-15 (constellation integration): agent-skills joined as project 03.
-// The work directory grows to four rows (five since sedno, 2026-08-20) and its case carries the full
+// The work directory grows to four rows and its case carries the full
 // skill registry with its own install line.
 // 2026-07-16 (data refresh): the repo is 31 skills — nuke-audit/nuke-fix
 // moved out to nuke-skills, so the registry count drops from 33 to 31.
 test("agent-skills is project 03 with the 31-skill registry", async ({ page }) => {
   await page.goto("/");
   await waitForExperience(page);
-  await expect(page.locator("[data-directory-project]")).toHaveCount(5);
+  await expect(page.locator("[data-directory-project]")).toHaveCount(4);
   await expect(page.locator("[data-directory-project]").nth(2)).toHaveAttribute(
     "data-directory-project",
     "agent-skills",

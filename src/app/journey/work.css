@@ -1,9 +1,9 @@
 .work {
   position: relative;
   /* Floor only — the live height is the ONE pinned stage container (100svh
-     + 6x215svh of travel on both profiles; the intro is beat 0), holding the
-     total 1390svh budget. The floor covers the static fallback layout. */
-  min-height: 688svh;
+     + 5x215svh of travel on both profiles; the intro is beat 0), holding the
+     total 1175svh budget. The floor covers the static fallback layout. */
+  min-height: 564svh;
   /* The right bay is the section rail's column: the even project cards are
      right-anchored (grid-column 8 / span 5, justify-self: end) and may never
      cross the rail, so the section reserves the gutter instead of letting the
@@ -342,7 +342,7 @@ html[data-webgl-copy-ready="true"] .work-directory {
    viewport between beats. The pin stays ON the blended body itself — a
    sticky wrapper above it would open a stacking context and isolate the
    difference blend (the .work-intro__copy lesson). Height = one viewport
-   + 6x215svh of travel, one number for both profiles: the 215svh slice gives
+   + 5x215svh of travel, one number for both profiles: the 215svh slice gives
    each beat a ~137svh fully-inked hold between its copy-free transits, so a
    composition stands still long enough to be read instead of arriving and
    leaving in one gesture. Gated on the live experience: no-JS, WebGL fallback and reduced motion
@@ -351,7 +351,7 @@ html[data-webgl-copy-ready="true"] .work-directory {
   html[data-experience-ready="true"] .project-index {
     display: grid;
     grid-template-columns: 100%;
-    grid-template-rows: 1390svh;
+    grid-template-rows: 1175svh;
   }
 
   /* Stacked layers: every layer spans the whole container, so the shell

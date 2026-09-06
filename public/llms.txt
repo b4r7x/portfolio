@@ -9,7 +9,6 @@ Node.js systems, and open-source developer tools.
 - [tiny-spec](https://github.com/b4r7x/tiny-spec): a cost-aware planner, implementer, and validation loop for coding tasks.
 - [agent-skills](https://github.com/b4r7x/agent-skills): thirty-one skills for coding agents in six categories — one repo, one install.
 - [nuke-skills](https://github.com/b4r7x/nuke-skills): evidence-driven workflows for coding agents.
-- [sedno](https://github.com/b4r7x/sedno): five skills for planning with AI and building it yourself, every decision kept next to the code.
 
 ## Contact
 

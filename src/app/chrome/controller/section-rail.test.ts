@@ -4,7 +4,7 @@ import { RAIL_ENTRIES, railReadout } from "./section-rail";
 
 describe("section rail table", () => {
   test("carries one stop per journey node, in journey order", () => {
-    expect(RAIL_ENTRIES).toHaveLength(10);
+    expect(RAIL_ENTRIES).toHaveLength(9);
     expect(RAIL_ENTRIES.map((entry) => entry.label)).toEqual([
       "hero",
       "about",
@@ -26,9 +26,9 @@ describe("section rail table", () => {
   });
 
   test("the readout pads both numbers and derives the last ordinal from the table, never a literal", () => {
-    expect(railReadout(0)).toBe("00 / 09 hero");
-    expect(railReadout(5)).toBe("05 / 09 splitbrief");
-    expect(railReadout(RAIL_ENTRIES.length - 1)).toBe("09 / 09 contact");
+    expect(railReadout(0)).toBe("00 / 08 hero");
+    expect(railReadout(5)).toBe("05 / 08 splitbrief");
+    expect(railReadout(RAIL_ENTRIES.length - 1)).toBe("08 / 08 contact");
   });
 
   // The compact rail wipes its words open inside what is left of the rail's

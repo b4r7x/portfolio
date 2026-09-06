@@ -3,14 +3,12 @@ import { sampleConstellation } from "./constellation";
 import { sampleDiffraction } from "./diffraction";
 import { sampleReactor } from "./reactor";
 import { sampleRelay } from "./relay";
-import { sampleSedno } from "./sedno";
 
 const SAMPLERS = {
   diffraction: sampleDiffraction,
   relay: sampleRelay,
   reactor: sampleReactor,
   constellation: sampleConstellation,
-  sedno: sampleSedno,
 } satisfies Readonly<Record<MachineKind, MachineSampler>>;
 
 function rejectSamplerPointsOutsideGrid(

@@ -1,5 +1,5 @@
 // ONE pinned work stage (2026-07-17, user-directed fourth pass on the
-// projects section): the work-intro header and the five project articles are
+// projects section): the work-intro header and the four project articles are
 // grid-stacked over the full height of one tall .project-index container,
 // and every layer's sticky body pins at its hang line for the WHOLE
 // container travel — so scroll across the container is purely a time axis.

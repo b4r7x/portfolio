@@ -5,7 +5,6 @@ import {
   createVisualStateManifest,
   expandVisualStateValues,
 } from "./layout";
-import { machineForState } from "./machine-state";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -75,21 +74,5 @@ describe("createVisualStateLayout", () => {
     expect(manifest.referenceStateIndices[caseState]).toBe(12);
     expect(manifest.statesForKind("constellation")).toContain(journeyState);
     expect(manifest.statesForKind("constellation")).toContain(caseState);
-  });
-
-  it("seats sedno last in the production visual manifest", () => {
-    const manifest = createVisualStateManifest(PROJECTS);
-    const sednoIndex = PROJECTS.length - 1;
-    expect(PROJECTS[sednoIndex].visual.kind).toBe("sedno");
-    const journeyState = manifest.layout.journeyState(sednoIndex);
-    const caseState = manifest.layout.caseState(sednoIndex);
-    expect(manifest.referenceStateIndices[journeyState]).toBe(13);
-    expect(manifest.referenceStateIndices[caseState]).toBe(14);
-    expect(manifest.statesForKind("sedno")).toEqual([journeyState, caseState]);
-    expect(machineForState(journeyState)).toEqual({ kind: "sedno", focused: false });
-    expect(machineForState(caseState)).toEqual({ kind: "sedno", focused: true });
-    // Arrival at the spine (reactor -> spine hand-off), then spine -> contact.
-    expect(manifest.transitionStrengths[journeyState - 1]).toBe(0.68);
-    expect(manifest.transitionStrengths[journeyState]).toBe(0.62);
   });
 });

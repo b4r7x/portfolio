@@ -61,7 +61,7 @@ test("preloads the enhancement chunk before a case interaction needs it", async 
   expect(hits).toBe(1);
 });
 
-test("all five case routes work when enhancement import rejects", async ({ page }) => {
+test("all four case routes work when enhancement import rejects", async ({ page }) => {
   let hits = 0;
   await page.route("**/assets/controller-*.js*", (route) => {
     hits += 1;
@@ -72,7 +72,6 @@ test("all five case routes work when enhancement import rejects", async ({ page 
     ["splitbrief", "SPLITBRIEF"],
     ["agent-skills", "agent-skills"],
     ["nuke-skills", "nuke-skills"],
-    ["sedno", "sedno"],
   ]) {
     hits = 0;
     await page.goto(`/?project=${slug}`);

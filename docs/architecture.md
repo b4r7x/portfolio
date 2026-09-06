@@ -229,7 +229,6 @@ src/scene/machines/relay.ts
 src/scene/machines/sample-primitives.ts
 src/scene/machines/sample.test.ts
 src/scene/machines/sample.ts
-src/scene/machines/sedno.ts
 src/scene/machines/wire-scales.ts
 src/scene/scalar-math.ts
 src/scene/start.ts
@@ -286,7 +285,6 @@ src/shared/projects/assets.ts
 src/shared/projects/diffgazer.ts
 src/shared/projects/model.ts
 src/shared/projects/nuke-skills.ts
-src/shared/projects/sedno.ts
 src/shared/projects/splitbrief.ts
 src/shared/text-motion.test.ts
 src/shared/text-motion.ts

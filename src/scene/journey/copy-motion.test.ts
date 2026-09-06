@@ -90,9 +90,9 @@ describe("resolveJourneyCopyMotion", () => {
   });
 
   it("gives the final moment a wider engage window on its own latch", () => {
-    expect(resolveJourneyCopyMotion(8.52, 9, true, 0).opacity).toBe(1);
-    expect(resolveJourneyCopyMotion(8.52, 9, false, 0).opacity).toBe(0);
-    expect(resolveJourneyCopyMotion(8.52, 9, true, 1_000).opacity).toBe(1);
+    expect(resolveJourneyCopyMotion(7.52, 8, true, 0).opacity).toBe(1);
+    expect(resolveJourneyCopyMotion(7.52, 8, false, 0).opacity).toBe(0);
+    expect(resolveJourneyCopyMotion(7.52, 8, true, 1_000).opacity).toBe(1);
   });
 
   it("gives project beats a narrower window sized to their sticky pin travel", () => {

@@ -79,7 +79,7 @@ type CaseRegistry = {
   readonly note?: string;
 };
 
-export type ProjectVisualKind = "diffraction" | "relay" | "reactor" | "constellation" | "sedno";
+export type ProjectVisualKind = "diffraction" | "relay" | "reactor" | "constellation";
 
 type ProjectVisual = {
   readonly kind: ProjectVisualKind;

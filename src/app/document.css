@@ -77,7 +77,7 @@ html.lenis.lenis-smooth [data-lenis-prevent] {
 
 /* Native scrollbars go wherever the chrome carries its own position voice:
    the diff gutter rail on the case surfaces, and on the root document the
-   section rail's ten stops plus the header readout. The root therefore
+   section rail's nine stops plus the header readout. The root therefore
    carries no continuous thumb at all — the quantised stops are the whole
    affordance, which is the cost of keeping one voice in the right gutter
    instead of two. The class lands synchronously in bootstrap so the swap

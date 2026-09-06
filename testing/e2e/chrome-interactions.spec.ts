@@ -404,7 +404,7 @@ test("a cold deep link lands on the beat it names", async ({ page }) => {
       { timeout: 10_000 },
     )
     .toBeGreaterThan(0.9);
-  await expect(page.locator("[data-chrome-section]")).toHaveText("07 / 09 nuke-skills");
+  await expect(page.locator("[data-chrome-section]")).toHaveText("07 / 08 nuke-skills");
 });
 
 test("the rail yields to the case cut and the index overlay", async ({ page }) => {

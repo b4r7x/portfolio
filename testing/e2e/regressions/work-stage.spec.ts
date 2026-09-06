@@ -6,7 +6,7 @@ test("work-stage callers wait for their asserted outcome", async ({ page }) => {
   await waitForExperience(page);
 
   await centerProjectBeat(page, "splitbrief");
-  await expect(page.locator("[data-chrome-section]")).toHaveText("05 / 09 splitbrief", { timeout: 5_000 });
+  await expect(page.locator("[data-chrome-section]")).toHaveText("05 / 08 splitbrief", { timeout: 5_000 });
   await expect(page.locator("[data-chrome-mode]")).toHaveText("plan / build", { timeout: 5_000 });
 });
 
@@ -20,7 +20,7 @@ test("shared work-stage resolver lands splitbrief before chrome reads", async ({
     if (!(body instanceof HTMLElement)) return 0;
     return Number(getComputedStyle(body).opacity);
   })).toBeGreaterThan(0.9);
-  await expect(page.locator("[data-chrome-section]")).toHaveText("05 / 09 splitbrief");
+  await expect(page.locator("[data-chrome-section]")).toHaveText("05 / 08 splitbrief");
 });
 
 test("reduced motion removes interaction-driven translation", async ({ page }) => {

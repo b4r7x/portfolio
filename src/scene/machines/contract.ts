@@ -1,4 +1,4 @@
-export type MachineKind = "diffraction" | "relay" | "reactor" | "constellation" | "sedno";
+export type MachineKind = "diffraction" | "relay" | "reactor" | "constellation";
 export type MachineFlow = 0 | 1 | 2 | 3;
 export type MachineSample = {
   readonly x: number;

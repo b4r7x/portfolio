@@ -105,7 +105,7 @@ async function probeBeat(
 }
 
 // The container's time-axis geometry, read the same way work-stage.ts does:
-// the work-intro is beat 0, the five project articles are beats 1-5.
+// the work-intro is beat 0, the four project articles are beats 1-4.
 async function workStageGeometry(page: Page): Promise<{ start: number; slice: number }> {
   return page.evaluate(() => {
     const container = document.querySelector(".project-index");
@@ -301,14 +301,14 @@ test.describe("one pinned work stage", () => {
     expect(copyFree).toBeGreaterThan(0);
   });
 
-  test("mobile: the machine band is one identical slot across all five beats", async ({ page }) => {
+  test("mobile: the machine band is one identical slot across all four beats", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await prepareRootScroll(page);
     const geometry = await workStageGeometry(page);
     const slots: string[] = [];
-    for (let beat = 0; beat < 5; beat += 1) {
-      // Project beats sit at layers 1-5 of the axis; the intro is layer 0.
+    for (let beat = 0; beat < 4; beat += 1) {
+      // Project beats sit at layers 1-4 of the axis; the intro is layer 0.
       const target = Math.round(geometry.start + geometry.slice * (beat + 1.5));
       await pinScrollY(page, target);
       const project = page.locator(".project").nth(beat);
