@@ -1,0 +1,207 @@
+/* Each passage has the same measure. Reserve enough body lines for the
+   longest of the four, keeping the email and material buttons in place. */
+.form-copy {
+  container: passage / inline-size;
+  font-size: clamp(15px, min(1.39vw, 2.38svh), 23px);
+}
+
+#page .form-copy h1 {
+  max-width: none;
+  font-size: min(11.4cqw, 6.51svh);
+}
+
+#page .form-copy .body {
+  margin-top: clamp(6px, 2svh, 24px);
+  font-size: inherit;
+  /* Keep fractional line-height rounding from nudging the buttons. */
+  min-height: calc(var(--passage-lines, 3) * 1lh + 1px);
+}
+
+@container passage (width < 18.4em) {
+  .form-copy .body {
+    --passage-lines: 4;
+  }
+}
+
+@container passage (width < 13.8em) {
+  .form-copy .body {
+    --passage-lines: 5;
+  }
+}
+
+@container passage (width < 11.8em) {
+  .form-copy .body {
+    --passage-lines: 6;
+  }
+}
+
+/* Each preview shares the rendering mode and rotation of the large specimen. */
+.materials {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  max-width: 100%;
+}
+
+.materials button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  min-width: 44px;
+  min-height: 44px;
+  gap: 0.45em;
+  padding-bottom: 0.53em;
+  color: var(--ink-2);
+}
+
+.materials button canvas {
+  width: 3.24em;
+  height: 3.24em;
+}
+
+.materials button span {
+  line-height: 1.55;
+}
+
+.materials button:is(:hover, [aria-pressed="true"]) {
+  color: inherit;
+}
+
+.materials [aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: repeating-linear-gradient(115deg, var(--ink) 0 1px, transparent 1px 4px);
+}
+
+@media (width >= 760px) and (width >= calc(576px + 52.5svh)) and (height >= 500px) {
+  .story .materials {
+    width: min(22.7vw, 435px);
+    margin-top: 3.2vh;
+  }
+
+  .materials button canvas {
+    width: 3.6em;
+    height: 3.6em;
+  }
+}
+
+@media (width < 760px), (width < calc(576px + 52.5svh)) {
+  .form-copy {
+    font-size: var(--text);
+  }
+
+  #page .form-copy h1 {
+    font-size: min(11.4cqw, clamp(30px, min(9.3vw, 4.84svh), 57px));
+  }
+
+  #page .form-copy .body {
+    margin-top: 1.75svh;
+  }
+
+  .story .materials {
+    max-width: min(85%, 460px);
+  }
+
+  @media (height >= 500px) or (orientation: portrait) {
+    #page[data-scene="form"] {
+      display: grid;
+      grid-template-rows: minmax(0, 52%) minmax(max-content, 1fr);
+      justify-items: center;
+    }
+
+    #page[data-scene="form"] .story {
+      grid-row: 2;
+      align-self: start;
+      position: static;
+      transform: none;
+      margin-bottom: max(10px, env(safe-area-inset-bottom));
+    }
+  }
+
+  @media (height < 760px) {
+    .materials button canvas {
+      width: 2.35em;
+      height: 2.35em;
+    }
+  }
+}
+
+@media (height < 646px) and (orientation: portrait) {
+  .form-copy {
+    font-size: clamp(13px, 3.26svh, 15px);
+  }
+
+  #page .form-copy h1 {
+    font-size: min(11.4cqw, clamp(21px, 5.85svh, 30px));
+  }
+
+  .story .materials {
+    margin-top: 0;
+  }
+}
+
+@media (height < 500px) and (orientation: landscape) {
+  #page[data-scene="form"] .story {
+    top: calc(50% + 22px);
+    left: auto;
+    right: 3%;
+    width: max(155px, 43.5%);
+  }
+
+  .form-copy {
+    font-size: clamp(12px, 4.12svh, 14px);
+  }
+
+  #page .form-copy h1 {
+    font-size: min(11.4cqw, 8svh);
+  }
+
+  #page .form-copy .body {
+    margin-top: 1.8svh;
+    line-height: 1.26;
+  }
+
+  .story .materials {
+    margin-top: 1svh;
+    max-width: min(100%, 268px);
+  }
+
+  .materials button canvas {
+    width: 2.35em;
+    height: 2.35em;
+  }
+
+  @media (width < 460px) {
+    .story .materials {
+      font-size: 10px;
+      margin-top: 0;
+    }
+
+    .materials button {
+      min-width: 0;
+      flex: 1;
+    }
+  }
+}
+
+@media (height < 400px) and (orientation: portrait), (height < 310px) and (orientation: landscape) {
+  #page .form-copy .body {
+    line-height: 1.24;
+  }
+
+  .materials button canvas {
+    display: none;
+  }
+
+  .story .materials {
+    margin-top: 0;
+  }
+}

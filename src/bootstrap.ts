@@ -1,278 +1,154 @@
-import "@fontsource-variable/archivo/wght.css";
-import "@fontsource-variable/geist/wght.css";
-import "@fontsource/fragment-mono/400.css";
-import { startSiteChrome } from "./app/chrome/controller";
-import { startWorkIndex } from "./app/work/controller";
-import { CaseController } from "./cases/controller";
-import { parseRoute } from "./cases/routing";
-import {
-  acquireScrollLock,
-  disposeScrollEngine,
-  startScrollEngine,
-} from "./shared/page-scroll";
-import type { CaseMotion } from "./shared/case-motion";
-import type { SceneHandle } from "./scene/start";
-import {
-  captureOwnedDom,
-  captureRoot,
-  disableMaterialControls,
-  restoreOwnedDom,
-  restoreRoot,
-} from "./bootstrap/baseline";
-import { showFallback } from "./bootstrap/fallback";
-import { startCaseController } from "./bootstrap/case-loader";
+import { bearings } from "./app/gestures";
+import { bar } from "./app/header";
+import { createIndexMenu } from "./app/index-menu";
+import { place } from "./app/journey";
+import { failLoading } from "./app/loader";
+import { createSections } from "./app/sections";
+import { linkIndex } from "./app/selection";
+import { theme } from "./app/theme";
+import { createTravel } from "./app/travel";
+import { preview } from "./app/work";
+import { mountTransport } from "./audio/transport";
+import { documentElements, followPointer, loadFonts } from "./bootstrap/baseline";
+import { enter, startClock } from "./bootstrap/entrance";
+import { createFrame } from "./bootstrap/frame";
+import { startGraphics } from "./bootstrap/graphics";
+import { createNavigation } from "./bootstrap/navigation";
+import { createDial } from "./cases/media/dial";
+import { createReader } from "./cases/reader";
+import terrainUrl from "./scene/assets/terrain.txt?url&no-inline";
+import { cancelDecode } from "./shared/lettering";
+import { Lifetime } from "./shared/lifetime";
+import { disposeScrollEngine, startScrollEngine } from "./shared/page-scroll";
+import { total } from "./shared/projects";
+import { workAt } from "./shared/scene-stops";
 
-type DisposableHandle = { dispose(): void };
+async function start(lifetime: Lifetime) {
+  const events = new AbortController();
+  const { signal } = events;
+  lifetime.defer(() => events.abort());
+  const elements = documentElements();
+  const { canvas, main, page, header, menu, dialog, file } = elements;
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const reduced = motion.matches;
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  const pointer = followPointer(signal);
+  const fonts = loadFonts(signal).catch((error) => console.warn("Using fallback type", error));
+  const graphics = lifetime.own(startGraphics(canvas, fonts, reduced));
 
-const APPLICATION_OWNER = Symbol.for("b4r7x.application-owner");
-type ApplicationOwnership = {
-  readonly dispose: () => void;
-};
+  const travel = createTravel(main, reduced, signal);
+  travel.resize();
+  startScrollEngine(motion, signal);
+  lifetime.defer(disposeScrollEngine);
+  const sections = createSections(page, header, terrainUrl);
+  lifetime.defer(sections.text.stop);
+  const gallery = lifetime.own(preview(page, reduced, coarse));
+  const index = lifetime.own(createIndexMenu(menu));
+  const selection = reduced ? undefined : lifetime.own(linkIndex(menu));
 
-function startApplication(): DisposableHandle {
-  const previousOwnership = Reflect.get(window, APPLICATION_OWNER);
-  if (
-    typeof previousOwnership === "object"
-    && previousOwnership !== null
-    && "dispose" in previousOwnership
-    && typeof previousOwnership.dispose === "function"
-  ) {
-    previousOwnership.dispose();
-  }
-  let disposeOwnedApplication = (): void => {};
-  const ownership: ApplicationOwnership = {
-    dispose: () => disposeOwnedApplication(),
-  };
-  Reflect.set(window, APPLICATION_OWNER, ownership);
-  const ownsApplication = (): boolean => Reflect.get(window, APPLICATION_OWNER) === ownership;
-  const sceneAbort = new AbortController();
-  let cancelSceneStart: (() => void) | null = null;
-  let scene: SceneHandle | null = null;
-  let firstStartupFrame: number | null = null;
-  let secondStartupFrame: number | null = null;
-  let watchdog: number | null = null;
-  let disposed = false;
-  let latestCaseMotion: CaseMotion = { kind: "index" };
-  const root = document.documentElement;
-  const loader = document.getElementById("loader");
-  const canvas = document.getElementById("experience-canvas");
-  const caseView = document.getElementById("case-view");
-  const materialStatus = document.querySelector<HTMLElement>("[data-material-status]");
-  const materialControls = Array.from(
-    document.querySelectorAll<HTMLButtonElement>("[data-material-mode]"),
+  const transport = lifetime.own(mountTransport());
+  const attach = (root: HTMLElement) => transport.attach(root, reduced);
+  const reader = lifetime.own(createReader({ dialog, file, reduced, coarse, attach, pulse: travel.pulse }));
+  const dial = lifetime.own(createDial(file, () => reader.state.pick, reader.step));
+  bar(header, -1, attach);
+  const navigation = lifetime.own(
+    createNavigation({
+      ...elements,
+      sections,
+      index,
+      gallery,
+      reader,
+      travel,
+      attach,
+    }),
   );
-  const journeyMotionNodes = Array.from(document.querySelectorAll<HTMLElement>([
-    "[data-journey-copy]",
-    ".profile-statement",
-    ".profile-record",
-  ].join(",")));
-  const rootBaseline = captureRoot(root);
-  const scrollRestorationBaseline = history.scrollRestoration;
-  const applicationBaseline = [
-    ...(loader instanceof HTMLElement ? [captureOwnedDom(loader)] : []),
-    ...(canvas instanceof HTMLElement ? [captureOwnedDom(canvas)] : []),
-    ...materialControls.map((control) => captureOwnedDom(control)),
-    ...(materialStatus === null ? [] : [captureOwnedDom(materialStatus, "text")]),
-    ...(caseView instanceof HTMLElement ? [captureOwnedDom(caseView, "markup")] : []),
-    ...journeyMotionNodes.map((node) => captureOwnedDom(node)),
-  ];
-  const restoreApplicationBaseline = (): void => {
-    for (const baseline of applicationBaseline) restoreOwnedDom(baseline);
-    restoreRoot(root, rootBaseline);
-    // history.scrollRestoration is page-global, not a root attribute: hand the
-    // browser default back at teardown (it runs after the case controller's
-    // own restore, so this write is the final word).
-    history.scrollRestoration = scrollRestorationBaseline;
-  };
 
-  // Journey landings always start at the hero: browser scroll restoration
-  // re-enters mid-document, where the armed intro settles silently and the
-  // first scroll event disposes it — the hero copy never prints and the page
-  // rests mid-journey. Hash landings keep the fragment re-dial owned by
-  // app/chrome/controller/hash-navigation.ts; ?project= deep links keep
-  // cases/controller/location-restoration.ts ownership (the case controller
-  // snapshots history.scrollRestoration after this write, so "manual" is the
-  // baseline it restores while the application lives; restoreApplicationBaseline
-  // returns the pre-boot value at teardown). The deep-link test is the
-  // authoritative parseRoute, the same one the controller restores from: an
-  // unknown or duplicated ?project= is an index landing here too, so it takes
-  // the hero reset instead of waiting for a case that never opens.
-  const deepLinkedCase = parseRoute(new URL(window.location.href)).kind === "case";
-  if (window.location.hash === "" && !deepLinkedCase) {
-    history.scrollRestoration = "manual";
-    window.scrollTo(0, 0);
-  }
-  // The loader overlay is pointer-events: none and the intro's own lock only
-  // arrives with the scene (double rAF + dynamic import + GLB fetch), so the
-  // black boot screen would scroll natively until then — especially iOS
-  // touch, which the Lenis engine (syncTouch: false) never intercepts. Pin
-  // the page from boot until the scene hands over, the watchdog settles, or
-  // startup fails; a missed release would freeze the whole page.
-  const blockTouchScroll = (event: TouchEvent): void => {
-    event.preventDefault();
-  };
-  const startupScrollHold = acquireScrollLock();
-  root.style.overflow = "hidden";
-  root.style.touchAction = "none";
-  window.addEventListener("touchmove", blockTouchScroll, { passive: false });
-  let startupHoldReleased = false;
-  const releaseStartupScrollHold = (introOwnsLock: boolean): void => {
-    if (startupHoldReleased) return;
-    startupHoldReleased = true;
-    window.removeEventListener("touchmove", blockTouchScroll);
-    // At scene handover a live intro run already holds the same inline
-    // styles and releases them when it settles; stripping them here would
-    // unlock the page mid-run.
-    if (!introOwnsLock) {
-      root.style.removeProperty("overflow");
-      root.style.removeProperty("touch-action");
+  function tap(x: number, y: number) {
+    const { active, viewPage } = reader.state;
+    if (active < 0) {
+      if (sections.lastScene === "work") navigation.openSelected();
+      else frame.press(x, y);
+    } else if (viewPage === 0) reader.readChapter(1);
+    else if (viewPage === 3) navigation.next();
+    else {
+      reader.turn(1);
+      travel.pulse();
     }
-    startupScrollHold.release();
-  };
-
-  root.dataset.introState =
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "settled" : "armed";
-  root.classList.add("has-rail");
-  let work: ReturnType<typeof startWorkIndex> | null = null;
-  let chrome: ReturnType<typeof startSiteChrome> | null = null;
-  let cases: CaseController | null = null;
-  try {
-    startScrollEngine();
-    work = startWorkIndex();
-    chrome = startSiteChrome();
-    // On a ?project= boot the case entry IS the entrance (2026-08-06): the
-    // controller opens synchronously inside startCaseController and its 1.1s
-    // timeline holds the blades closed, ticks the leader readout, then
-    // releases onto the register passes, fig-lock and title arrival — all of
-    // which paint below the loader's z-20. The loader otherwise dismisses only
-    // once the scene has started (double rAF, dynamic import, GLB fetch), so
-    // on a cold load that reveal would play behind a black screen. Dismiss it
-    // before the entry builds: the blades mount in this same task, so no frame
-    // renders in the gap. Index boots keep the loader until the scene's own
-    // fade, which is still their assembly.
-    if (deepLinkedCase && loader instanceof HTMLElement) loader.hidden = true;
-    cases = startCaseController({
-      isRetired: () => !ownsApplication() || sceneAbort.signal.aborted,
-      onMotion: (motion) => {
-        latestCaseMotion = motion;
-        scene?.setCaseMotion(motion);
-      },
-    });
-  } catch (error: unknown) {
-    sceneAbort.abort();
-    const ownsApp = ownsApplication();
-    if (ownsApp) Reflect.deleteProperty(window, APPLICATION_OWNER);
-    for (const cleanup of [
-      () => cases?.dispose(),
-      () => chrome?.dispose(),
-      () => work?.dispose(),
-      () => releaseStartupScrollHold(false),
-      disposeScrollEngine,
-      ...(ownsApp ? [restoreApplicationBaseline] : []),
-    ]) {
-      try {
-        cleanup();
-      } catch {
-        // The startup failure stays authoritative.
-      }
-    }
-    throw error;
   }
-  const caseController = cases;
-  const workController = work;
-  const chromeController = chrome;
 
-  const onFallback = (): void => {
-    if (!ownsApplication()) return;
-    caseController.setSceneAvailable(false);
-    disableMaterialControls();
-  };
-  const onPageShow = (event: PageTransitionEvent): void => {
-    if (!event.persisted) return;
-    window.dispatchEvent(new Event("resize"));
-    window.dispatchEvent(new Event("scroll"));
-  };
-  const dispose = (): void => {
-    if (disposed) return;
-    disposed = true;
-    const restoreBaseline = ownsApplication();
-    if (restoreBaseline) Reflect.deleteProperty(window, APPLICATION_OWNER);
-    sceneAbort.abort();
-    cancelSceneStart?.();
-    caseController.setSceneAvailable(false);
-    if (watchdog !== null) window.clearTimeout(watchdog);
-    if (firstStartupFrame !== null) cancelAnimationFrame(firstStartupFrame);
-    if (secondStartupFrame !== null) cancelAnimationFrame(secondStartupFrame);
-    window.removeEventListener("pagehide", onPageHide);
-    window.removeEventListener("pageshow", onPageShow);
-    window.removeEventListener("b4r7x:webgl-fallback", onFallback);
-    let failure: { readonly error: unknown } | undefined;
-    const release = (cleanup: () => void): void => {
-      try {
-        cleanup();
-      } catch (error: unknown) {
-        failure ??= { error };
-      }
-    };
-    release(() => scene?.dispose());
-    scene = null;
-    release(() => caseController.dispose());
-    release(() => chromeController.dispose());
-    release(() => workController.dispose());
-    release(() => releaseStartupScrollHold(false));
-    release(disposeScrollEngine);
-    if (restoreBaseline) release(restoreApplicationBaseline);
-    if (failure !== undefined) throw failure.error;
-  };
-  disposeOwnedApplication = dispose;
-  const onPageHide = (event: PageTransitionEvent): void => {
-    if (!event.persisted) dispose();
-  };
-
-  window.addEventListener("b4r7x:webgl-fallback", onFallback);
-  window.addEventListener("pageshow", onPageShow);
-  window.addEventListener("pagehide", onPageHide);
-  watchdog = window.setTimeout(() => {
-    watchdog = null;
-    if (document.documentElement.dataset.experienceReady !== "false") return;
-    // Release before marking settled so the static page is scrollable the
-    // moment the hero shows.
-    releaseStartupScrollHold(false);
-    document.documentElement.dataset.introState = "settled";
-    const loader = document.getElementById("loader");
-    if (loader instanceof HTMLElement) loader.hidden = true;
-  }, 3500);
-  firstStartupFrame = requestAnimationFrame(() => {
-    firstStartupFrame = null;
-    secondStartupFrame = requestAnimationFrame(() => {
-      secondStartupFrame = null;
-      void import("./scene/start")
-        .then(({ cancelPendingWebGLExperience, startWebGLExperience }) => {
-          cancelSceneStart = cancelPendingWebGLExperience;
-          if (!ownsApplication() || sceneAbort.signal.aborted) return null;
-          return startWebGLExperience();
-        })
-        .then((started) => {
-          if (started === null) return;
-          if (!ownsApplication() || sceneAbort.signal.aborted) {
-            started.dispose();
-            return;
-          }
-          scene = started;
-          releaseStartupScrollHold(scene.ownsIntroScrollLock());
-          scene.setCaseMotion(latestCaseMotion);
-          caseController.setSceneAvailable(true);
-        })
-        .catch((error: unknown) => {
-          if (!ownsApplication() || sceneAbort.signal.aborted) return;
-          releaseStartupScrollHold(false);
-          caseController.setSceneAvailable(false);
-          showFallback(error);
-        });
-    });
+  const gestures = lifetime.own(bearings(tap, pointer, reduced, coarse));
+  const frame = createFrame({
+    ...elements,
+    sections,
+    index,
+    selection,
+    gallery,
+    dial,
+    gestures,
+    transport,
+    reader,
+    navigation,
+    travel,
+    graphics,
+    pointer,
+    reduced,
   });
+  lifetime.defer(cancelDecode);
 
-  return { dispose };
+  function resize() {
+    if (innerHeight <= 0) return;
+    travel.resize();
+    reader.resize(innerHeight);
+  }
+
+  window.addEventListener("resize", resize, { signal });
+  window.addEventListener(
+    "pagehide",
+    (event) => {
+      if (!event.persisted) lifetime.dispose();
+    },
+    { signal },
+  );
+  window.addEventListener(
+    "pageshow",
+    (event) => {
+      if (event.persisted) resize();
+    },
+    { signal },
+  );
+  document.fonts.addEventListener("loadingdone", reader.settleLeaf, { signal });
+
+  navigation.restore();
+  await enter(
+    fonts,
+    graphics.ready,
+    signal,
+    () => {
+      if (reader.state.active >= 0) reader.settleLeaf();
+      else {
+        const position = travel.position();
+        const id = Math.round(Math.max(0, Math.min(total - 1, position - workAt)));
+        sections.paintPage(place(position), id, position);
+      }
+      frame.update(0, 0);
+      startClock(signal, reduced, frame.update, stop);
+    },
+    () => {
+      resize();
+      theme();
+      frame.update(performance.now(), 0);
+    },
+  );
+  if (!signal.aborted) navigation.activate();
 }
 
-startApplication();
+const lifetime = new Lifetime();
+import.meta.hot?.dispose(() => lifetime.dispose());
+
+function stop(error: unknown) {
+  lifetime.rollback();
+  failLoading();
+  console.error("Portfolio stopped", error);
+}
+
+void start(lifetime).catch(stop);

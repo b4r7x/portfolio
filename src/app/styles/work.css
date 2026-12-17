@@ -1,0 +1,328 @@
+/* Giving the text and picker separate rows keeps all six links clear of
+   the action when a longer description needs another line. */
+#page[data-scene="work"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#page .paper.wood-title {
+  grid-row: 2;
+  position: static;
+  transform: none;
+  align-self: start;
+  margin-bottom: 12px;
+}
+
+.strip {
+  grid-row: 3;
+  display: grid;
+  align-self: start;
+}
+
+#page .paper .lead {
+  font: 434 clamp(19px, min(1.63vw, 3vh), 32px)/1.28 var(--display);
+  letter-spacing: -0.037em;
+  max-width: 29ch;
+}
+
+.wood-title .action {
+  margin-top: 4.65vh;
+  font-size: clamp(13px, 0.987vw, 18px);
+}
+
+.wood-title .action:hover {
+  border-bottom-style: dashed;
+}
+
+#page .pick {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.pick .item {
+  display: block;
+  letter-spacing: -0.035em;
+}
+
+.pick i,
+.pick small {
+  font-style: normal;
+  display: none;
+}
+
+.strip .pick {
+  font-size: clamp(13px, 1.07vw, 18px);
+  gap: 0.9vw;
+  color: var(--ink-2);
+}
+
+.strip .pick small:first-child {
+  display: block;
+}
+
+.strip .pick:hover,
+.strip .selected {
+  color: var(--ink);
+}
+
+.strip .selected {
+  position: relative;
+}
+
+.strip .selected::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  right: 0;
+  border-bottom: 1px solid currentColor;
+}
+
+@media (width >= 760px) and (width >= calc(576px + 52.5svh)) and (height >= 500px) {
+  #page[data-scene="work"] {
+    padding-left: 58.3vw;
+    grid-template-rows: 18.08% minmax(34.46%, max-content) 1fr;
+  }
+
+  .wood-title {
+    width: 33.92vw;
+  }
+
+  .wood-title > * + * {
+    margin-top: 2.1vh;
+  }
+
+  .wood-title .eyebrow {
+    margin-bottom: 2.77vh;
+  }
+
+  .wood-title .facts {
+    display: none;
+  }
+
+  #page .paper.wood-title .lead {
+    max-width: min(28ch, 31vw);
+  }
+
+  .wood-title > .action {
+    margin-top: 2.63vh;
+  }
+
+  .strip {
+    grid-template-columns: repeat(3, max-content);
+    gap: 0 1.73vw;
+    width: max-content;
+  }
+
+  .strip .pick {
+    font: 475 clamp(13px, 1.084vw, 21px)/1.13 var(--display);
+    letter-spacing: -0.023em;
+    gap: 0.52vw;
+  }
+
+  .strip .pick small {
+    font-size: 0.765em;
+    margin-top: 0.25em;
+  }
+
+  @media (width < 1140px) or (height < 700px) {
+    .strip .pick small:first-child {
+      display: none;
+    }
+  }
+
+  @media (max-height: 700px) {
+    #page[data-scene="work"] {
+      grid-template-rows: 16.5% minmax(37.17%, max-content) 1fr;
+    }
+
+    #page .paper.wood-title .lead {
+      font-size: min(1.88vw, 3.13vh);
+    }
+
+    .wood-title > .action {
+      margin-top: 1.16vh;
+    }
+  }
+}
+
+@media (width < 760px), (width < calc(576px + 52.5svh)), (height < 500px) {
+  #page[data-scene="work"] {
+    grid-template-rows: minmax(0, var(--work-start, 54%)) minmax(max-content, 1fr) max-content;
+    justify-items: center;
+  }
+
+  #page .paper .lead {
+    font-size: clamp(17px, min(5.16vw, 2.61vh), 32px);
+  }
+
+  .strip {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    width: clamp(264px, 100% - var(--gutter) * 2, 620px);
+    max-width: calc(100% - 10px);
+    margin-bottom: max(3.2vh, env(safe-area-inset-bottom));
+  }
+
+  .strip .pick {
+    position: relative;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.22em;
+    font-family: var(--mono);
+    letter-spacing: 0.02em;
+  }
+
+  /* Keep the project name in each link's accessible name. The summary
+     displays the full selected title above the six numbered markers. */
+  .strip .pick .item {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .strip .pick small:first-child {
+    font-size: clamp(12px, 3.3vw, 16px);
+  }
+
+  .strip .pick i {
+    display: block;
+    white-space: pre;
+    font-size: clamp(10px, 2.52vw, 14px);
+  }
+
+  .strip .selected::after {
+    bottom: -3px;
+    left: 18%;
+    right: 18%;
+  }
+}
+
+@media (height < 646px) and (width < calc(576px + 52.5svh)) {
+  #page[data-scene="work"] {
+    --work-start: 51%;
+  }
+
+  .strip {
+    margin-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .wood-title .action {
+    margin-top: 2.1vh;
+  }
+}
+
+@media (height < 500px) and (orientation: portrait) {
+  #page[data-scene="work"] {
+    --work-start: 50%;
+  }
+
+  /* Keep the action in place as the selected description changes length. */
+  #page .paper.wood-title {
+    display: grid;
+    align-self: stretch;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto minmax(max-content, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+  }
+
+  #page .paper.wood-title h1 {
+    grid-area: 1 / 1;
+    margin: 0;
+    font-size: clamp(24px, 9.5vw, 34px);
+  }
+
+  .wood-title .eyebrow {
+    grid-area: 1 / 2;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    line-height: 1.24;
+  }
+
+  #page .paper.wood-title .lead {
+    grid-column: span 2;
+    align-self: start;
+    font-size: clamp(15px, 3.8vh, 17px);
+    line-height: 1.23;
+    max-width: none;
+    margin-top: 8px;
+    text-wrap: balance;
+  }
+
+  .wood-title .action {
+    margin-top: 4px;
+  }
+
+  @media (height < 360px) {
+    #page .paper.wood-title .lead {
+      font-size: 14px;
+      margin-top: 4px;
+    }
+
+    .wood-title .action {
+      margin-top: 0;
+    }
+  }
+}
+
+@media (height < 500px) and (orientation: landscape) {
+  #page[data-scene="work"] {
+    grid-template-rows: 1fr max-content;
+    padding-top: 44px;
+    justify-items: end;
+    padding-right: var(--gutter);
+  }
+
+  #page .paper.wood-title {
+    grid-row: 1;
+    align-self: center;
+    width: max(132px, 42vw);
+    margin: 0;
+  }
+
+  #page .paper.wood-title h1 {
+    margin-top: 0;
+    font-size: clamp(20px, min(4vw, 8vh), 32px);
+  }
+
+  #page .paper.wood-title .lead {
+    font-size: clamp(13px, min(2.57vw, 4.62vh), 17px);
+  }
+
+  #page .wood-title .action {
+    margin-top: 2.1vh;
+    gap: min(2.7em, 6vw);
+  }
+
+  .strip {
+    grid-row: 2;
+    width: max(132px, 42vw);
+    margin-bottom: max(7px, env(safe-area-inset-bottom));
+  }
+
+  .strip .pick i {
+    display: none;
+  }
+
+  .strip .selected::after {
+    bottom: 5px;
+  }
+
+  /* Two rows keep 44px targets where six columns would be too narrow. */
+  @media (width < 629px) and (height >= 290px) {
+    .strip {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  @media (height < 290px) {
+    .strip {
+      width: max(150px, 42vw);
+    }
+  }
+}

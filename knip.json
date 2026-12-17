@@ -1,11 +1,16 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "testing/**/*.ts"
+    "src/app/cover.ts",
+    "tools/audio/press.mjs"
   ],
   "project": [
-    "src/**/*.ts",
-    "testing/**/*.ts",
+    "src/**/*.ts!",
+    "testing/**/*.{ts,mjs}",
+    "tools/**/*.mjs",
     "*.config.ts"
+  ],
+  "ignoreBinaries": [
+    "ffmpeg"
   ]
 }

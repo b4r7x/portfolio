@@ -1,0 +1,467 @@
+#exhibit {
+  position: absolute;
+}
+
+@media (width >= 760px) and (width >= calc(576px + 52.5svh)) and (height >= 500px) {
+  #case #exhibit {
+    left: 8%;
+    top: 13%;
+    width: 45%;
+    height: 57%;
+  }
+
+  @media (width >= 1000px) and (height >= 540px) {
+    #case #exhibit {
+      left: 10%;
+      width: 43%;
+    }
+  }
+
+  #case #exhibit:has(.ex-skills) {
+    left: 7.7%;
+    width: 41.25%;
+    top: 12%;
+    height: 54%;
+  }
+}
+
+@media (width < 760px), (width < calc(576px + 52.5svh)) {
+  #exhibit {
+    width: 90vw;
+    left: 5vw;
+    top: 10%;
+    height: 36%;
+  }
+
+  #case:has(.report) #exhibit {
+    top: 9%;
+    height: 34%;
+  }
+}
+
+@media (width < calc(576px + 52.5svh)) and (500px <= height < 646px) {
+  #case #exhibit,
+  #case:has(.report) #exhibit {
+    top: max(46px, 8%);
+    height: min(28%, calc(36.4% - 48px));
+  }
+
+  #case .ex-transport {
+    min-width: 100%;
+  }
+
+  #case .ex-recording .ex-transport {
+    justify-content: space-between;
+  }
+
+  #case #exhibit:has(.ex-skills) {
+    top: max(46px, 9%);
+    height: 34.5%;
+  }
+}
+
+@media (height < 500px) and (orientation: landscape) {
+  #case #exhibit,
+  #case:has(.report) #exhibit {
+    width: min(45%, 50% - 23px);
+    height: 68%;
+    left: 4%;
+    top: max(44px, 14%);
+  }
+}
+
+@media (height < 500px) and (orientation: portrait) {
+  #case #exhibit,
+  #case:has(.report) #exhibit {
+    top: 50px;
+  }
+
+  #case:has(.report) #exhibit {
+    height: calc(36.2% - 50px);
+  }
+}
+
+.ex-media {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
+  container-type: size;
+  color: var(--ink);
+  font: 400 12px/1 var(--mono);
+  user-select: none;
+}
+
+.ex-media button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ex-media button:focus-visible,
+.ex-media input:focus-visible {
+  outline: 1px dashed var(--ink);
+  outline-offset: -2px;
+}
+
+.ex-recording {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  --edge: 115%;
+}
+
+.ex-recording:fullscreen {
+  background: var(--paper);
+  width: 100vw;
+  height: 100vh;
+}
+
+.ex-recording > div {
+  width: min(100cqw, (100cqh - 44px) * 1440 / 834);
+}
+
+.ex-recording > div:first-child {
+  position: relative;
+  aspect-ratio: 1440 / 834;
+}
+
+.ex-recording :is(video, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: grayscale(1) invert(1) contrast(1.06) brightness(1.04);
+  mix-blend-mode: multiply;
+}
+
+html[data-theme="black"] .ex-recording :is(video, img) {
+  filter: grayscale(1) contrast(1.1) brightness(1.1);
+  mix-blend-mode: lighten;
+}
+
+/* Two matching cuts reveal the video and the type grid generated from the same frame. */
+.ex-recording:not(:fullscreen) :is(video, img) {
+  clip-path: polygon(0 0, var(--edge, 115%) 0, calc(var(--edge, 115%) - 15%) 100%, 0 100%);
+}
+
+.ex-facsimile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  clip-path: polygon(var(--edge, 115%) 0, 100% 0, 100% 100%, calc(var(--edge, 115%) - 15%) 100%);
+}
+
+[style*="--expose: 1;"] .ex-facsimile,
+.ex-recording:fullscreen .ex-facsimile {
+  display: none;
+}
+
+.ex-transport {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.42cqw, 14px);
+  min-width: min(100%, 288px);
+  font-size: clamp(11px, 3.5cqw, 13px);
+}
+
+.ex-transport button[aria-pressed="false"] {
+  opacity: 0.63;
+}
+
+.ex-transport button:hover,
+.ex-transport button[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.ex-transport input {
+  flex: 1;
+  appearance: none;
+  min-width: 44px;
+  height: 44px;
+  margin: 0;
+  background:
+    linear-gradient(to right, var(--ink) var(--played, 0%), color-mix(in srgb, var(--ink) 25%, transparent) 0%) center/100% 1px no-repeat;
+  cursor: pointer;
+}
+
+.ex-transport input::-webkit-slider-thumb {
+  appearance: none;
+  width: 3px;
+  height: 13px;
+  background: var(--ink);
+}
+
+.ex-transport input::-moz-range-thumb {
+  width: 3px;
+  height: 13px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+}
+
+.ex-transport .ex-expand {
+  margin-left: auto;
+}
+
+.ex-expand::before {
+  content: "";
+  width: 15px;
+  height: 13px;
+  border: 1.5px solid currentColor;
+  mask:
+    linear-gradient(to right, black 33%, transparent 33% 67%, black 67%),
+    linear-gradient(to bottom, black 33%, transparent 33% 67%, black 67%);
+  mask-composite: intersect;
+}
+
+.ex-recording .ex-type {
+  letter-spacing: 0.03em;
+}
+
+:where(.fallback) .ex-recording .ex-type,
+.ex-recording:fullscreen .ex-type {
+  display: none;
+}
+
+@container (width < 392px) or (height < 212px) {
+  .ex-transport time {
+    display: none;
+  }
+}
+
+@container (width < 392px) {
+  .ex-recording .ex-transport {
+    gap: 3px;
+  }
+}
+
+@container (width < 290px) {
+  .ex-recording .ex-transport {
+    position: relative;
+    min-width: 100%;
+    justify-content: space-between;
+  }
+
+  .ex-transport .ex-expand {
+    margin-left: 0;
+  }
+
+  .ex-transport input {
+    position: absolute;
+    left: 0;
+    bottom: 44px;
+    width: 100%;
+    --seek-height: min(44px, 100cqh - 44px);
+    height: var(--seek-height);
+    background-position: center bottom 2px;
+  }
+
+  .ex-transport input::-webkit-slider-thumb {
+    transform: translateY(calc(var(--seek-height) / 2 - 5px));
+  }
+}
+
+@container (width < 236px) {
+  .ex-recording .ex-transport {
+    gap: 0;
+  }
+
+  .ex-transport button {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+}
+
+.ex-skills canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ex-skills button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: clamp(11px, 2.7cqw, 13px);
+  letter-spacing: 0;
+  isolation: isolate;
+}
+
+.ex-skills .ex-tag {
+  font-size: clamp(10px, 2.5cqw, 12px);
+  width: min(18cqw, 94px);
+}
+
+.ex-skills button::before {
+  content: "";
+  position: absolute;
+  inset: 11px 8px;
+  z-index: -1;
+}
+
+.ex-skills .ex-tag::before {
+  inset-inline: 0;
+}
+
+@media (hover: hover) {
+  .ex-skills button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.ex-skills .ex-node {
+  width: 44px;
+  font-size: clamp(11px, 3cqw, 14px);
+}
+
+.ex-skills .ex-node::before {
+  inset: 9px;
+  border-radius: 50%;
+}
+
+.ex-skills :is(.ex-node, .ex-tag) {
+  transition: color 0.12s;
+}
+
+.fallback .ex-skills .ex-node::before {
+  outline: 1px dotted var(--ink-2);
+}
+
+.ex-skills .ex-node[aria-pressed="true"]::before {
+  outline: 0;
+}
+
+.ex-skills .ex-tag[aria-pressed="true"]::before {
+  transform: rotate(-2deg);
+  outline: 1px solid currentColor;
+}
+
+@container (height < 300px) or (width < 421px) {
+  .ex-skills .ex-node::before {
+    inset: 11px;
+  }
+}
+
+@container (width < 190px) {
+  .ex-skills .ex-node {
+    min-width: 0;
+    width: 36px;
+    height: 36px;
+  }
+
+  .ex-skills .ex-node::before {
+    inset: 7px;
+  }
+}
+
+:where(html:not(.fallback)) .ex-transport,
+:where(html:not(.fallback)) .ex-skills {
+  animation: open-exhibit 0.26s 0.185s both;
+}
+
+@keyframes open-exhibit {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.notches {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  color: var(--ink);
+  fill: currentColor;
+  overflow: visible;
+  touch-action: none;
+}
+
+.bezel {
+  pointer-events: stroke;
+  touch-action: none;
+  cursor: grab;
+  outline: 0;
+}
+
+.bezel:active {
+  cursor: grabbing;
+}
+
+.groove {
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 0.55;
+  stroke-dasharray: 0.48 1.42;
+  opacity: 0.68;
+}
+
+.notch {
+  opacity: 0.56;
+}
+
+.needle > * {
+  paint-order: stroke fill;
+}
+
+.needle {
+  filter: drop-shadow(0 0 1px var(--paper));
+}
+
+.notch.major {
+  opacity: 0.77;
+}
+
+.notch.tuned {
+  opacity: 1;
+}
+
+.notch.tuned > * {
+  stroke: currentColor;
+  stroke-width: 0.53;
+}
+
+.needle circle {
+  stroke: currentColor;
+  fill: var(--paper);
+  stroke-width: 2;
+}
+
+.needle path {
+  stroke: var(--paper);
+  stroke-width: 0.85;
+}
+
+.notches:has(.bezel:focus-visible) .groove,
+.notches:has(.bezel:hover) .groove {
+  opacity: 1;
+  stroke-width: 0.65;
+  stroke-dasharray: 1.32 1.76;
+}
+
+.notches:has(.bezel:focus-visible) .needle circle {
+  fill: currentColor;
+}
+
+@media (height < 500px) and (orientation: landscape) {
+  .notches {
+    display: none;
+  }
+}

@@ -1,0 +1,8 @@
+import levels from "./mehico.bin?url";
+
+export const master = {
+  id: "mehico",
+  levels,
+  duration: 123.25151927437642,
+  preview: "AAABAQEBAgMCAgQFBQYFBgUICggHCQoNBg8NEA4MFAwUGBURFB4OEh8gJCkeJxwqOCkjKzI/JEQ8RFyej4lwX2pwjn+GeZSQi3yUi22UXG1qfUKTj3RzeKadioNwXXJ8foZ9e5aVkG2aimOWV3lghieUk217fpGohXaRZ12djJiSXZGGf4SFh3h5lIVliImZXJ2HlZ6Vi3KVYGeYkpuRYoyFe46IjXOMiH9ig2qea5KJlJmONy40Qj8yPDovNDU3OjxBNzZCPj07NjY6PDg4OT02LzksNTs2PT09P0JBNC4rLzAwhX9apJZ4i2yVU6aMlnxzlWqPeW51bGJ3notofZmUhIlZaJhxiHOUbZ6KkHp9ildYPS8qHxcYFQ4IBgQC",
+};

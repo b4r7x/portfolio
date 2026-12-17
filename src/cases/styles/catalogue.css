@@ -1,0 +1,232 @@
+/* One optional directory, in the same column as the passage it replaces. */
+#case .pager .browse {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.69em;
+  width: auto;
+  min-height: 44px;
+  margin-inline-start: clamp(8px, 2.1vw, 48px);
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: nowrap;
+}
+
+.browse i {
+  width: 1.04em;
+  height: 0.87em;
+  background: linear-gradient(currentColor 0 0) 0 center/100% 1px no-repeat;
+  border-block: 1px solid;
+  transition: transform 0.28s var(--out);
+}
+
+.browse:is(:hover, :focus-visible) i {
+  transform: skewX(-21deg) scaleX(0.8);
+}
+
+#case:has(#skill-directory:not([hidden])) > :is(.reading, .stations) {
+  visibility: hidden;
+}
+
+#skill-directory:not([hidden]) {
+  position: absolute;
+  z-index: 2;
+  inset: max(77px, 11%) 8.6% 17% 58.35%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) 44px;
+  max-height: 740px;
+  row-gap: clamp(8px, 1.51vh, 18px);
+  font: 400 var(--unit)/1.2 var(--mono);
+  pointer-events: auto;
+}
+
+.directory-groups {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-block: 1px solid var(--hair);
+}
+
+.directory-groups button {
+  min-height: clamp(44px, 4.92vh, 49px);
+  text-align: left;
+  color: var(--ink-2);
+  letter-spacing: 0.03em;
+}
+
+.directory-groups button::before {
+  content: "/ ";
+  white-space: pre;
+  opacity: 0;
+}
+
+.directory-groups button[aria-pressed="true"]::before {
+  opacity: 1;
+}
+
+.directory-groups button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--ink);
+}
+
+.directory-rows {
+  display: grid;
+  align-content: start;
+  grid-template-rows: repeat(var(--lines, 1), minmax(44px, 1fr));
+  container-type: inline-size;
+}
+
+.directory-rows button {
+  display: flex;
+  align-items: center;
+  gap: 0.86em;
+  text-align: left;
+  font: 400 clamp(11px, 4.24cqw, 20px)/1.18 var(--mono);
+  letter-spacing: -0.043em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  width: 100%;
+  max-height: 53px;
+}
+
+.directory-rows button small {
+  color: var(--ink-2);
+  font-size: 0.77em;
+  letter-spacing: 0;
+}
+
+.directory-rows button::after {
+  content: "↵";
+  margin-left: auto;
+  opacity: 0;
+}
+
+.directory-rows button[aria-current="true"]::after {
+  content: "✓";
+  opacity: 1;
+}
+
+.directory-rows button:is(:hover, :focus-visible)::after {
+  opacity: 1;
+}
+
+.directory-actions {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  border-top: 1px solid var(--hair);
+  font-variant-numeric: tabular-nums;
+}
+
+.directory-actions button {
+  height: 44px;
+  min-width: 44px;
+}
+
+.directory-actions button[data-shift] {
+  font-size: 20px;
+}
+
+.directory-actions button[data-return] {
+  margin-left: auto;
+  font-size: 1.12em;
+}
+
+@media (width < 365px), (width < 644px) and (height < 500px) and (orientation: landscape) {
+  .directory-actions {
+    gap: 0.4em;
+    font-size: 11px;
+  }
+
+  .directory-rows button {
+    gap: 0.42em;
+  }
+
+  #case .pager .browse {
+    font-size: 11px;
+    margin-inline-start: 4px;
+  }
+}
+
+@media (height >= 500px) and (width < calc(576px + 52.5svh)), (height < 500px) and (orientation: portrait) {
+  #skill-directory:not([hidden]) {
+    inset: 47% var(--gutter) max(7.7%, 1.7% + 47px, 55px + env(safe-area-inset-bottom));
+    row-gap: 6px;
+  }
+}
+
+@media (height < 500px) and (orientation: landscape) {
+  #skill-directory:not([hidden]) {
+    inset: 57px 4.1% 49px 54%;
+    row-gap: 3px;
+  }
+
+  @media (height < 350px) {
+    #skill-directory:not([hidden]) {
+      inset-block: 51px 44px;
+      row-gap: 1px;
+    }
+  }
+
+  @media (width < 540px) {
+    #skill-directory:not([hidden]) {
+      inset-inline: var(--case-column);
+    }
+
+    .directory-groups button {
+      text-align: center;
+    }
+
+    .directory-groups button::before,
+    #case .pager .browse i {
+      display: none;
+    }
+
+    .directory-groups button[aria-pressed="true"] {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    .directory-actions,
+    #case .reading .pager {
+      gap: 0;
+    }
+
+    #case .pager .browse {
+      margin: 0;
+    }
+  }
+}
+
+/* On a very short portrait screen, the same six groups are in Browse all. Give the text and its controls the space of the duplicate map. */
+@media (height < 478px) and (orientation: portrait) {
+  #case:has(#skill-directory) > :is(#exhibit, .stations) {
+    display: none;
+  }
+
+  #skill-directory:not([hidden]) {
+    inset-block: min(44%, 100% - 234px - env(safe-area-inset-bottom)) calc(46px + env(safe-area-inset-bottom));
+    row-gap: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .directory-rows button {
+    animation: register-row 0.27s var(--out) backwards;
+    animation-delay: calc(13ms * var(--order));
+  }
+}
+
+@keyframes register-row {
+  0% {
+    opacity: 0;
+    transform: translateX(-0.67em);
+    text-shadow: 3px 0 #de4c4390, -3px 0 #409ec294;
+  }
+
+  34% {
+    text-shadow: -2px 0 #de4c4390, 2px 0 #409ec294;
+  }
+
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}

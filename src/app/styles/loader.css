@@ -1,0 +1,165 @@
+/* This sheet is linked from the document so the first paint and the
+   fallback work before the main module or its fonts are available. */
+html {
+  background: #f1f0eb;
+}
+
+html[data-theme="black"] {
+  background: #111110;
+}
+
+#cover {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+  touch-action: pinch-zoom;
+  background: #111110;
+  color: #e9e5dc;
+  cursor: progress;
+}
+
+html[data-theme="white"] #cover {
+  background: #f1f0eb;
+  color: #1c1c1c;
+}
+
+html #cover.drawing {
+  background: transparent;
+}
+
+#cover canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#cover > div {
+  position: absolute;
+  top: 85%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: baseline;
+  gap: 0.07em;
+  font: 400 clamp(23px, min(2.4vw, 3.8vh), 40px) / 1 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  letter-spacing: -0.07em;
+  font-variant-numeric: tabular-nums;
+}
+
+#cover small {
+  font-size: 0.63em;
+  letter-spacing: -0.03em;
+  opacity: 0.81;
+}
+
+#cover > div::before,
+#cover > div::after {
+  position: absolute;
+  top: 50%;
+  width: clamp(16px, 2.1vw, 38px);
+  height: 1px;
+  content: "";
+  opacity: 0.5;
+  background: currentColor;
+}
+
+#cover > div::before {
+  right: calc(50% + 2.04em);
+}
+
+#cover > div::after {
+  left: calc(50% + 2.04em);
+}
+
+/* Remain scrollable even if setup stopped with the document locked. */
+#fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 21;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  --margin: max(6vw, (100vw - 42rem) / 2);
+  padding: max(2rem, env(safe-area-inset-top)) max(var(--margin), env(safe-area-inset-right))
+    max(2rem, env(safe-area-inset-bottom)) max(var(--margin), env(safe-area-inset-left));
+  background: #111110;
+  color: #e9e5dc;
+  font: 1rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+html[data-theme="white"] #fallback {
+  background: #f1f0eb;
+  color: #1c1c1c;
+}
+
+#fallback h1 {
+  font: 650 clamp(2rem, 6vw, 3.5rem) / 1.1 system-ui, sans-serif;
+  letter-spacing: -0.04em;
+}
+
+#fallback h2 {
+  margin-block: 1.5em 0.5em;
+  font: 600 1.4rem/1.2 system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+#fallback p {
+  margin-block: 1em;
+}
+
+#fallback .skills > div {
+  display: grid;
+  grid-template-columns: 7em 1fr;
+  padding-block: 0.3em;
+}
+
+#fallback .skills dd {
+  margin: 0;
+}
+
+#fallback ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#fallback li + li {
+  margin-top: 0.4em;
+}
+
+#fallback nav {
+  margin-top: 1.5em;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5em;
+}
+
+#fallback a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+#fallback a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+  html #cover:not([hidden]),
+  #fallback {
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  #cover canvas {
+    visibility: hidden;
+  }
+}

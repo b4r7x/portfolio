@@ -1,0 +1,18 @@
+Tatra Mountains / terrain
+
+Two sections of the height field in Mapzen Terrain Tiles, Skadi format.
+Sources and attribution
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+SRTM data courtesy of the U.S. Geological Survey.
+Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers.
+
+https://s3.amazonaws.com/elevation-tiles-prod/skadi/N49/N49E019.hgt.gz
+https://s3.amazonaws.com/elevation-tiles-prod/skadi/N49/N49E020.hgt.gz
+
+The near ridge uses a 273 by 57 crop around Giewont. The horizon is
+a 321 by 77 crop at one third of the original sampling rate. The view
+looks south. Both fields are triangulated, rescaled and combined with
+a hand-drawn treeline, an enlarged summit cross, a wooden chapel and
+a lake. This is an imaginary landscape.

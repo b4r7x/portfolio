@@ -1,15 +1,30 @@
 import { agentSkillsProject } from "./projects/agent-skills";
+import { brokebotProject } from "./projects/brokebot";
 import { diffgazerProject } from "./projects/diffgazer";
-import type { PortfolioProject, ProjectVisualKind, RegistryEntry, TraceMedia } from "./projects/model";
+import type { PortfolioProject } from "./projects/model";
 import { nukeSkillsProject } from "./projects/nuke-skills";
-import { splitbriefProject } from "./projects/splitbrief";
+import { scrublineProject } from "./projects/scrubline";
+import { specdivideProject } from "./projects/specdivide";
 
-export const PROJECTS = [
+export type { PortfolioProject, ProjectSlug, RegistryEntry } from "./projects/model";
+export { firstRelease } from "./projects/specdivide";
+
+export const projects: readonly PortfolioProject[] = [
   diffgazerProject,
-  splitbriefProject,
+  specdivideProject,
   agentSkillsProject,
   nukeSkillsProject,
-] as const satisfies readonly PortfolioProject[];
+  brokebotProject,
+  scrublineProject,
+];
+export const total = projects.length;
 
-export type ProjectSlug = (typeof PROJECTS)[number]["slug"];
-export type { PortfolioProject, ProjectVisualKind, RegistryEntry, TraceMedia };
+export function number(index: number): string {
+  return String(index + 1).padStart(2, "0");
+}
+
+export function heading(index: number): string {
+  const { description } = projects[index];
+  const end = description.indexOf(". ");
+  return end < 0 ? description : description.slice(0, end + 1);
+}

@@ -1,121 +1,36 @@
 #!/usr/bin/env node
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { globSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const repositoryRoot = resolve(fileURLToPath(new URL("../..", import.meta.url)));
+const root = fileURLToPath(new URL("../..", import.meta.url));
 
-function extractQuotedPaths(source, arrayName) {
-  const match = new RegExp(
-    `const ${arrayName} = \\[([\\s\\S]*?)\\];`,
-    "u",
-  ).exec(source);
-  if (match?.[1] === undefined) {
-    throw new Error(`Missing ${arrayName} in suite-inventory.test.ts`);
+function list(...args) {
+  const result = spawnSync("pnpm", ["exec", ...args], { cwd: root, encoding: "utf8" });
+  if (result.error) throw result.error;
+  const report = result.stdout.trim() ? JSON.parse(result.stdout) : undefined;
+  if (result.status !== 0 || !report) {
+    const errors = report?.errors?.map(({ message }) => message).join("\n");
+    throw new Error(errors || result.stderr || `Failed to list tests with ${args[0]}`);
   }
-  return [...match[1].matchAll(/"([^"]+)"/gu)].map((entry) => entry[1]);
+  return report;
 }
 
-function canonicalUnitInventory() {
-  const source = readFileSync(
-    resolve(repositoryRoot, "testing/tooling/suite-inventory.test.ts"),
-    "utf8",
-  );
-  return [
-    ...extractQuotedPaths(source, "phaseFiveSuiteFloor"),
-    ...extractQuotedPaths(source, "laterSuiteAllowlist"),
-  ];
+function checkDiscovery(runner, suffix, files) {
+  const onDisk = new Set(globSync([`src/**/*${suffix}`, `testing/**/*${suffix}`], { cwd: root }));
+  const discovered = new Set(files.map((file) => relative(root, file)));
+  const missing = [...onDisk].filter((file) => !discovered.has(file));
+  const extra = [...discovered].filter((file) => !onDisk.has(file));
+
+  for (const file of missing.sort()) console.error(`${runner} missed ${file}`);
+  for (const file of extra.sort()) console.error(`${runner} unexpectedly collected ${file}`);
+  if (missing.length || extra.length) process.exitCode = 1;
+  else console.log(`${runner} discovered all ${onDisk.size} ${suffix} files`);
 }
 
-function canonicalE2eInventory() {
-  const architecture = readFileSync(
-    resolve(repositoryRoot, "docs/architecture.md"),
-    "utf8",
-  );
-  const section = /### Maintained paths\s+```text\n([\s\S]*?)\n```/u.exec(
-    architecture,
-  );
-  if (section?.[1] === undefined) {
-    throw new Error("Missing maintained path census in docs/architecture.md");
-  }
-  return section[1]
-    .split("\n")
-    .filter((path) => path.startsWith("testing/e2e/") && path.endsWith(".spec.ts"));
-}
+const unit = list("vitest", "list", "--filesOnly", "--json");
+checkDiscovery("Vitest", ".test.ts", unit.map(({ file }) => resolve(root, file)));
 
-function normalizeUnitPath(suitePath) {
-  return relative(repositoryRoot, resolve(repositoryRoot, suitePath)).replaceAll(
-    "\\",
-    "/",
-  );
-}
-
-function discoveredUnitPaths() {
-  return execFileSync("pnpm", ["exec", "vitest", "list", "--filesOnly"], {
-    cwd: repositoryRoot,
-    encoding: "utf8",
-  })
-    .trim()
-    .split(/\r?\n/u)
-    .filter(Boolean)
-    .map(normalizeUnitPath)
-    .sort();
-}
-
-function discoveredE2ePaths() {
-  const lines = execFileSync("pnpm", ["exec", "playwright", "test", "--list"], {
-    cwd: repositoryRoot,
-    encoding: "utf8",
-  })
-    .trim()
-    .split(/\r?\n/u);
-
-  const paths = new Set();
-  for (const line of lines) {
-    const match = /^\s+(.+\.spec\.ts):\d+:\d+/u.exec(line);
-    if (match?.[1] !== undefined) {
-      paths.add(`testing/e2e/${match[1].replaceAll("\\", "/")}`);
-    }
-  }
-  return [...paths].sort();
-}
-
-function assertInventoryMatchesDiscovery(kind, expected, discovered) {
-  const expectedSet = new Set(expected);
-  const discoveredSet = new Set(discovered);
-  const missing = expected.filter((path) => !discoveredSet.has(path));
-  const extra = discovered.filter((path) => !expectedSet.has(path));
-  if (missing.length > 0 || extra.length > 0) {
-    const details = [];
-    if (missing.length > 0) {
-      details.push(`missing from discovery:\n${missing.map((p) => `  - ${p}`).join("\n")}`);
-    }
-    if (extra.length > 0) {
-      details.push(`unexpected in discovery:\n${extra.map((p) => `  - ${p}`).join("\n")}`);
-    }
-    throw new Error(`${kind} inventory mismatch:\n${details.join("\n")}`);
-  }
-  if (expectedSet.size !== expected.length) {
-    throw new Error(`${kind} inventory contains duplicate paths`);
-  }
-}
-
-function main() {
-  const expectedUnit = canonicalUnitInventory().sort();
-  const expectedE2e = canonicalE2eInventory().sort();
-
-  assertInventoryMatchesDiscovery("unit", expectedUnit, discoveredUnitPaths());
-  assertInventoryMatchesDiscovery("e2e", expectedE2e, discoveredE2ePaths());
-  process.stdout.write(
-    `test discovery inventory: unit=${expectedUnit.length} e2e=${expectedE2e.length}\n`,
-  );
-}
-
-try {
-  main();
-} catch (error) {
-  const message = error instanceof Error ? error.message : String(error);
-  process.stderr.write(`${message}\n`);
-  process.exit(1);
-}
+const e2e = list("playwright", "test", "--list", "--reporter=json");
+checkDiscovery("Playwright", ".spec.ts", e2e.suites.map(({ file }) => resolve(e2e.config.rootDir, file)));

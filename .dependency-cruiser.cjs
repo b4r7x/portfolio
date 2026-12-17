@@ -1,67 +1,112 @@
+const domains = ["app", "audio", "cases", "scene"];
+const runtime = { path: "^src/", pathNot: "\\.test\\.ts$" };
+const worker = "^src/scene/scenery\\.worker\\.ts$";
+const preparation = "^src/scene/preparation\\.ts$";
+const cover = "^src/app/cover\\.ts$";
+const entries = ["^src/bootstrap\\.ts$", worker, cover];
+
 module.exports = {
   forbidden: [
     {
       name: "no-circular",
       severity: "error",
-      from: { path: "^src" },
+      from: { path: "^src/" },
       to: { circular: true },
     },
     {
       name: "no-unresolvable",
       severity: "error",
-      from: { path: "^src" },
+      from: { path: "^src/" },
       to: { couldNotResolve: true },
     },
     {
+      // A test or a disconnected group of files must not keep dead modules alive.
+      // Worker URLs are checked separately in the structure suite.
       name: "no-orphans",
       severity: "error",
-      from: {
-        orphan: true,
-        pathNot: "(^src/bootstrap\\.ts$|\\.d\\.ts$)",
+      from: { path: entries },
+      to: {
+        path: "^src/.*\\.ts$",
+        pathNot: [...entries, "\\.(?:d|test)\\.ts$"],
+        reachable: false,
       },
-      to: {},
+    },
+    {
+      name: "production-stays-in-src",
+      severity: "error",
+      from: runtime,
+      to: { dependencyTypes: ["local", "localmodule"], pathNot: "^src/" },
+    },
+    {
+      name: "no-test-imports",
+      severity: "error",
+      from: runtime,
+      to: { path: "\\.test\\.ts$" },
+    },
+    {
+      name: "styles-use-the-manifest",
+      severity: "error",
+      from: runtime,
+      to: { path: "\\.css$" },
+    },
+    {
+      name: "bootstrap-is-root",
+      severity: "error",
+      from: { path: "^src/" },
+      to: { path: "^src/bootstrap\\.ts$" },
     },
     {
       name: "shared-is-foundation",
       severity: "error",
       from: { path: "^src/shared/" },
-      to: { path: "^src/(app|cases|scene)/|^src/bootstrap\\.ts$" },
+      to: { path: "^src/", pathNot: "^src/shared/" },
+    },
+    ...domains.map((domain) => ({
+      name: `${domain}-is-isolated`,
+      severity: "error",
+      from: { path: `^src/${domain}/` },
+      to: { path: "^src/", pathNot: `^src/(${domain}|shared)/` },
+    })),
+    {
+      // Vite inlines this script before the application can load.
+      name: "standalone-cover",
+      severity: "error",
+      from: { path: cover },
+      to: { dependencyTypesNot: ["type-only", "type-import"] },
     },
     {
-      name: "cases-is-isolated",
+      name: "cover-is-a-separate-entry",
       severity: "error",
-      from: { path: "^src/cases/" },
-      to: { path: "^src/(app|scene)/|^src/bootstrap\\.ts$" },
+      from: runtime,
+      to: { path: cover },
     },
     {
-      name: "scene-is-isolated",
+      name: "worker-is-a-separate-entry",
       severity: "error",
-      from: { path: "^src/scene/" },
-      to: { path: "^src/(app|cases)/|^src/bootstrap\\.ts$" },
+      from: runtime,
+      to: { path: "\\.worker\\.ts$" },
     },
     {
-      name: "app-does-not-own-bootstrap",
+      // The URL edge from preparation to the worker closes any such cycle.
+      name: "worker-cannot-reach-launcher",
       severity: "error",
-      from: { path: "^src/app/" },
-      to: { path: "^src/bootstrap\\.ts$" },
+      from: { path: worker },
+      to: { path: preparation, reachable: true },
     },
     {
-      name: "app-does-not-reach-scene",
+      name: "lazy-graphics",
       severity: "error",
-      from: { path: "^src/app/" },
-      to: { path: "^src/scene/" },
-    },
-    {
-      name: "app-does-not-reach-cases",
-      severity: "error",
-      from: { path: "^src/app/" },
-      to: { path: "^src/cases/" },
+      from: { path: "^src/", pathNot: [worker, "\\.test\\.ts$"] },
+      to: {
+        path: "^src/scene/(renderer|geometry/landscape)\\.ts$",
+        dependencyTypesNot: ["type-only", "type-import"],
+        dynamic: false,
+      },
     },
   ],
   options: {
     tsConfig: { fileName: "tsconfig.app.json" },
     tsPreCompilationDeps: true,
     doNotFollow: { path: "node_modules" },
-    includeOnly: { path: "^src" },
   },
 };

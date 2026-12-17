@@ -1,9 +1,0 @@
-
-.chapter {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  min-height: 118svh;
-  padding: 6rem var(--edge) var(--edge);
-}
-

@@ -1,9 +1,15 @@
-@import "./app/document.css";          /* old lines 1-319 */
-@import "./app/chrome/style.css";      /* old lines 320-799 */
-@import "./scene/style.css";           /* old lines 800-853 */
-@import "./app/journey.css";           /* old lines 854-1941 */
-@import "./cases/style.css";           /* old lines 1942-3792 */
-@import "./scene/ending/style.css";    /* old lines 3793-3924 */
-@import "./app/footer.css";            /* old lines 3925-4163 */
-@import "./app/responsive.css";        /* old lines 4164-4957 */
-@import "./app/reduced-motion.css";    /* old lines 4958-5081 */
+@import "./app/styles/base.css";
+@import "./app/styles/typography.css";
+@import "./app/styles/header.css";
+@import "./app/styles/index-menu.css";
+@import "./app/styles/sections.css";
+@import "./app/styles/form.css";
+@import "./app/styles/work.css";
+@import "./cases/styles/reader.css";
+@import "./cases/styles/chapters.css";
+@import "./cases/styles/media.css";
+@import "./audio/player.css";
+@import "./cases/styles/catalogue.css";
+@import "./app/styles/theme.css";
+@import "./app/styles/lettering.css";
+@import "./cases/styles/typography.css";

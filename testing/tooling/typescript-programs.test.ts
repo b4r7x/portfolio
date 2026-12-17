@@ -1,74 +1,52 @@
-import { join, normalize } from "node:path";
+import { globSync } from "node:fs";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
 import * as ts from "typescript";
+import { describe, expect, it } from "vitest";
 
-const PROJECT_ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const ROOT_CONFIG = join(PROJECT_ROOT, "tsconfig.json");
-const PROGRAM_ANCHORS = [
-  {
-    config: "tsconfig.app.json",
-    source: "src/bootstrap.ts",
-  },
-  {
-    config: "tsconfig.tests.json",
-    source: "src/scene/trail/mode.test.ts",
-  },
-  {
-    config: "tsconfig.tools.json",
-    source: "vite.config.ts",
-  },
-] satisfies readonly {
-  config: string;
-  source: string;
-}[];
-const STRICT_OPTIONS = {
-  strict: true,
-  noUnusedLocals: true,
-  noUnusedParameters: true,
-  noFallthroughCasesInSwitch: true,
-  noUncheckedSideEffectImports: true,
-  isolatedModules: true,
-};
+const root = fileURLToPath(new URL("../..", import.meta.url));
 
-function maintainedProgramConfigPaths(): string[] {
-  const parsedRoot = parseMaintainedProgram(ROOT_CONFIG);
-  const references = parsedRoot.projectReferences ?? [];
-  expect(references.length).toBeGreaterThan(0);
-
-  return references.map(({ path }) => normalize(path));
-}
-
-function parseMaintainedProgram(configPath: string) {
-  const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
-  const parsedConfig = ts.parseJsonConfigFileContent(
-    configFile.config,
-    ts.sys,
-    PROJECT_ROOT,
-    undefined,
-    configPath,
-  );
-
-  expect(configFile.error).toBeUndefined();
-  expect(parsedConfig.errors).toEqual([]);
-
-  return parsedConfig;
+function parseProgram(config: string) {
+  const path = join(root, config);
+  const file = ts.readConfigFile(path, ts.sys.readFile);
+  expect(file.error).toBeUndefined();
+  const program = ts.parseJsonConfigFileContent(file.config, ts.sys, root, undefined, path);
+  expect(program.errors).toEqual([]);
+  return program;
 }
 
 describe("TypeScript programs", () => {
-  it("all maintained TypeScript programs participate in check", () => {
-    const discoveredConfigs = maintainedProgramConfigPaths();
-    const expectedConfigs = PROGRAM_ANCHORS.map(({ config }) => normalize(join(PROJECT_ROOT, config)));
+  const sources = globSync("src/**/*.ts", { cwd: root });
+  const runtime = sources.filter((file) => !file.endsWith(".test.ts"));
+  const programs = {
+    "tsconfig.app.json": runtime.filter((file) => !file.endsWith(".worker.ts")),
+    "tsconfig.worker.json": runtime.filter((file) => file.endsWith(".worker.ts")),
+    "tsconfig.tests.json": [...sources, ...globSync("testing/**/*.ts", { cwd: root })],
+    "tsconfig.tools.json": globSync("*.config.ts", { cwd: root }),
+  };
 
-    expect([...discoveredConfigs].sort()).toEqual([...expectedConfigs].sort());
+  it("checks all four programs in the root build", () => {
+    const references = parseProgram("tsconfig.json").projectReferences ?? [];
+    expect(references.map(({ path }) => relative(root, path)).sort()).toEqual(Object.keys(programs).sort());
+  });
 
-    for (const program of PROGRAM_ANCHORS) {
-      const configPath = join(PROJECT_ROOT, program.config);
-      const parsedConfig = parseMaintainedProgram(configPath);
-      const sourcePath = normalize(join(PROJECT_ROOT, program.source));
+  it("keeps the worker free of window and Node globals", () => {
+    const { options } = parseProgram("tsconfig.worker.json");
+    expect(options.lib).toContain("lib.webworker.d.ts");
+    expect(options.lib).not.toContain("lib.dom.d.ts");
+    expect(options.types).not.toContain("node");
+  });
 
-      expect(parsedConfig.fileNames.map(normalize)).toContain(sourcePath);
-      expect(parsedConfig.options).toMatchObject(STRICT_OPTIONS);
-    }
+  it.each(Object.entries(programs))("%s checks all its files in strict mode", (config, files) => {
+    const program = parseProgram(config);
+    expect(program.fileNames.map((file) => relative(root, file)).sort()).toEqual([...files].sort());
+    expect(program.options).toMatchObject({
+      strict: true,
+      noUnusedLocals: true,
+      noUnusedParameters: true,
+      noFallthroughCasesInSwitch: true,
+      noUncheckedSideEffectImports: true,
+      isolatedModules: true,
+    });
   });
 });

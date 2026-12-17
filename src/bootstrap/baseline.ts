@@ -1,84 +1,67 @@
-type OwnedDomBaseline = {
-  readonly element: HTMLElement;
-  readonly attributes: readonly [string, string][];
-  readonly text?: string | null;
-  readonly markup?: string;
-};
-
-const ROOT_ATTRIBUTES = [
-  "data-experience-ready",
-  "data-hero-blend",
-  "data-intro-state",
-  "data-trail-mode",
-  "data-webgl-copy-ready",
-] as const;
-const ROOT_PROPERTIES = [
-  "--hero-exit",
-  "--hero-print",
-  "--hero-pulse",
-  "--hero-register",
-  "--hero-reveal",
-  "--hero-veil",
-  "--page-bg",
-  "--page-fg",
-  "overflow",
-] as const;
-
-type RootBaseline = {
-  readonly attributes: ReadonlyMap<string, string | null>;
-  readonly properties: ReadonlyMap<string, readonly [string, string]>;
-  readonly hasRail: boolean;
-};
-
-export function captureRoot(root: HTMLElement): RootBaseline {
+// The static links stay usable if this initial DOM contract is incomplete.
+export function documentElements() {
+  function element(id: string) {
+    const node = document.getElementById(id);
+    if (!node) throw new Error("Missing portfolio element #" + id);
+    return node;
+  }
+  const canvas = element("etch");
+  if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Missing scene surface");
   return {
-    attributes: new Map(ROOT_ATTRIBUTES.map((name) => [name, root.getAttribute(name)])),
-    properties: new Map(ROOT_PROPERTIES.map((name) => [
-      name,
-      [root.style.getPropertyValue(name), root.style.getPropertyPriority(name)] as const,
-    ])),
-    hasRail: root.classList.contains("has-rail"),
+    canvas,
+    header: element("bar"),
+    main: element("content"),
+    page: element("page"),
+    dialog: element("case-view"),
+    file: element("case"),
+    menu: element("index"),
   };
 }
 
-export function restoreRoot(root: HTMLElement, baseline: RootBaseline): void {
-  for (const [name, value] of baseline.attributes) {
-    if (value === null) root.removeAttribute(name);
-    else root.setAttribute(name, value);
-  }
-  for (const [name, [value, priority]] of baseline.properties) {
-    if (value === "") root.style.removeProperty(name);
-    else root.style.setProperty(name, value, priority);
-  }
-  root.classList.toggle("has-rail", baseline.hasRail);
-}
-
-export function captureOwnedDom(
-  element: HTMLElement,
-  content: "none" | "text" | "markup" = "none",
-): OwnedDomBaseline {
-  return {
-    element,
-    attributes: Array.from(element.attributes, ({ name, value }) => [name, value]),
-    ...(content === "text" ? { text: element.textContent } : {}),
-    ...(content === "markup" ? { markup: element.innerHTML } : {}),
+export function followPointer(signal: AbortSignal) {
+  const pointer = { x: -9999, y: -9999, active: false };
+  window.addEventListener(
+    "pointermove",
+    (e) => {
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointer.active = true;
+    },
+    { signal, passive: true },
+  );
+  const leave = () => {
+    pointer.active = false;
   };
+  window.addEventListener(
+    "pointerup",
+    (e) => {
+      if (e.pointerType !== "mouse") leave();
+    },
+    { signal },
+  );
+  window.addEventListener("pointercancel", leave, { signal });
+  document.documentElement.addEventListener("pointerleave", leave, { signal });
+  return pointer;
 }
 
-export function restoreOwnedDom(baseline: OwnedDomBaseline): void {
-  for (const { name } of Array.from(baseline.element.attributes)) {
-    baseline.element.removeAttribute(name);
-  }
-  for (const [name, value] of baseline.attributes) baseline.element.setAttribute(name, value);
-  if ("text" in baseline) baseline.element.textContent = baseline.text ?? "";
-  if ("markup" in baseline) baseline.element.innerHTML = baseline.markup ?? "";
-}
-
-export function disableMaterialControls(): void {
-  document.querySelectorAll<HTMLButtonElement>("[data-material-mode]").forEach((button) => {
-    button.disabled = true;
-    button.setAttribute("aria-pressed", "false");
+export async function loadFonts(signal: AbortSignal) {
+  // Include Latin Extended for the name and location. A missing face must
+  // not prevent the reader from settling against its fallback metrics.
+  const loaded = Promise.allSettled(
+    [
+      '400 16px "Fragment Mono"',
+      '400 16px "IBM Plex Mono"',
+      '400 16px "Archivo Variable"',
+      '800 16px "Archivo Variable"',
+    ].map((face) => document.fonts.load(face, "Łódź ↗")),
+  ).then(() => document.fonts.ready);
+  // The GPU atlas and the reader must agree when to accept fallback fonts.
+  // The reader also remeasures on loadingdone if the font arrives later.
+  let timer: number | undefined;
+  const fallback = new Promise<void>((resolve) => {
+    timer = window.setTimeout(resolve, 4000);
+    signal.addEventListener("abort", () => resolve(), { once: true });
   });
-  const status = document.querySelector<HTMLElement>("[data-material-status]");
-  if (status !== null) status.textContent = "WebGL unavailable / projects remain available";
+  await Promise.race([loaded, fallback]);
+  clearTimeout(timer);
 }

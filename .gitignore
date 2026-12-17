@@ -1,19 +1,15 @@
 node_modules/
 dist/
-# lane/agent build outputs (isolated e2e previews build here instead of dist/)
 dist-*/
 test-results/
 playwright-report/
-# lane/agent playwright configs (the canonical config is playwright.config.ts,
-# which this pattern does not match)
-playwright.*.config.ts
 artifacts/
-# transient tsc scratch projects cloned by testing/tooling/typescript-programs.test.ts;
-# removed in the test's finally, but a killed run can leave one behind
-.typescript-programs-*/
 .nuke/
 .vite/
 .DS_Store
 *.log
 
-
+# Local listening only. Never commit masters, stems or exported audio.
+/public/audio/*.mp3
+*.wav
+*.flac

@@ -1,0 +1,248 @@
+#bar {
+  position: fixed;
+  z-index: 6;
+  left: var(--gutter);
+  right: var(--gutter);
+  top: clamp(9px, 2.1vh, 28px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  font: 445 clamp(13px, 0.96vw, 15px)/1 var(--display);
+  letter-spacing: -0.008em;
+  color: #fffcf6;
+  mix-blend-mode: difference;
+  pointer-events: none;
+}
+
+#bar :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  white-space: nowrap;
+  pointer-events: auto;
+  gap: 0.65em;
+}
+
+#bar :focus-visible {
+  outline-color: currentColor;
+}
+
+#bar .brand {
+  display: grid;
+  gap: 0;
+  flex: none;
+  font: 590 clamp(20px, 1.35vw, 23px)/1 var(--display);
+  letter-spacing: -0.045em;
+}
+
+.brand span {
+  grid-area: 1 / 1;
+  padding: 0.1em 0.08em 0.1em 0;
+  pointer-events: none;
+}
+
+.brand span:last-child {
+  clip-path: inset(0 100% 0 0);
+}
+
+.brand:is(:focus-visible, :active) span:first-child {
+  clip-path: inset(0 0 0 100%);
+}
+
+.brand:is(:focus-visible, :active) span:last-child {
+  clip-path: inset(0);
+}
+
+@media (hover: hover) {
+  .brand:hover span:first-child {
+    clip-path: inset(0 0 0 100%);
+  }
+
+  .brand:hover span:last-child {
+    clip-path: inset(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand span {
+    clip-path: inset(0);
+    transition: clip-path 0.22s steps(7, end);
+  }
+}
+
+.mini {
+  display: flex;
+  position: absolute;
+  left: 15.6%;
+  align-items: center;
+  gap: clamp(14px, 1.7vw, 32px);
+}
+
+.mini small {
+  display: none;
+  font-size: 0.82em;
+}
+
+.mini a:not([aria-current="true"]) {
+  opacity: 0.88;
+}
+
+.mini a:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+
+.mini a[aria-current="true"]::before {
+  content: "/";
+  position: absolute;
+  margin-left: -0.93em;
+}
+
+.close {
+  margin-left: clamp(22px, 2.1vw, 36px);
+}
+
+.pname {
+  display: none;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 1.9vw, 32px);
+  margin-left: auto;
+}
+
+#menu {
+  gap: 0.26em;
+}
+
+#menu b {
+  display: grid;
+  place-items: center;
+  min-width: 1ch;
+  line-height: 1;
+  font-family: var(--mono);
+  font-weight: 400;
+  font-size: 1.05em;
+}
+
+#menu[aria-expanded="true"] b {
+  transform: rotate(-180deg);
+}
+
+@media (width < 760px), (width < calc(576px + 52.5svh)) {
+  #bar {
+    top: max(env(safe-area-inset-top), 5px);
+    font-size: clamp(12.5px, 3.54vw, 14px);
+  }
+
+  #bar :where(a, button) {
+    justify-content: center;
+  }
+
+  .mini {
+    display: none;
+  }
+
+  .tools {
+    gap: clamp(6px, 3.2vw, 24px);
+  }
+
+  .close {
+    margin-left: 3.36vw;
+  }
+}
+
+@media (width < calc(576px + 52.5svh)) and (height < 646px) {
+  #bar {
+    top: max(env(safe-area-inset-top), 2px);
+  }
+}
+
+@media (height < 500px) and (orientation: landscape) {
+  #bar {
+    top: 0;
+  }
+
+  .mini {
+    display: none;
+  }
+
+  @media (width >= 760px) and (width >= calc(576px + 52.5svh)) {
+    .pname {
+      display: inline;
+    }
+  }
+}
+
+@media (width < 410px) {
+  .reading-case #bar .close span {
+    display: none;
+  }
+}
+
+@media (width < 370px) {
+  .reading-case #bar .close {
+    margin-left: 0;
+  }
+  .reading-case .tools {
+    gap: max(0px, min(2vw, (100vw - 312px) / 2));
+  }
+}
+
+@media (width < 280px) {
+  #bar {
+    inset-inline: min(var(--gutter), (100vw - 228px) / 2);
+  }
+
+  .tools {
+    gap: 4px;
+  }
+}
+
+/* The reader header needs six 44px targets, including both player controls. */
+@media (264px <= width < 346px) {
+  .reading-case #bar {
+    inset-inline: min(var(--gutter), (100vw - 264px) / 2);
+  }
+}
+
+@media (width < 264px) {
+  .reading-case #bar .close {
+    position: absolute;
+    top: 100%;
+    left: 0;
+  }
+
+  /* An expanded player frees its slot and covers the row below. */
+  .reading-case:has(#player[data-open]) #bar .close {
+    top: 0;
+    left: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #menu b {
+    transition: transform 0.448s var(--out);
+  }
+
+  .transferring #bar .close {
+    animation: work-ink 0.492s ease-out both;
+  }
+}
+
+@keyframes work-ink {
+  0% {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+  }
+
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}

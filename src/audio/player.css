@@ -1,0 +1,807 @@
+/* Reserve one place in the inverted navigation. The capsule has its own surface so an underlying ink stroke cannot invert the transport itself. */
+#bar [data-wave="mini"] {
+  display: block;
+  width: clamp(115px, 8.31vw, 152px);
+  height: 44px;
+}
+
+#player {
+  --colour: #f8f8f5;
+  --base: 193px;
+  --rows: min(264px, calc(var(--room) - var(--base) - 13px));
+  --spring: cubic-bezier(0.205, 1.235, 0.274, 1);
+  --ease: cubic-bezier(0.205, 0.94, 0.201, 1);
+  position: fixed;
+  z-index: 6;
+  width: var(--slot);
+  height: 44px;
+  pointer-events: none;
+  font: 500 14px/1 var(--display);
+  letter-spacing: 0;
+  color: var(--colour);
+  user-select: none;
+  isolation: isolate;
+}
+
+#player .shell {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 44px;
+  z-index: 1;
+  border-radius: 23px;
+  overflow: hidden;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#player .shell::before {
+  content: "";
+  position: absolute;
+  inset: 2px 0;
+  border-radius: inherit;
+  background: linear-gradient(130deg, #141413, #070707 58%, #0a0a0a);
+  box-shadow: inset 0 0 0 1px #ffffff38, inset 0 1px 0 #ffffff17;
+}
+
+#player[data-open] .shell {
+  width: var(--length);
+  height: var(--base);
+  transform: translate(var(--shift), var(--drop));
+  border-radius: 34px;
+  box-shadow: 0 12px 30px -15px #000a, 0 5px 16px -6px #0004;
+}
+
+#player[data-open] .shell::before {
+  inset: 0;
+}
+
+#player[data-list] .shell {
+  height: calc(var(--base) + var(--rows) + 13px);
+}
+
+#player button {
+  display: flex;
+  position: absolute;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  text-shadow: none;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  border-radius: 50%;
+  color: inherit;
+  pointer-events: auto;
+}
+
+#player :is(button:focus-visible, a:focus-visible, .groove:has(:focus-visible)) {
+  outline: 1px solid currentColor;
+  outline-offset: -3px;
+}
+
+#player button:active svg {
+  scale: 0.831;
+}
+
+#player .listen {
+  width: 44px;
+  top: 0;
+  left: 2px;
+  z-index: 3;
+}
+
+#player:not([data-open]):is([data-mode="idle"], [data-mode="error"]) .listen::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -2px;
+  width: var(--slot);
+}
+
+#player .listen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #fafaf7;
+  transform: scale(0.637);
+  opacity: 0;
+}
+
+#player .listen svg {
+  position: relative;
+  width: 19px;
+  height: 19px;
+}
+
+#player[data-open] .listen {
+  left: calc(var(--length)/2 - 22px);
+  top: 97px;
+  color: #0a0a09;
+}
+
+#player[data-open] .listen::before {
+  transform: none;
+  opacity: 1;
+}
+
+#player[data-open] .listen svg {
+  width: 22px;
+  height: 22px;
+}
+
+.listen :is(.fetch, .halt, .again) {
+  display: none;
+}
+
+.record:is([data-mode="playing"], [data-mode="pending"], [data-mode="error"]) .run {
+  display: none;
+}
+
+.record[data-mode="playing"] .halt,
+.record[data-mode="pending"] .fetch,
+.record[data-mode="error"] .again {
+  display: initial;
+}
+
+#player .fold {
+  top: 0;
+  right: 10px;
+  width: calc(var(--slot) - 53px);
+  height: 44px;
+  border-radius: 26px;
+  opacity: 1;
+  z-index: 2;
+}
+
+#player .fold canvas {
+  display: block;
+  width: 100%;
+  height: 38px;
+  pointer-events: none;
+}
+
+#player .fold:disabled {
+  opacity: 1;
+  pointer-events: none;
+}
+
+#player .fold svg {
+  width: 17px;
+  height: 17px;
+  position: absolute;
+  right: 7px;
+  top: 13.5px;
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+#player[data-open] .fold {
+  top: 7px;
+  right: 11px;
+  width: clamp(94px, calc(var(--length) - 210px), 127px);
+}
+
+#player[data-open] .fold canvas {
+  width: calc(100% - 44px);
+  margin-right: auto;
+}
+
+#player[data-open] .fold svg {
+  opacity: 0.62;
+  transform: none;
+}
+
+#player a {
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+#player .sleeve {
+  position: absolute;
+  left: 16px;
+  top: 7px;
+  pointer-events: none;
+  z-index: 1;
+  border-radius: 12px;
+  padding: 6px 24px 0 7px;
+  box-sizing: border-box;
+  height: 44px;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  white-space: nowrap;
+  gap: 4px;
+  opacity: 0;
+  transform: translate(-20px, 4px) scale(0.72);
+  transform-origin: left center;
+}
+
+#player[data-open] .sleeve {
+  pointer-events: auto;
+}
+
+#player .sleeve svg {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  width: 12px;
+  height: 12px;
+  color: #bababa;
+}
+
+#player .sleeve strong {
+  font: 615 clamp(15.7px, calc(var(--length) * 0.054), 18px)/1.055 var(--display);
+  letter-spacing: -0.043em;
+}
+
+#player .sleeve span {
+  font: 438 12.5px/1.12 var(--display);
+  letter-spacing: -0.022em;
+  color: #b1b1af;
+}
+
+#player #record-track {
+  position: absolute;
+  top: 51px;
+  left: 22px;
+  width: calc(var(--length) - 44px);
+  height: 44px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font: 400 11px/1 var(--mono);
+  letter-spacing: -0.026em;
+  color: #bbb;
+}
+
+#player .desk {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateY(31px) scale(0.87);
+  pointer-events: none;
+}
+
+#player .time {
+  color: #f3f2ee;
+}
+
+#player .track {
+  height: 44px;
+  position: relative;
+  flex: 1;
+}
+
+#player[data-open] :is(.desk, .sleeve) {
+  opacity: 1;
+  transform: none;
+}
+
+#player[data-open] .desk {
+  pointer-events: auto;
+}
+
+#player .feedback {
+  position: absolute;
+  left: 22px;
+  top: 65px;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+  font-weight: 420;
+  font-size: 13px;
+  color: #ddd;
+}
+
+#player[data-mode="error"] #record-track,
+#player:not([data-open]) .feedback {
+  display: none;
+}
+
+#player:not([data-open]) :is(.sleeve, .desk) {
+  visibility: hidden;
+}
+
+.groove {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+}
+
+.groove canvas,
+.groove input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.groove canvas {
+  pointer-events: none;
+}
+
+.groove input {
+  height: 44px;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  padding: 0;
+  cursor: ew-resize;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  touch-action: pan-y;
+}
+
+.groove input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 44px;
+}
+
+.groove input::-moz-range-thumb {
+  width: 1px;
+  height: 44px;
+  border: 0;
+}
+
+.groove input:disabled {
+  pointer-events: none;
+}
+
+.groove:has(:focus-visible) {
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+}
+
+#case [data-wave] {
+  height: clamp(31px, 5.3vh, 69px);
+}
+
+@media (hover: hover) {
+  #player:not([data-open]) .shell:hover {
+    transform: scale(1.045);
+  }
+
+  #player:not([data-open]) .shell:hover::before {
+    box-shadow: inset 0 0 0 1px #ffffff69;
+  }
+
+  #player[data-open] .listen:hover::before {
+    transform: scale(1.047);
+  }
+
+  #player[data-open] .fold:hover svg {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #player .shell {
+    transition:
+      transform 0.574s var(--spring),
+      height 0.51s var(--spring),
+      width 0.541s var(--spring),
+      border-radius 0.417s,
+      box-shadow 0.386s;
+  }
+
+  #player .shell::before {
+    transition: inset 0.342s, box-shadow 0.182s;
+  }
+
+  #player button {
+    transition: top 0.431s var(--spring), left 0.441s var(--spring), width 0.483s var(--spring), color 0.137s;
+  }
+
+  #player button::before {
+    transition: transform 0.447s var(--spring), opacity 0.213s var(--ease);
+  }
+
+  #player .listen svg {
+    transition: width 0.417s, height 0.417s, transform 0.278s var(--spring);
+  }
+
+  #player .fold svg {
+    transition: opacity 0.233s 0.121s, transform 0.397s var(--spring) 0.1s;
+  }
+
+  #player :is(.desk, .sleeve) {
+    transition: visibility 0s 0.201s, opacity 0.144s, transform 0.252s var(--ease);
+  }
+
+  #player[data-open] :is(.desk, .sleeve) {
+    transition: visibility 0s, opacity 0.224s var(--ease) 0.119s, transform 0.524s var(--spring) 0.082s;
+  }
+
+  #player[data-open] .desk {
+    transition-delay: 0s, 0.164s, 0.118s;
+  }
+
+  #player :is(.run, .halt) {
+    animation: signal-flick 0.347s both;
+  }
+
+  #player[data-mode="pending"] .fetch {
+    transform-origin: 12px 12px;
+    animation: rotate-record 0.63s linear infinite;
+  }
+}
+
+@keyframes signal-flick {
+  0% {
+    opacity: 0.12;
+    transform: translateX(-1px);
+  }
+
+  21% {
+    opacity: 0.84;
+    transform: translateX(1px);
+  }
+
+  47% {
+    opacity: 0.73;
+    transform: none;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes rotate-record {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (width < 960px) {
+  #bar [data-wave="mini"] {
+    width: 105px;
+  }
+}
+
+@media (width < 496px) {
+  #bar [data-wave="mini"] {
+    width: clamp(97px, 27.7vw, 118px);
+  }
+
+  html.reading-case #bar [data-wave="mini"] {
+    width: 97px;
+  }
+}
+
+@media (width < 346px) {
+  #bar [data-wave="mini"],
+  html.reading-case #bar [data-wave="mini"] {
+    width: 88px;
+  }
+
+  #player:not([data-open]) .shell::before {
+    inset-block: 4px;
+  }
+}
+
+@media (forced-colors: active) {
+  .groove canvas {
+    display: none;
+  }
+
+  .groove input {
+    appearance: auto;
+    opacity: 1;
+  }
+
+  #player .shell::before {
+    border: 1px solid;
+  }
+}
+
+@media (width < 346px) {
+  #player:not([data-open]) .listen {
+    left: 0;
+  }
+
+  #player:not([data-open]):is([data-mode="idle"], [data-mode="error"]) .listen::after {
+    left: 0;
+  }
+
+  #player:not([data-open]) .fold {
+    right: 0;
+    width: 44px;
+  }
+
+  #player:not([data-open]) .fold canvas {
+    width: calc(100% - 9px);
+    margin-right: auto;
+  }
+}
+
+#player .edition {
+  position: absolute;
+  top: 97px;
+  height: 44px;
+  left: 22px;
+  color: #b5b5b3;
+  font: 400 11px/44px var(--mono);
+  letter-spacing: -0.05em;
+}
+
+/* Keep the current track number clear of the previous-track button. */
+@media (width < 316px) {
+  #player[data-open] .fold {
+    width: clamp(44px, var(--length) - 181px, 94px);
+  }
+
+  #player .sleeve strong {
+    font-size: clamp(13px, 5.55vw, 15.7px);
+  }
+
+  #player .edition {
+    left: min(22px, 50% - 96px);
+    width: 2ch;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+}
+
+#player :is(.prev, .next, .queue, .mute) {
+  top: 97px;
+  width: 44px;
+  height: 44px;
+}
+
+#player .prev {
+  right: calc(50% + 34px);
+}
+
+#player .next {
+  left: calc(50% + 34px);
+}
+
+#player :is(.prev, .next) svg {
+  width: 20px;
+  height: 20px;
+}
+
+#player .prev svg {
+  transform: scaleX(-1);
+}
+
+#player .queue {
+  right: 10px;
+  color: #bbb;
+}
+
+#player .queue svg {
+  width: 19px;
+  height: 19px;
+}
+
+#player .queue[aria-expanded="true"] {
+  color: white;
+  background: #ffffff1a;
+}
+
+#player .volume {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  top: 139px;
+  left: 11px;
+  right: 24px;
+  height: 44px;
+  gap: 4px;
+}
+
+#player .mute {
+  position: relative;
+  top: 0;
+  flex: none;
+  color: #d4d4d1;
+}
+
+#player .mute svg {
+  width: 19px;
+  height: 19px;
+}
+
+#player :is([data-level="off"], [data-level="low"]) .loud,
+#player [data-level="off"] .soft,
+#player .volume:not([data-level="off"]) .silent {
+  display: none;
+}
+
+#player .volume input {
+  --rail: linear-gradient(to right, #ddddda var(--volume), #484846 var(--volume));
+  appearance: none;
+  border: none;
+  background: transparent;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 44px;
+  touch-action: pan-y;
+}
+
+#player .volume input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--rail);
+}
+
+#player .volume input::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--rail);
+}
+
+#player .volume input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fafaf7;
+  margin-top: -4px;
+  box-shadow: 0 2px 6px #0006;
+}
+
+#player .volume input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: 50%;
+  background: #fafaf7;
+  box-shadow: 0 2px 6px #0006;
+}
+
+#player .volume input:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+  border-radius: 10px;
+}
+
+#player #record-list {
+  position: absolute;
+  top: var(--base);
+  left: 13px;
+  width: calc(var(--length) - 26px);
+  height: var(--rows);
+  overflow: auto;
+  overscroll-behavior: contain;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-13px);
+  scrollbar-width: thin;
+}
+
+#player #record-list::before {
+  content: "";
+  position: sticky;
+  display: block;
+  top: 0;
+  z-index: 1;
+  pointer-events: none;
+  height: 1px;
+  margin: -1px 9px 0;
+  background: #ffffff24;
+}
+
+#player[data-list] #record-list {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+
+#player .side-row {
+  display: flex;
+  height: 44px;
+  align-items: center;
+}
+
+#player .outlet {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  color: #ababaa;
+  border-radius: 50%;
+}
+
+#player .outlet svg {
+  width: 21px;
+  height: 14px;
+}
+
+#player button.cut {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 5px 0 10px;
+  border-radius: 14px;
+  gap: 6px;
+  color: #b1b1af;
+  font: 500 15px/1.12 var(--display);
+  letter-spacing: -0.027em;
+}
+
+#player .cut small {
+  font: 400 11px/1 var(--mono);
+  opacity: 0.81;
+  letter-spacing: 0;
+}
+
+#player .cut[aria-current="true"] {
+  color: #fff;
+}
+
+#player .cut[aria-current="true"] small:first-child {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+  #player :is(.prev, .next, .queue, .mute, .cut, .outlet):hover {
+    background-color: #ffffff12;
+    color: white;
+  }
+
+  #player .sleeve:hover svg {
+    color: white;
+    transform: translate(1.5px, -1.5px);
+  }
+
+  #player .outlet:hover svg {
+    transform: translateY(-1px) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #player :is(.outlet, .sleeve) svg {
+    transition: transform 0.19s var(--spring), color 0.19s;
+  }
+
+  #player #record-list {
+    transition: visibility 0s 0.16s, opacity 0.137s, transform 0.216s;
+  }
+
+  #player[data-list] #record-list {
+    transition: visibility 0s, opacity 0.227s 0.094s, transform 0.423s var(--spring) 0.074s;
+  }
+
+  #player :is(.prev, .next, .mute, .queue, .cut) svg {
+    transition: scale 0.18s;
+  }
+
+  #player .volume input::-webkit-slider-thumb {
+    transition: transform 0.18s var(--spring);
+  }
+
+  #player .volume input:is(:focus-visible, :hover, :active)::-webkit-slider-thumb {
+    transform: scale(1.34);
+  }
+}
+
+@media (forced-colors: active) {
+  #player .volume input {
+    appearance: auto;
+  }
+
+  #player .cut[aria-current="true"] {
+    outline: 1px solid;
+  }
+}

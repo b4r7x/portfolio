@@ -1,144 +1,81 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
-import { describe, expect, test } from "vitest";
-import { PROJECTS } from "../../src/shared/projects";
+import { expect, test } from "vitest";
+import { projects, type RegistryEntry } from "../../src/shared/projects";
 
-type SourceAnchor = {
-  readonly status: "current" | "open";
-  readonly locus: string;
-  readonly asOf: string;
-  readonly sourceMarker: string;
-};
+// Each digest covers the cited line at this revision, trimmed and without
+// its trailing semicolon. Shallow checkouts need no access to the old tree.
+const revision = "7239437c4d0adb2c395dd0e12e638909c2ece2cf";
+const archive = [
+  {
+    locus: "src/cases/controller.ts:478",
+    asOf: "2026-08-06",
+    digest: "cd7385db25c773ee0be2dda0f3a8e6f7925936a20d8bbfbb726c8a3b6538e482",
+  },
+  {
+    locus: "src/cases/controller/shell.ts:48",
+    asOf: "2026-07-19",
+    digest: "18aa1d941a1493dacee614b2bf9d3c9a11586b58fe0526fdd21d8d55fa05e1c1",
+  },
+];
 
-type SourceLocation = {
-  readonly absolutePath: string;
-  readonly lineNumber: number;
-};
+test.each(archive)("Diffgazer preserves the historical evidence for $locus", ({ locus, asOf, digest }) => {
+  const project = projects.find(({ slug }) => slug === "diffgazer");
+  const entries = project?.registry?.entries.filter((entry) => entry.locus === locus);
+  expect(entries).toHaveLength(1);
+  const entry = entries?.[0];
+  expect(entry).toMatchObject({ status: "historical", revision, asOf });
+  expect(createHash("sha256").update(entry?.sourceMarker ?? "").digest("hex")).toBe(digest);
+});
 
-const REPOSITORY_ROOT = resolve(process.cwd());
+type Anchor = Pick<RegistryEntry, "locus" | "sourceMarker" | "asOf" | "revision">;
 
-function sourceLocation(value: unknown): SourceLocation | null {
-  if (typeof value !== "string") return null;
-  const match = /^([A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\.[A-Za-z0-9]+):([1-9]\d*)$/.exec(value);
-  if (match === null) return null;
-  const [, relativePath, lineText] = match;
-  if (relativePath === undefined || lineText === undefined) return null;
-  if (relativePath.split("/").some((segment) => segment === "." || segment === "..")) return null;
-
-  const absolutePath = resolve(REPOSITORY_ROOT, relativePath);
-  const repositoryRelativePath = relative(REPOSITORY_ROOT, absolutePath);
-  if (
-    repositoryRelativePath === ".."
-    || repositoryRelativePath.startsWith(`..${sep}`)
-    || isAbsolute(repositoryRelativePath)
-  ) return null;
-
-  return { absolutePath, lineNumber: Number(lineText) };
+function matchesLiveSource(
+  { locus, sourceMarker, asOf, revision }: Anchor,
+  read = (file: string) => readFileSync(file, "utf8"),
+) {
+  const match = /^([\w.-]+(?:\/[\w.-]+)*\.\w+):([1-9]\d*)$/.exec(locus);
+  if (!match || match[1].split("/").some((part) => part === "." || part === "..")) return false;
+  if (revision !== undefined || !sourceMarker?.trim() || !asOf) return false;
+  const date = new Date(asOf);
+  if (!Number.isFinite(date.valueOf()) || date.toISOString().slice(0, 10) !== asOf) return false;
+  const line = read(match[1]).split("\n")[Number(match[2]) - 1];
+  return line?.includes(sourceMarker) ?? false;
 }
 
-function isLiveStatus(value: unknown): value is SourceAnchor["status"] {
-  return value === "current" || value === "open";
-}
-
-function isValidAsOf(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
-}
-
-function isStructurallyValidSourceAnchor(value: unknown): value is SourceAnchor {
-  if (typeof value !== "object" || value === null) return false;
-  const record = value as Record<string, unknown>;
-  return isLiveStatus(record.status)
-    && sourceLocation(record.locus) !== null
-    && typeof record.sourceMarker === "string"
-    && record.sourceMarker.trim().length > 0
-    && isValidAsOf(record.asOf);
-}
-
-const PATH_LINE_TOKEN = /\b(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.[A-Za-z0-9]+:\d+\b/g;
-
-function findUntrackedPathLines(value: unknown, path: string): string[] {
-  if (typeof value === "string") {
-    return Array.from(value.matchAll(PATH_LINE_TOKEN), (match) => `${path}: ${match[0]}`);
-  }
-  if (Array.isArray(value)) {
-    return value.flatMap((item, index) => findUntrackedPathLines(item, `${path}[${index}]`));
-  }
-  if (typeof value !== "object" || value === null) return [];
-
-  const maySkipLocus = isStructurallyValidSourceAnchor(value);
-  return Object.entries(value).flatMap(([key, item]) =>
-    key === "locus" && maySkipLocus ? [] : findUntrackedPathLines(item, `${path}.${key}`));
-}
-
-describe("public registry source evidence", () => {
-  test("every current registry source anchor resolves to its marker", () => {
-    const anchors: Array<readonly [string, Record<string, unknown>]> = [];
-    for (const project of PROJECTS) {
-      if (!("registry" in project)) continue;
-      project.registry.entries.forEach((entry, index) => {
-        const record = Object.fromEntries(Object.entries(entry));
-        if (isLiveStatus(record.status)) {
-          anchors.push([`${project.slug}.registry.entries[${index}]`, record]);
-        }
-      });
-    }
-
-    expect(anchors.length).toBeGreaterThan(0);
-    for (const [path, record] of anchors) {
-      expect(typeof record.locus, `${path}.locus`).toBe("string");
-      expect(typeof record.sourceMarker, `${path}.sourceMarker`).toBe("string");
-      expect(
-        typeof record.sourceMarker === "string" ? record.sourceMarker.trim().length : 0,
-        `${path}.sourceMarker must be nonempty`,
-      ).toBeGreaterThan(0);
-      expect(isValidAsOf(record.asOf), `${path}.asOf must be a valid YYYY-MM-DD date`).toBe(true);
-      expect(isStructurallyValidSourceAnchor(record), `${path} must be a valid live source anchor`).toBe(true);
-      if (!isStructurallyValidSourceAnchor(record)) {
-        continue;
+test("registry file and line references have verified evidence", () => {
+  const reference = /[\w.-]+\.\w+:\d+\b/;
+  for (const { slug, registry } of projects) {
+    for (const { locus, ...entry } of registry?.entries ?? []) {
+      const label = `${slug} ${entry.tag} ${locus}`;
+      expect(JSON.stringify(entry), label).not.toMatch(reference);
+      if (entry.status === "current" || entry.status === "open") {
+        expect(matchesLiveSource({ locus, ...entry }), label).toBe(true);
+      } else if (slug !== "diffgazer" || !archive.some((item) => item.locus === locus)) {
+        expect(locus, label).not.toMatch(reference);
+        expect(entry.sourceMarker, label).toBeUndefined();
+        expect(entry.revision, label).toBeUndefined();
       }
-
-      const location = sourceLocation(record.locus);
-      expect(location, `${record.locus} must resolve inside the repository`).not.toBeNull();
-      if (location === null) continue;
-      const lines = readFileSync(location.absolutePath, "utf8").split("\n");
-      expect(lines[location.lineNumber - 1], record.locus).toContain(record.sourceMarker);
     }
-  });
+  }
+});
 
-  test("registry prose contains no untracked path-line claims", () => {
-    const claims = PROJECTS.flatMap((project) =>
-      "registry" in project
-        ? findUntrackedPathLines(project.registry, `${project.slug}.registry`)
-        : []);
-
-    expect(claims).toEqual([]);
-  });
-
-  test("live anchors cannot omit their source marker", () => {
-    expect(isStructurallyValidSourceAnchor({
-      status: "current",
-      locus: "src/example.ts:1",
-      asOf: "2026-07-19",
-    })).toBe(false);
-  });
-
-  test("non-live loci cannot hide path-line claims", () => {
-    expect(findUntrackedPathLines({
-      status: "fixed",
-      locus: "Fixed finding; owner: src/example.ts:999",
-    }, "record")).toEqual(["record.locus: src/example.ts:999"]);
-  });
-
-  test("live anchors cannot traverse outside the repository", () => {
-    for (const locus of ["../AGENTS.md:1", "src/../../AGENTS.md:1", "src/./example.ts:1"]) {
-      expect(isStructurallyValidSourceAnchor({
-        status: "current",
-        locus,
-        asOf: "2026-07-19",
-        sourceMarker: "marker",
-      }), locus).toBe(false);
-    }
-  });
+test("live markers resolve only at the cited line of a local file with a valid date", () => {
+  const anchor = { locus: "src/example.ts:2", asOf: "2026-07-19", sourceMarker: "value = 1" };
+  const read = () => "// example\nconst value = 1;\n";
+  expect(matchesLiveSource(anchor, read)).toBe(true);
+  for (const change of [
+    { locus: "src/example.ts:1" },
+    { locus: "src/example.ts:99" },
+    { locus: "../example.ts:2" },
+    { locus: "src/../../example.ts:2" },
+    { locus: "/example.ts:2" },
+    { sourceMarker: undefined },
+    { sourceMarker: " " },
+    { sourceMarker: "value = 2" },
+    { asOf: "2026-02-29" },
+    { revision },
+  ]) {
+    expect(matchesLiveSource({ ...anchor, ...change }, read), JSON.stringify(change)).toBe(false);
+  }
 });

@@ -1,0 +1,83 @@
+:is(#page, #case) > :not(.grip) {
+  opacity: var(--exposure, 1);
+}
+
+#page.unprinted > :not(.grip),
+.registering > *:not(.grip) {
+  visibility: hidden;
+}
+
+.transfer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.unfolding :is(#page, #case) .paper {
+  visibility: hidden;
+}
+
+.transferring :is(#page, #case) .paper > :not(h1, .body, .lead, .form-copy),
+.transferring :is(#page, #case) > :not(.paper, .grip, .leaf-cipher) {
+  opacity: var(--arrival, 0);
+}
+
+.transferring .decoder {
+  display: none;
+}
+
+#page > :is(.leaf-cipher, .departing) {
+  position: fixed;
+  pointer-events: none;
+  user-select: none;
+  z-index: 3;
+}
+
+.unfolding :is(#page, #case) :is(button, a, video, input) {
+  pointer-events: none;
+}
+
+html :where(#case, #page) :is(.paper, .pick) {
+  text-shadow: none;
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  :is(#bar, #index, #page, #case) :is(button:not(.grip), a):is(:hover, :focus-visible) {
+    animation: register-ink 0.55s linear forwards;
+  }
+}
+
+@keyframes register-ink {
+  0%,
+  32% {
+    text-shadow: -3px 0 #408fbfd1, 3px 0 #e05349c9;
+  }
+
+  17%,
+  45% {
+    text-shadow: 1px 0 #408fbfc1, -1.5px 0 #e05349bc;
+  }
+
+  100% {
+    text-shadow: 1px 0 #409ec280, -1px 0 #de4c437d;
+  }
+}
+
+/* Only the glyphs change compositor. DOM layout, focus, selection and link targets stay put. */
+html:not(.menu, .transferring) [data-tear] {
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+}
+
+[data-tear] > :not([data-tear]),
+[data-tear]::before,
+[data-tear]::after {
+  -webkit-text-fill-color: currentColor;
+}
+
+[data-tear] > canvas.decoder {
+  visibility: hidden;
+}

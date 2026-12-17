@@ -1,0 +1,275 @@
+.chapters {
+  position: absolute;
+  display: flex;
+  align-items: center;
+}
+
+.chapters button {
+  color: var(--ink-3);
+  min-width: 44px;
+  min-height: 44px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em;
+}
+
+.chapters button[aria-current="true"],
+.chapters button:hover {
+  color: var(--ink);
+}
+
+.chapters button[aria-current="true"] small {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.chapters button[aria-current="false"] span {
+  display: none;
+}
+
+.chapters small {
+  padding: 0.02em 0.28em;
+}
+
+.stations {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  font: 400 clamp(11px, 0.89vw, 15px) var(--mono);
+  z-index: 2;
+}
+
+.stations button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  gap: 0.45em;
+  position: relative;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.stations em,
+.stations b {
+  font-style: normal;
+  font-weight: 400;
+}
+
+.stations em {
+  display: none;
+}
+
+.stations button:not([aria-pressed="true"]) {
+  color: var(--ink-2);
+}
+
+.stations button:hover {
+  color: var(--ink);
+}
+
+.stations button[aria-pressed="true"] b,
+.stations button:hover b {
+  box-shadow: 0 1px var(--ink);
+}
+
+.stations button b {
+  text-transform: uppercase;
+  line-height: 1.65;
+}
+
+@media (width >= 760px) and (width >= calc(576px + 52.5svh)) and (height >= 500px) {
+  .chapters {
+    right: 2.15vw;
+    top: 42.5%;
+    transform: translateY(-50%);
+    flex-direction: column;
+    gap: 0;
+    justify-content: center;
+  }
+
+  .chapters button {
+    flex-direction: column;
+    gap: 1.4em;
+  }
+
+  .chapters span {
+    writing-mode: vertical-rl;
+    letter-spacing: 0.165em;
+    text-transform: uppercase;
+    line-height: 1.25;
+  }
+
+  .chapters button[aria-current="false"]:hover small {
+    box-shadow: inset 0 -1px;
+  }
+
+  .chapters button[aria-current="true"] {
+    padding: 1.6em 0;
+    gap: 1.5em;
+  }
+
+  .chapters button[aria-current="true"]::after {
+    content: "";
+    height: 5vh;
+    width: 6px;
+    background: repeating-linear-gradient(25deg, var(--ink) 0 1px, transparent 1px 4px);
+  }
+
+  .stations {
+    top: 61%;
+    width: max-content;
+    left: 58.3%;
+    justify-content: start;
+    gap: 0 0.87vw;
+  }
+
+  .stations button {
+    font-size: clamp(11px, 0.87vw, 16px);
+  }
+
+  .stations em {
+    font-size: 0.77em;
+    color: var(--ink-2);
+  }
+
+  .stations button[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: repeating-linear-gradient(115deg, var(--ink) 0 1px, transparent 1px 4px);
+  }
+
+  .stations button[aria-pressed="true"] b {
+    box-shadow: none;
+  }
+
+  .stations button:hover b {
+    box-shadow: 0 1px;
+  }
+
+  @media (width < 1140px) or (height < 700px) {
+    .stations[data-count="6"] button:not([aria-pressed="true"]) em {
+      display: inline;
+    }
+
+    .stations[data-count="6"] button:not([aria-pressed="true"]) b {
+      display: none;
+    }
+
+    .stations {
+      gap: 0 0.5vw;
+    }
+
+    .stations[data-count="6"] {
+      left: min(58.3%, calc(100% - 386px));
+    }
+  }
+
+  @media (height < 670px) {
+    .stations {
+      top: max(68%, 354px);
+    }
+  }
+}
+
+@media (width < 760px), (width < calc(576px + 52.5svh)) {
+  .chapters {
+    justify-content: space-between;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: max(1.7vh, env(safe-area-inset-bottom));
+    gap: 0;
+    width: calc(100% - var(--gutter) * 2);
+    max-width: 615px;
+  }
+
+  .stations {
+    font-size: clamp(11px, 2.6vw, 14px);
+    left: 50%;
+    width: min(90vw, 525px);
+    transform: translateX(-50%);
+    justify-content: space-between;
+    gap: 0;
+    top: 49.1%;
+  }
+
+  .stations:not([data-count="4"]) :where(button:not([aria-pressed="true"])) em {
+    display: inline;
+  }
+
+  :is([data-count="6"], [data-count="5"]) button:not([aria-pressed="true"]) b {
+    display: none;
+  }
+}
+
+@media (height < 760px) and (width < calc(576px + 52.5svh)) {
+  .stations {
+    top: min(44.95%, calc(51.7% - 49px));
+  }
+}
+
+@media (width < calc(576px + 52.5svh)) and (500px <= height < 646px) {
+  .chapters {
+    bottom: 1.2%;
+  }
+
+  .stations {
+    top: 37%;
+  }
+
+  #case:has(.report) .stations {
+    top: 36.4%;
+  }
+}
+
+@media (height < 500px) and (orientation: landscape) {
+  .stations {
+    display: none;
+  }
+
+  .chapters {
+    bottom: 0;
+    top: auto;
+    left: auto;
+    right: 3.6vw;
+    width: 42.7%;
+    gap: 0.6vw;
+    transform: none;
+    justify-content: space-between;
+  }
+
+  .chapters button {
+    gap: 8px;
+    line-height: 1;
+  }
+
+  @media (width < 540px) {
+    .chapters {
+      inset-inline: var(--case-column);
+      width: auto;
+      gap: 0;
+    }
+
+    .chapters button {
+      min-width: min(44px, 25%);
+    }
+
+    .chapters button span {
+      display: none;
+    }
+  }
+
+  @media (width < 760px) {
+    .chapters button span {
+      font-size: 11px;
+    }
+  }
+}
