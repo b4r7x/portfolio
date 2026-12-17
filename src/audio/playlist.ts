@@ -16,8 +16,7 @@ export function number(value: number): string {
 function cut(master: typeof baby, style: number, title: string, slug: string, artist = "voit.") {
   return {
     ...master,
-    // These local exports are optional at build time. The URL is only
-    // assigned to the media element inside a playback request.
+    // The URL is only assigned to the media element inside a playback request.
     mix: `/audio/${master.id}.mp3`,
     preview: Uint8Array.from(atob(master.preview), (c) => c.charCodeAt(0)),
     style,

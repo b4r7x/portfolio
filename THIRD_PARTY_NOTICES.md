@@ -100,10 +100,10 @@ The [Diffgazer](https://github.com/b4r7x/diffgazer) demonstration in
 `3b576f79d8b24652957ac35b861cd5f6b54b6db3`.
 
 The player credits and SoundCloud links come from `src/audio/playlist.ts`.
-The optional MP3s in `public/audio/` stay outside Git. Each track has a
-waveform preview and 60 Hz analysis data in `src/audio/masters/`.
+The MP3s are in `public/audio/`. Each track has a waveform preview and 60 Hz
+analysis data in `src/audio/masters/`.
 
-| Track | Artist | Local recording |
+| Track | Artist | Recording |
 | --- | --- | --- |
 | [baby.](https://soundcloud.com/vojtczu/voit-x-open-baby) | voit. × OPEN | `baby.mp3` |
 | [bipolar personality.](https://soundcloud.com/vojtczu/bipolar-personality) | voit. | `bipolar.mp3` |

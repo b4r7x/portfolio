@@ -27,8 +27,8 @@ ownership, imports, startup or navigation. [README](README.md) covers local setu
 - Keep the loader stylesheet first and the application cascade in [styles.css](src/styles.css).
   Import CSS there, never in TypeScript. Check layout in both themes and with reduced motion.
 - Treat the source atlas and `scanSurface` text as artwork. Follow [Rendering](docs/rendering.md)
-  for graphics changes. Keep [recordings](docs/audio.md) local and defer MP3 and analysis
-  requests until Play.
+  for graphics changes. Keep [masters and stems](docs/audio.md) out of Git and defer MP3
+  and analysis requests until Play.
 
 ## Verify the change
 

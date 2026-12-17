@@ -18,11 +18,9 @@ Open the root URL printed by Vite. Try `/#work` for the gallery or `/?project=di
 for a direct link to the reader. Section links, project URLs and media paths use the
 site root.
 
-**Music is optional for development and builds.** A clean checkout contains waveform
-previews and analysis. For playback, put the [six local MP3s](docs/audio.md#local-recordings)
-in `public/audio/`. The player waits for Play and offers Retry if a recording is missing.
-Git ignores the MP3s, but Vite copies them into build output when present. Keep those
-builds local.
+The [six MP3s](docs/audio.md#recordings) in `public/audio/` ship with the site. The player
+requests them only after Play and offers Retry if one fails to load. Keep masters and
+stems out of Git.
 
 ## Check and build
 
@@ -35,9 +33,18 @@ pnpm build
 pnpm preview
 ```
 
-`pnpm test` checks test discovery and types, then runs Vitest and Playwright. Playback
-tests skip when their recordings are missing. `pnpm build` runs `pnpm check` for types and
-architecture before writing `dist/`. `pnpm preview` serves that build locally.
+`pnpm test` checks test discovery and types, then runs Vitest and Playwright.
+`pnpm build` runs `pnpm check` for types and architecture before writing `dist/`.
+`pnpm preview` serves that build locally.
+
+## Deploy
+
+A push to `main` runs the [Pages workflow](.github/workflows/pages.yml), which builds
+`dist/` and publishes it to GitHub Pages. The workflow does not run the browser tests,
+so run `pnpm test` first.
+
+The host has to answer `Range` requests with `206 Partial Content`. Without them Chrome
+cannot seek the music. Cloudflare's static assets always return the whole file.
 
 ## Maintainer guides
 

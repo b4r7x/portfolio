@@ -1,10 +1,10 @@
 # Audio
 
-The player uses one HTML audio element for the entire visit. Each recording has a local stereo MP3, a small waveform preview and a file of measurements prepared from the mix and four isolated stems. The stems never play in the browser.
+The player uses one HTML audio element for the entire visit. Each recording has a stereo MP3, a small waveform preview and a file of measurements prepared from the mix and four isolated stems. The stems never play in the browser.
 
-## Local recordings
+## Recordings
 
-Place the six exports in `public/audio/` before starting the development server or building a preview. The directory is local to the checkout. Git ignores the MP3s. The build succeeds without them, and a missing recording opens an error with a Retry control. Keep builds that contain the recordings local.
+The six exports live in `public/audio/` and ship with the site. A recording that fails to load opens an error with a Retry control. Masters and stems stay out of Git.
 
 | File | Track | Arrangement |
 | --- | --- | ---: |
@@ -36,7 +36,7 @@ Use Node.js and FFmpeg with the `ebur128` filter and `libmp3lame` encoder. Suppl
 node tools/audio/press.mjs baby mix.wav bass.wav drums.wav instruments.wav vocal.wav
 ```
 
-This replaces `public/audio/baby.mp3`, `src/audio/masters/baby.bin` and `src/audio/masters/baby.ts`. Keep source material separate from those outputs. The encoder writes a 224 kbps MP3 and applies constant attenuation to mixes louder than −12.5 LUFS. The script reports the alignment of the summed stems and decoded export against the original. Check the offsets and similarity before accepting a new export.
+This replaces `public/audio/baby.mp3`, `src/audio/masters/baby.bin` and `src/audio/masters/baby.ts`. Keep source material separate from those outputs. The encoder writes a 224 kbps MP3 and applies constant attenuation to mixes louder than −12.5 LUFS. The script reports the alignment of the summed stems and decoded export against the original. Check the offsets and similarity before accepting a new export. Then update its checksum in [`asset-integrity.test.ts`](../testing/tooling/asset-integrity.test.ts) and commit the three files together, because the analysis only fits the export it was made with.
 
 ## Analysis format
 
@@ -70,4 +70,4 @@ Bootstrap passes six four-value arrays to the renderer through `needle`. The `si
 
 ## Verification
 
-Run `pnpm exec vitest run src/audio` for playback races, cancellation, seek, retry, teardown and motion. Run `pnpm exec playwright test testing/e2e/audio.spec.ts` for browser behaviour. Consent, retry and the Diffgazer film work on a clean checkout. The scrubline navigation test needs `baby.mp3`. The playlist test needs all six local recordings.
+Run `pnpm exec vitest run src/audio` for playback races, cancellation, seek, retry, teardown and motion. Run `pnpm exec playwright test testing/e2e/audio.spec.ts` for browser behaviour.

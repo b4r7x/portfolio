@@ -9,7 +9,6 @@ artifacts/
 .DS_Store
 *.log
 
-# Local listening only. Never commit masters, stems or exported audio.
-/public/audio/*.mp3
+# Never commit masters or stems. Only the MP3 exports in public/audio/ ship.
 *.wav
 *.flac

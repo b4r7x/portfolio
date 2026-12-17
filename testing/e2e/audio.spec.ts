@@ -1,8 +1,6 @@
-import { existsSync } from "node:fs";
 import { expect, test, type Locator } from "@playwright/test";
 
 const tracks = ["baby", "bipolar", "ethnic", "hexagon", "mehico", "family"];
-const missing = tracks.filter((id) => !existsSync(new URL(`../../public/audio/${id}.mp3`, import.meta.url)));
 const analysis = new RegExp(`/(?:${tracks.join("|")})(?:-[^/]+)?\\.bin$`);
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -42,9 +40,7 @@ test("waits for Play before fetching music, then offers a retry for an unavailab
   await expect(player.getByRole("status")).toBeHidden();
 });
 
-test("plays local recordings, seeks, restores volume, loops and honours the latest track change", async ({ page }) => {
-  test.skip(missing.length > 0, `Local recordings missing for ${missing.join(", ")}`);
-
+test("plays every recording, seeks, restores volume, loops and honours the latest track change", async ({ page }) => {
   await page.goto("/");
   const player = page.locator("#player");
   const play = player.getByRole("button", { name: /^Play / });
@@ -101,7 +97,6 @@ test("plays local recordings, seeks, restores volume, loops and honours the late
 });
 
 test("music continues through Index and the header follows a seek in the scrubline project", async ({ page }) => {
-  test.skip(missing.includes(tracks[0]), "The first local recording is missing");
   await page.goto("/");
   const player = page.locator("#player");
   const seek = player.getByRole("slider", { name: /^Seek / });

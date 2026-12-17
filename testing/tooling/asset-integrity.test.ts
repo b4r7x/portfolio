@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { expect, test } from "vitest";
 import { stride, ticks } from "../../src/audio/analysis";
 import { records } from "../../src/audio/playlist";
@@ -35,8 +35,7 @@ test("project films ship both video formats, a poster and a still", () => {
   }
 });
 
-// The mixes are optional in a clean checkout. Each local export must still
-// match the recording that was used to generate its stem analysis.
+// Each mix must match the recording that was used to generate its stem analysis.
 const mixes: Record<string, string> = {
   baby: "1867dad59033bc2e52ce8ea66d9355e58e0e34b5908c5e1eb46d351261095e8f",
   bipolar: "e781d67055ea1b7fecc3c3d92c1e330b55dac53a1b936bdee41b0178fae73d72",
@@ -46,7 +45,7 @@ const mixes: Record<string, string> = {
   family: "853da8987ba17519d644128f762e534632b9a3e346a5a5a3493ddafc9e340436",
 };
 
-test("every recording has a waveform, complete 60 Hz analysis and a matching local mix when present", () => {
+test("every recording has a waveform, complete 60 Hz analysis and its matching mix", () => {
   expect(records.map(({ id }) => id).sort()).toEqual(Object.keys(mixes).sort());
   expect([ticks, stride]).toEqual([60, 23]);
   for (const { id, levels, duration, mix, preview } of records) {
@@ -56,6 +55,6 @@ test("every recording has a waveform, complete 60 Hz analysis and a matching loc
     expect(preview).toHaveLength(288);
     expect(mix).toBe(`/audio/${id}.mp3`);
     const file = `public${mix}`;
-    if (existsSync(file)) expect(sha256(readFileSync(file)), file).toBe(mixes[id]);
+    expect(sha256(readFileSync(file)), file).toBe(mixes[id]);
   }
 });

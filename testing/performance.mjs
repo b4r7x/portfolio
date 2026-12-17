@@ -238,7 +238,7 @@ async function interact(page, run, theme) {
   await listen.click();
   await page.locator('#player:is([data-mode="playing"], [data-mode="error"])').waitFor();
   if (await page.locator("#player").getAttribute("data-mode") === "error") {
-    throw new Error("Playback failed. The full benchmark needs the local public/audio exports.");
+    throw new Error("Playback failed");
   }
   const seek = page.locator('#player input[aria-label^="Seek"]');
   const time = Number(await seek.inputValue());
