@@ -2,7 +2,7 @@ name: Pages
 
 on:
   push:
-    branches: [main, site-v11-production]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
