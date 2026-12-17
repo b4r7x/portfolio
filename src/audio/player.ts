@@ -129,7 +129,11 @@ export function createPlayer(change: (expand: boolean) => void) {
     if (signal.aborted || !Number.isFinite(second) || (!needle.available && needle.mode !== "paused")) return;
     bridge();
     needle.time = Math.max(0, Math.min(needle.song.duration, second));
-    if (needle.available) audio.currentTime = needle.time;
+    if (!needle.available) return;
+    // Safari can freeze playback when one seek interrupts another at full speed.
+    // Hold the rate at zero until the last seek settles.
+    audio.playbackRate = 0;
+    audio.currentTime = needle.time;
   }
 
   function sample(reduced: boolean) {
@@ -152,7 +156,10 @@ export function createPlayer(change: (expand: boolean) => void) {
   }, { signal });
   audio.addEventListener("playing", playing, { signal });
   audio.addEventListener("seeking", () => { if (current()) bridge(); }, { signal });
-  audio.addEventListener("seeked", playing, { signal });
+  audio.addEventListener("seeked", () => {
+    if (!audio.seeking) audio.playbackRate = 1;
+    playing();
+  }, { signal });
   audio.addEventListener("loadedmetadata", () => {
     // A track selected while paused has no source until the next Play.
     if (!needle.available && current() && needle.time > 0) audio.currentTime = needle.time;

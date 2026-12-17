@@ -22,6 +22,7 @@ class Media extends EventTarget {
   currentTime = 0;
   readyState = 0;
   volume = 1;
+  playbackRate = 1;
   paused = true;
   ended = false;
   seeking = false;
@@ -217,4 +218,22 @@ it("aborts pending work on disposal and cannot be revived by late completions", 
   expect(needle.mode).toBe("idle");
   expect(needle.raw.length).toBe(0);
   expect(audio.plays).toHaveLength(1);
+});
+
+it("stops the media clock until the last of several quick seeks settles", () => {
+  const { audio } = setup();
+  player.toggle();
+  audio.playing();
+
+  audio.seeking = true;
+  player.seek(40);
+  player.seek(80);
+  expect(audio.playbackRate).toBe(0);
+  audio.dispatchEvent(new Event("seeked"));
+  expect(audio.playbackRate).toBe(0);
+
+  audio.seeking = false;
+  audio.dispatchEvent(new Event("seeked"));
+  expect(audio.currentTime).toBe(80);
+  expect(audio.playbackRate).toBe(1);
 });
