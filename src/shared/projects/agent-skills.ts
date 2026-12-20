@@ -295,7 +295,7 @@ export const agentSkillsProject = {
     },
     {
       title: "Audit before fix",
-      detail: "code-audit plans fixes and never edits; nuke-skills made it doctrine.",
+      detail: "code-audit plans fixes and edits only once you approve; nuke-skills made it doctrine.",
     },
   ],
   limits:
