@@ -37,6 +37,22 @@ it("keeps every projected skill aligned with its chapter label across compact an
   }
 });
 
+it("rings the members of a small category around its first skill without overlap", () => {
+  const survey = createSurvey();
+  for (const [width, height] of [[214, 146], [334, 262], [650, 410]]) {
+    groups.forEach((group, major) => {
+      if (group.length > 6) return;
+      const { nodes } = survey.layout({ ...bounds, width, height }, groups, major, group[0]);
+      expect(nodes[0]).toMatchObject({ x: 0, y: 0 });
+      for (const [i, a] of nodes.entries()) {
+        for (const b of nodes.slice(i + 1)) {
+          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.size + b.size);
+        }
+      }
+    });
+  }
+});
+
 it("keeps a reversal continuous but snaps on a cold open or a reduced-motion selection", () => {
   const survey = createSurvey();
   const sites = survey.currentSites;

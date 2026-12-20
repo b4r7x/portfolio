@@ -5,18 +5,18 @@ export const agentSkillsProject = {
   name: "agent-skills",
   year: "2026",
   status: "open source",
-  description: "Thirty-one skills for coding agents. The nuke pipeline grew out of them.",
+  description: "Thirty-five skills for coding agents. The nuke pipeline grew out of them.",
   href: "https://github.com/b4r7x/agent-skills",
   intro:
-    "React hook guides behind one router, slop and quality audits, release gates, framework guards, and the audit loop the nuke pipeline outgrew.",
+    "React hook guides behind one router, slop and quality audits, change and commit disciplines, release gates, framework guards, and the audit loop the nuke pipeline outgrew.",
   facts: [
-    "31 skills, 6 categories, one repo",
+    "35 skills, 6 categories, one repo",
     "npx skills add b4r7x/agent-skills",
     "The nuke pipeline started here, then moved out",
   ],
   media: {
     kind: "map",
-    alt: "Map of the 31 skills and their six clusters: two routers, react-senior-guide with the seven React skills it loads and audit-toolkit; 25 skills read, 3 write, 1 loops; the audit cluster leads on to nuke-skills.",
+    alt: "Map of the 35 skills and their six clusters: two routers, react-senior-guide with the seven React skills it loads and audit-toolkit; 27 skills read, 5 write, 1 loops; the audit cluster leads on to nuke-skills.",
   },
   exhibit: { label: "Skills" },
   registry: {
@@ -138,6 +138,13 @@ export const agentSkillsProject = {
         fields: [{ label: "Contract", body: "Behavior pinned, not lines touched." }],
       },
       {
+        tag: "SLOP",
+        head: "change-discipline",
+        title: "Root cause at the shared function, reuse before new code, the old path deleted.",
+        locus: "read-only",
+        fields: [{ label: "Contract", body: "Sized by need, not by fewest lines." }],
+      },
+      {
         tag: "RELEASE",
         head: "release-audit",
         title: "Go/no-go readiness scorecard before you tag, publish, deploy or go public.",
@@ -176,6 +183,13 @@ export const agentSkillsProject = {
             body: "The naming sweep before open-sourcing, extraction, handoff or first public release.",
           },
         ],
+      },
+      {
+        tag: "RELEASE",
+        head: "ai-tool-malware-check",
+        title: "Malware and supply-chain hits on AI coding tools, extensions and MCP servers.",
+        locus: "read-only",
+        fields: [{ label: "Contract", body: "Read-only scan; removes nothing until you approve." }],
       },
       {
         tag: "GUARDS",
@@ -235,6 +249,13 @@ export const agentSkillsProject = {
         fields: [{ label: "Contract", body: "Researches, asks questions, then plans with todos." }],
       },
       {
+        tag: "WRITE",
+        head: "vertical-slices",
+        title: "One behaviour per commit: code, wiring, a user-level test, docs.",
+        locus: "writes",
+        fields: [{ label: "Contract", body: "check flags half-done, test-only, mixed or red commits." }],
+      },
+      {
         tag: "AUDIT",
         head: "audit-toolkit",
         title: "A decision tree over every audit, review and fix skill.",
@@ -255,6 +276,13 @@ export const agentSkillsProject = {
         title: "Whole-repo audits, migrations and reviews in resumable, batched rounds to convergence.",
         locus: "loop",
         fields: [{ label: "Contract", body: "Survives crashes and usage limits; nuke-audit formalized it." }],
+      },
+      {
+        tag: "AUDIT",
+        head: "orchestrate",
+        title: "Packages built by cheaper models, gated by the owner, reviewed by another model.",
+        locus: "writes",
+        fields: [{ label: "Contract", body: "Commits only at a green gate." }],
       },
     ],
   },

@@ -6,7 +6,7 @@
 
 - [Diffgazer](https://b4r7.dev/?project=diffgazer) runs five focused reviews of one Git diff. [Source](https://github.com/b4r7x/diffgazer)
 - [SPECDIVIDE](https://b4r7.dev/?project=specdivide) lets one coding tool plan a change and another build it. The first public release was [v0.3.0](https://github.com/b4r7x/specdivide/releases/tag/specdivide@0.3.0) on 15 December 2026. [Source](https://github.com/b4r7x/specdivide)
-- [agent-skills](https://b4r7.dev/?project=agent-skills) collects 31 skills for coding agents in six categories. [Source](https://github.com/b4r7x/agent-skills)
+- [agent-skills](https://b4r7.dev/?project=agent-skills) collects 35 skills for coding agents in six categories. [Source](https://github.com/b4r7x/agent-skills)
 - [nuke-skills](https://b4r7.dev/?project=nuke-skills) provides workflows for planning, implementing and verifying code changes. [Source](https://github.com/b4r7x/nuke-skills)
 - [brokebot](https://b4r7.dev/?project=brokebot) runs a private chat model in the browser with WebLLM and supports optional online models through OpenRouter. [Live app](https://brokebot.b4r7.dev) · [Source](https://github.com/b4r7x/brokebot)
 - [scrubline](https://b4r7.dev/?project=scrubline) generates waveforms and thumbnails for live and recorded HLS streams. [Source](https://github.com/b4r7x/scrubline)

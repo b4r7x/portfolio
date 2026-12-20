@@ -17,7 +17,7 @@ function positions(count: number, room: number, radius: number): Point[] {
       { x: 0, y: radius }, { x: -room, y: 0 },
     ].slice(0, count);
   }
-  if (count <= 5) {
+  if (count <= 6) {
     return Array.from({ length: count }, (_, i) => {
       if (!i) return { x: 0, y: 0 };
       const angle = tau * (i - 1) / (count - 1) - Math.PI / 2 + 0.41;
