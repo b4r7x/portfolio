@@ -7,11 +7,10 @@ const tags = [...new Set(entries.map(entry => entry.tag))];
 const groups = tags.map(tag => entries.flatMap((entry, i) => entry.tag === tag ? [i] : []));
 const bounds = { width: 650, height: 410, left: 140, top: 65 };
 
-it("keeps all 31 projected skills aligned with their chapter labels across compact and wide maps", () => {
+it("keeps every projected skill aligned with its chapter label across compact and wide maps", () => {
   const survey = createSurvey();
   const sites = survey.currentSites;
-  expect(sites.length).toBe(32 * 4);
-  expect(entries.length).toBe(31);
+  expect(sites.length).toBe(entries.length * 4);
   for (const [width, height] of [[214, 146], [334, 262], [650, 410]]) {
     const cx = bounds.left + width / 2;
     const cy = bounds.top + height / 2;
@@ -34,8 +33,6 @@ it("keeps all 31 projected skills aligned with their chapter labels across compa
         expect(sites[4 * i + 1]).toBeGreaterThan(cy + anchor.y);
         expect(sites[4 * i + 3]).toBeCloseTo(0.18);
       });
-      expect(sites[31 * 4]).toBe(cx);
-      expect(sites[31 * 4 + 1]).toBe(cy);
     });
   }
 });

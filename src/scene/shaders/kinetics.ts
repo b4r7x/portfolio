@@ -29,6 +29,8 @@ const float focal=${focal}.;
 ${fault}
 ${attention}
 mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+// The registry entry of a Forest bearing (arbor.ts).
+float entry(float kind){return (kind-32.)*2.;}
 const vec2 spindle=vec2(-.048,.014);
 float grooveRadius(vec3 p){
   vec4 pin=dial.y==6.?origin[0]:origin[1];
@@ -115,7 +117,7 @@ vec3 worldAt(vec4 vertex,float id,vec4 pin,float seed){
       p.x+=1.36*cos(t*1.72+p.y*.021);
       p.y+=1.87*sin(t*1.93+p.x*.032);
     }
-    if(k>=32)p.z+=seat.y*26.*(1.-step(.3,abs(float(k-32)-seat.x)));
+    if(k>=32)p.z+=seat.y*26.*(1.-step(.3,abs(entry(vertex.w)-seat.x)));
   }else if(k>=64){
     p=listen(p,k,id,t);
   }else if(k>=32){

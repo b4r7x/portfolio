@@ -1,3 +1,4 @@
+import { agentSkillsProject } from "../../shared/projects/agent-skills";
 import { scanSurface } from "../effects/polarity";
 import { landscapeMarks, subjectMarks } from "../geometry/coordinates";
 import { optics } from "./kinetics";
@@ -14,6 +15,7 @@ const PATCH = {
   rolls: 150,
   sign: 0.7,
 };
+const skills = agentSkillsProject.registry.entries.length;
 
 export const points = /* glsl */ `#version 300 es
 ${optics}
@@ -36,7 +38,7 @@ uniform vec2 span[96];
 uniform vec4 pen;
 uniform vec4 shock;
 uniform vec4 windowBox;
-uniform vec4 uSites[32];
+uniform vec4 uSites[${skills}];
 out vec4 glyph;
 out vec3 split;
 bool animalScene(float id){
@@ -109,7 +111,7 @@ float exposure(vec4 site,vec4 grade,float id,vec3 p,vec2 screenXY){
     if(shade.z<viewport.y)e*=k==9?.586:k==19?.718:k==11?.76:.854;
   }
   if(k>=32){
-    float pluck=step(.49,1.-abs(seat.x-float(k-32)));
+    float pluck=step(.49,1.-abs(seat.x-(id==8.?entry(site.w):float(k-32))));
     return e*(id==1.?1.49:1.)*(1.-seat.y*(.46-.852*pluck))*(id==6.?.759+motion.z*.324:.951);
   }
   if((id==1.||id==9.)&&k==11)e*=.76+.298*sin(p.z*.24+p.x*.018+t*.884);
@@ -273,8 +275,8 @@ void main(){
     float influence=wind.y*(1.-smoothstep(gate+.12,gate+.359,radius));
     if(id==8.&&kind>=32.&&kind<64.){
       // Every labelled entry uses the same bearing as the corresponding
-      // branch of the registry. All 31 have their own projected seat.
-      int index=clamp(int(kind-32.),0,30);
+      // branch of the registry. Each has its own projected seat.
+      int index=clamp(int(entry(kind)),0,${skills - 1});
       vec4 node=uSites[index];
       float phase=6.283185*seed+.17*sin(t*.71+float(index));
       vec2 ray=vec2(cos(phase),sin(phase));

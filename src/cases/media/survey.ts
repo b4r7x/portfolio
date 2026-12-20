@@ -1,3 +1,5 @@
+import { agentSkillsProject } from "../../shared/projects/agent-skills";
+
 export type Point = { x: number; y: number };
 type Bounds = Pick<DOMRect, "left" | "top" | "width" | "height">;
 
@@ -32,9 +34,9 @@ function positions(count: number, room: number, radius: number): Point[] {
 }
 
 export function createSurvey() {
-  // Slots 0–30 follow registry order even when their category is closed.
-  // The final vec4 describes the map as a whole. All coordinates are CSS pixels.
-  const sites = new Float32Array(32 * 4);
+  // One slot per skill in registry order, even when its category is closed.
+  // All coordinates are CSS pixels.
+  const sites = new Float32Array(agentSkillsProject.registry.entries.length * 4);
   const currentSites = new Float32Array(sites.length);
   let opening = 0;
 
@@ -80,7 +82,6 @@ export function createSurvey() {
       setSite(index, cx + x, cy + y, size, selected ? 1 : 0.56);
       return { index, x, y, size, selected };
     });
-    setSite(31, cx, cy, 0.92 * Math.min(room, radius), 0);
     return { perimeter, nodes };
   }
 

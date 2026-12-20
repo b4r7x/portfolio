@@ -202,10 +202,12 @@ export function arbor(world: World) {
     }
   }
 
+  // Registry entries take half steps from Layer.Wheel, so up to 64 of them
+  // stay below Layer.Animal. The shaders read them back with entry().
   function bearing(pos: V, index: number, router: boolean, word: string) {
     const [x, y, z] = pos,
       R = router ? 31 : 12 + (index % 4) * 2.77,
-      k = Layer.Wheel + index;
+      k = Layer.Wheel + index / 2;
     const outer = router ? 1.25 : 1.074;
     for (let i = 0; i < R * R * (router ? 2.45 : 3.26); i++) {
       const a = tau * rand(),
