@@ -16,7 +16,7 @@ export const agentSkillsProject = {
   ],
   media: {
     kind: "map",
-    alt: "Map of the 35 skills and their six clusters: two routers, react-senior-guide with the seven React skills it loads and audit-toolkit; 27 skills read, 5 write, 1 loops; the audit cluster leads on to nuke-skills.",
+    alt: "Map of the 35 skills and their six clusters: two routers, react-senior-guide with the nine React skills it loads and audit-toolkit; 27 skills read, 5 write, 1 loops; the audit cluster leads on to nuke-skills.",
   },
   exhibit: { label: "Skills" },
   registry: {
@@ -24,7 +24,7 @@ export const agentSkillsProject = {
       {
         tag: "REACT",
         head: "react-senior-guide",
-        title: "Principles, an AI review checklist, routes into seven skills.",
+        title: "Principles, an AI review checklist, routes into nine skills.",
         locus: "router",
         loads: [
           "react-usecallback",
@@ -34,6 +34,8 @@ export const agentSkillsProject = {
           "react-useeffect",
           "react-design-patterns",
           "react-anti-patterns",
+          "react-hook-authoring",
+          "react-hook-authoring-fix",
         ],
         fields: [{ label: "Contract", body: "The one entry point for React work." }],
       },
@@ -289,7 +291,7 @@ export const agentSkillsProject = {
   decisions: [
     {
       title: "One router over the hooks",
-      detail: "Seven hook and pattern skills behind react-senior-guide, not one monolith.",
+      detail: "Nine hook and pattern skills behind react-senior-guide, not one monolith.",
     },
     {
       title: "Audit before fix",
